@@ -3,6 +3,7 @@ import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
 import { useNavigate } from "react-router-dom";
 import { useAdminStats } from "../../features/adminDashboard/hooks/useAdminStats";
+import { ExplainDiagnosis } from "../../features/adminDashboard/ExplainDiagnosis";
 
 function StatCard({ label, value }) {
   return (
@@ -62,6 +63,9 @@ export function SystemAdminDashboard() {
           <StatCard label="Total doctors" value={stats?.totalDoctors} />
           <StatCard label="Total receptionists" value={stats?.totalReceptionists} />
         </div>
+
+        {/* Explainable Diagnosis Module */}
+        <ExplainDiagnosis />
       </div>
     </AppShell>
   );

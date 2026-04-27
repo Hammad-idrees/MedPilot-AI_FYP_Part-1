@@ -7,6 +7,7 @@ const patientRoutes = require("./routes/patientRoutes");
 const userRoutes = require("./routes/userRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
 const adminStatsRoutes = require("./routes/adminStatsRoutes");
+const explainRoute = require("./routes/explainRoute");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
@@ -32,6 +33,7 @@ app.use("/api/patients", patientRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin", adminStatsRoutes);
+app.use("/api/explain", explainRoute);
 
 
 // Health check route
