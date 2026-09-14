@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ShieldCheck } from "lucide-react";
+import { useAuth } from "../../../features/auth/context/AuthContext";
+import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
+import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
+import { StepIndicator } from "./components/StepIndicator";
+import { Step1_PrescriptionEntry } from "./components/Step1_PrescriptionEntry";
+import { Step2_SafetyCheck } from "./components/Step2_SafetyCheck";
+import { Step3_DosagePreview } from "./components/Step3_DosagePreview";
+import { Step4_GeneratePrescription } from "./components/Step4_GeneratePrescription";
+
+const STEP_TITLES = {
+  1: { title: "Prescription & Medication Entry", sub: "Select a patient and build the new prescription." },
+  2: { title: "Safety Check",                   sub: "Review drug interactions, allergy conflicts, contraindications and duplicate therapy." },
+  3: { title: "Dosage Review",                  sub: "Compare proposed doses against recommended ranges and adjust if needed." },
+  4: { title: "Generate Prescription",          sub: "Preview, approve, and save the finalised prescription." },
+};
+
+export function DoctorMedicationSafetyPage() {
+  const { user, logout } = useAuth();
+  const { patients, isLoading: loadingPatients } = useMyAssignedPatients();
+  const [searchParams] = useSearchParams();
+  const appliedPatientFromQuery = useRef(false);
+
+  /* ── Step state ── */
+  const [step, setStep] = useState(1);
+
+  /* ── Step 1 state ── */
+  const [patientId, setPatientId]     = useState("");
+  const [prescription, setPrescription] = useState([]);   // drugs being prescribed
+
+  /* Deep link from clinical diagnosis: ?patient=123 */
+  useEffect(() => {
+    if (loadingPatients || appliedPatientFromQuery.current) return;
+    const q = searchParams.get("patient");
+    if (!q) return;
+    const id = String(q);
+    if (patients.some((p) => String(p.id) === id)) {
+      setPatientId(id);
+      appliedPatientFromQuery.current = true;
+    }
+  }, [loadingPatients, patients, searchParams]);
+
+  const selectedPatient = useMemo(
+    () => patients.find((p) => String(p.id) === patientId) || null,
+    [patients, patientId],
+  );
+
+  // Parse the patient's saved currentMedications string (comma-separated drug names)
+  // into the [{drugName, dose, frequency}] shape the panels and safety checker expect.
+  const existingMeds = useMemo(() => {
+    const raw = selectedPatient?.currentMedications;
+    if (!raw) return [];
+    return raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((name) => ({ drugName: name, dose: "", frequency: "" }));
+  }, [selectedPatient]);
+
+  const handlePatientChange = (val) => {
+    setPatientId(val);
+    setPrescription([]);
+    setOverrides({});
+    setAdjustments({});
+    setStep(1);
+  };
+
+  const addDrug    = (drug) => setPrescription((p) => [...p, drug]);
+  const removeDrug = (id)   => setPrescription((p) => p.filter((d) => d.id !== id));
+
+  /* ── Step 2 state ── */
+  const [overrides, setOverrides] = useState({});
+  const handleOverride = (flagId, reason) => setOverrides((o) => ({ ...o, [flagId]: reason }));
+
+  /* ── Step 3 state ── */
+  const [adjustments, setAdjustments] = useState({});
+  const handleAdjust = (drugId, val) => setAdjustments((a) => ({ ...a, [drugId]: val }));
+
+  const nav = {
+    next: () => setStep((s) => Math.min(4, s + 1)),
+    back: () => setStep((s) => Math.max(1, s - 1)),
+  };
+
+  const { title, sub } = STEP_TITLES[step];
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <DoctorTopNavbar user={user} onLogout={logout} />
+
+      <main className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8">
+
+        {/* Page header */}
+        <motion.div
+          initial={{ opacity: 0, y: -14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          className="mb-6 relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 px-7 py-6 shadow-lg shadow-blue-500/20"
+        >
+          {/* Decorative blobs */}
+          <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-white/5 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-10 left-1/3 h-40 w-40 rounded-full bg-indigo-500/20 blur-2xl" />
+
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
+            {/* Left — icon + text */}
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20">
+                <ShieldCheck size={23} />
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-blue-200">
+                  Clinical Safety · AI-Assisted
+                </p>
+                <h1 className="mt-0.5 text-xl font-extrabold leading-tight text-white">
+                  Medication Safety Checker
+                </h1>
+                <p className="mt-1 text-sm leading-relaxed text-blue-100/80">
+                  {title} — {sub}
+                </p>
+              </div>
+            </div>
+
+            {/* Step indicator */}
+            <StepIndicator current={step} />
+          </div>
+        </motion.div>
+
+        {/* Step content */}
+        {step === 1 && (
+          <Step1_PrescriptionEntry
+            patients={patients}
+            loadingPatients={loadingPatients}
+            patientId={patientId}
+            onPatientChange={handlePatientChange}
+            selectedPatient={selectedPatient}
+            existingMeds={existingMeds}
+            loadingMeds={false}
+            prescription={prescription}
+            onAddDrug={addDrug}
+            onRemoveDrug={removeDrug}
+            onNext={nav.next}
+          />
+        )}
+
+        {step === 2 && (
+          <Step2_SafetyCheck
+            prescription={prescription}
+            existingMeds={existingMeds}
+            patient={selectedPatient}
+            overrides={overrides}
+            onOverride={handleOverride}
+            onBack={nav.back}
+            onNext={nav.next}
+          />
+        )}
+
+        {step === 3 && (
+          <Step3_DosagePreview
+            prescription={prescription}
+            patient={selectedPatient}
+            adjustments={adjustments}
+            onAdjust={handleAdjust}
+            onBack={nav.back}
+            onNext={nav.next}
+          />
+        )}
+
+        {step === 4 && (
+          <Step4_GeneratePrescription
+            prescription={prescription}
+            patient={selectedPatient}
+            adjustments={adjustments}
+            doctorName={user?.fullName}
+            onBack={nav.back}
+            onSave={() => {}}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
