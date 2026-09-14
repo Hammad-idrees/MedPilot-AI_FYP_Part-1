@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DOCTOR
+  RECEPTIONIST
+  SYSTEM_ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model User {
+  id          Int       @id @default(autoincrement())
+  fullName    String
+  email       String    @unique
+  password    String
+  phoneNumber String
+  hospital    String
+  role        Role
+
+  doctorProfile   DoctorProfile?   @relation(fields: [doctorProfileId], references: [id])
+  doctorProfileId Int?             @unique
+
+  receptionistProfile   ReceptionistProfile? @relation(fields: [receptionistProfileId], references: [id])
+  receptionistProfileId Int?                 @unique
+
+  patientsCreated  Patient[] @relation("PatientsCreatedBy")
+  patientsAssigned Patient[] @relation("PatientsAssignedToDoctor")
+
+  diagnosisReports    DiagnosisReport[]    @relation("DoctorDiagnoses")
+  prescriptionRecords PrescriptionRecord[] @relation("DoctorPrescriptions")
+  xrayReports         XrayReport[]         @relation("DoctorXrays")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DoctorProfile {
+  id             Int    @id @default(autoincrement())
+  specialization String
+  licenceNumber  String @unique
+
+  user User?
+}
+
+model ReceptionistProfile {
+  id Int @id @default(autoincrement())
+
+  user User?
+}
+
+model Patient {
+  id                   Int      @id @default(autoincrement())
+  fullName             String
+  dateOfBirth          DateTime
+  gender               Gender
+  phoneNumber          String
+  cnic                 String   @unique
+  bloodGroup           String
+  weight               Float?
+  allergies            String?
+  chronicDiseases      String?
+  currentMedications   String?
+
+  createdByReceptionist   User @relation("PatientsCreatedBy", fields: [createdByReceptionistId], references: [id])
+  createdByReceptionistId Int
+
+  assignedDoctor   User? @relation("PatientsAssignedToDoctor", fields: [assignedDoctorId], references: [id])
+  assignedDoctorId Int?
+
+  diagnosisReports    DiagnosisReport[]    @relation("PatientDiagnoses")
+  prescriptionRecords PrescriptionRecord[] @relation("PatientPrescriptions")
+  xrayReports         XrayReport[]         @relation("PatientXrays")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DiagnosisReport {
+  id             Int     @id @default(autoincrement())
+  patientId      Int
+  doctorId       Int
+  chiefComplaint String
+  symptomsText   String
+  vitals         String?
+  differentials  String
+  urgentFlags    String?
+  notes          String?
+
+  patient Patient @relation("PatientDiagnoses",  fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorDiagnoses",    fields: [doctorId],  references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model PrescriptionRecord {
+  id        Int     @id @default(autoincrement())
+  patientId Int
+  doctorId  Int
+  drugs     String
+  notes     String?
+
+  patient Patient @relation("PatientPrescriptions", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorPrescriptions",   fields: [doctorId],  references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model XrayReport {
+  id              Int     @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int
+  findings        String
+  pathologyScores String?
+  imageName       String?
+
+  patient Patient @relation("PatientXrays", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorXrays",  fields: [doctorId],  references: [id])
+
+  createdAt DateTime @default(now())
+}
