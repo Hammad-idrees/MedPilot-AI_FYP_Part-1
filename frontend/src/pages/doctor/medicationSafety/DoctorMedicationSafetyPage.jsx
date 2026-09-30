@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
+import { useSafetyCheck } from "../../../features/medicationSafety/hooks/useSafetyCheck";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { StepIndicator } from "./components/StepIndicator";
 import { Step1_PrescriptionEntry } from "./components/Step1_PrescriptionEntry";
 import { Step2_SafetyCheck } from "./components/Step2_SafetyCheck";
 import { Step3_DosagePreview } from "./components/Step3_DosagePreview";
 import { Step4_GeneratePrescription } from "./components/Step4_GeneratePrescription";
+
+const INITIAL_RENAL_INPUTS = { gfr: "", hepaticStatus: "Normal", isPregnant: false };
 
 const STEP_TITLES = {
   1: { title: "Prescription & Medication Entry", sub: "Select a patient and build the new prescription." },
@@ -54,7 +57,7 @@ export function DoctorMedicationSafetyPage() {
     const raw = selectedPatient?.currentMedications;
     if (!raw) return [];
     return raw
-      .split(",")
+      .split(/[,;\n]/)
       .map((s) => s.trim())
       .filter(Boolean)
       .map((name) => ({ drugName: name, dose: "", frequency: "" }));
@@ -65,6 +68,8 @@ export function DoctorMedicationSafetyPage() {
     setPrescription([]);
     setOverrides({});
     setAdjustments({});
+    setRenalInputs(INITIAL_RENAL_INPUTS);
+    safety.reset();
     setStep(1);
   };
 
@@ -78,6 +83,46 @@ export function DoctorMedicationSafetyPage() {
   /* ── Step 3 state ── */
   const [adjustments, setAdjustments] = useState({});
   const handleAdjust = (drugId, val) => setAdjustments((a) => ({ ...a, [drugId]: val }));
+  const [renalInputs, setRenalInputs] = useState(INITIAL_RENAL_INPUTS);
+
+  /* ── Server-side safety check, shared by steps 2 and 3 ── */
+  const safety = useSafetyCheck();
+  const { check: runCheck } = safety;
+
+  // What will actually be prescribed: original doses with any Step 3 adjustments applied.
+  const effectivePrescription = useMemo(
+    () =>
+      prescription.map(({ drugName, dose, frequency, id }) => ({
+        drugName,
+        frequency,
+        dose: adjustments[id] ?? dose,
+      })),
+    [prescription, adjustments],
+  );
+
+  const requestPayload = useMemo(
+    () =>
+      patientId && effectivePrescription.length > 0
+        ? {
+            patientId: Number(patientId),
+            prescription: effectivePrescription,
+            gfr: renalInputs.gfr === "" ? undefined : Number(renalInputs.gfr),
+            hepaticStatus: renalInputs.hepaticStatus,
+            isPregnant: renalInputs.isPregnant,
+          }
+        : null,
+    [patientId, effectivePrescription, renalInputs],
+  );
+
+  const runSafetyCheck = useCallback(() => {
+    if (requestPayload) runCheck(requestPayload);
+  }, [runCheck, requestPayload]);
+
+  // The steps must not advance on a result computed for doses or inputs that have since changed.
+  const safetyView = useMemo(
+    () => ({ ...safety, stale: !!requestPayload && safety.resultKey !== JSON.stringify(requestPayload) }),
+    [safety, requestPayload],
+  );
 
   const nav = {
     next: () => setStep((s) => Math.min(4, s + 1)),
@@ -148,7 +193,8 @@ export function DoctorMedicationSafetyPage() {
           <Step2_SafetyCheck
             prescription={prescription}
             existingMeds={existingMeds}
-            patient={selectedPatient}
+            safety={safetyView}
+            onRun={runSafetyCheck}
             overrides={overrides}
             onOverride={handleOverride}
             onBack={nav.back}
@@ -162,6 +208,11 @@ export function DoctorMedicationSafetyPage() {
             patient={selectedPatient}
             adjustments={adjustments}
             onAdjust={handleAdjust}
+            overrides={overrides}
+            safety={safetyView}
+            onRun={runSafetyCheck}
+            renalInputs={renalInputs}
+            onRenalInputs={setRenalInputs}
             onBack={nav.back}
             onNext={nav.next}
           />
@@ -172,9 +223,10 @@ export function DoctorMedicationSafetyPage() {
             prescription={prescription}
             patient={selectedPatient}
             adjustments={adjustments}
+            overrides={overrides}
+            renalInputs={renalInputs}
             doctorName={user?.fullName}
             onBack={nav.back}
-            onSave={() => {}}
           />
         )}
       </main>

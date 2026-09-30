@@ -10,6 +10,10 @@ const adminStatsRoutes = require("./routes/adminStatsRoutes");
 const clinicalDecisionSupportRoutes = require("./routes/clinicalDecisionSupportRoutes");
 const xrayRoutes = require("./routes/xrayRoutes");
 const patientRecordRoutes = require("./routes/patientRecordRoutes");
+const clinicalDataRoutes = require("./routes/clinicalDataRoutes");
+const aiEngineRoutes = require("./routes/aiEngineRoutes");
+const medicationSafetyRoutes = require("./routes/medicationSafetyRoutes");
+const riskAssessmentRoutes = require("./routes/riskAssessmentRoutes");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
@@ -38,6 +42,10 @@ app.use("/api/admin", adminStatsRoutes);
 app.use("/api/clinical-support", clinicalDecisionSupportRoutes);
 app.use("/api/xray", xrayRoutes);
 app.use("/api/patient-records", patientRecordRoutes);
+app.use("/api/clinical-data", clinicalDataRoutes);
+app.use("/api/ai-engine", aiEngineRoutes);
+app.use("/api/medication-safety", medicationSafetyRoutes);
+app.use("/api/predictive", riskAssessmentRoutes);
 
 
 // Health check route

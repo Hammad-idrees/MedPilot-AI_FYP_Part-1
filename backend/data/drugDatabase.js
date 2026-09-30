@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────
 // 1. DRUG–DRUG INTERACTIONS
 // ─────────────────────────────────────────────
-export const INTERACTIONS = [
+const INTERACTIONS = [
   // ── Anticoagulants ──
   { a: "warfarin",      b: "aspirin",          severity: "critical", msg: "Warfarin + Aspirin — major bleeding risk. Concurrent use should be avoided or monitored intensively with INR checks." },
   { a: "warfarin",      b: "ibuprofen",        severity: "critical", msg: "Warfarin + Ibuprofen — NSAIDs potentiate anticoagulant effect and cause GI bleeding; avoid combination." },
@@ -136,11 +136,11 @@ export const INTERACTIONS = [
 // ─────────────────────────────────────────────
 // 2. ALLERGY CROSS-REACTIVITY CLASSES
 // ─────────────────────────────────────────────
-export const ALLERGY_CLASSES = {
+const ALLERGY_CLASSES = {
   penicillin:     ["amoxicillin", "ampicillin", "flucloxacillin", "co-amoxiclav", "piperacillin", "cloxacillin", "phenoxymethylpenicillin"],
   cephalosporin:  ["cefuroxime", "cefalexin", "ceftriaxone", "cefazolin", "cefixime", "cefdinir"],
   sulfa:          ["sulfamethoxazole", "trimethoprim", "co-trimoxazole", "sulfadiazine"],
-  nsaid:          ["ibuprofen", "diclofenac", "naproxen", "mefenamic acid", "indomethacin", "piroxicam", "celecoxib", "meloxicam"],
+  nsaid:          ["ibuprofen", "diclofenac", "naproxen", "mefenamic acid", "indomethacin", "piroxicam", "celecoxib", "meloxicam", "aspirin"],
   quinolone:      ["ciprofloxacin", "levofloxacin", "moxifloxacin", "ofloxacin"],
   macrolide:      ["azithromycin", "clarithromycin", "erythromycin", "roxithromycin"],
   tetracycline:   ["doxycycline", "tetracycline", "minocycline"],
@@ -153,7 +153,7 @@ export const ALLERGY_CLASSES = {
 // ─────────────────────────────────────────────
 // 3. CONTRAINDICATIONS BY DISEASE / CONDITION
 // ─────────────────────────────────────────────
-export const CONTRAINDICATIONS = [
+const CONTRAINDICATIONS = [
   // ── Chronic Kidney Disease / Renal Failure ──
   { drug: "metformin",         conditions: ["chronic kidney disease", "ckd", "renal failure", "renal impairment", "low egfr"],                                          severity: "critical", msg: "Metformin is contraindicated when eGFR < 30 mL/min — risk of potentially fatal lactic acidosis." },
   { drug: "ibuprofen",         conditions: ["chronic kidney disease", "ckd", "renal failure", "renal impairment"],                                                       severity: "critical", msg: "NSAIDs (Ibuprofen) are contraindicated in renal impairment — inhibit prostaglandin-dependent renal perfusion, precipitating acute kidney injury." },
@@ -229,7 +229,7 @@ export const CONTRAINDICATIONS = [
 // ─────────────────────────────────────────────
 // 4. DRUG CLASS GROUPS (duplicate therapy)
 // ─────────────────────────────────────────────
-export const DRUG_CLASSES = [
+const DRUG_CLASSES = [
   { name: "Statin",                drugs: ["atorvastatin", "simvastatin", "rosuvastatin", "pravastatin", "fluvastatin", "pitavastatin"] },
   { name: "ACE Inhibitor",         drugs: ["lisinopril", "enalapril", "ramipril", "perindopril", "captopril", "quinapril", "trandolapril"] },
   { name: "ARB",                   drugs: ["losartan", "valsartan", "candesartan", "irbesartan", "telmisartan", "olmesartan", "azilsartan"] },
@@ -250,7 +250,7 @@ export const DRUG_CLASSES = [
 // ─────────────────────────────────────────────
 // 5. DOSE REFERENCE GUIDE
 // ─────────────────────────────────────────────
-export const DOSE_GUIDE = {
+const DOSE_GUIDE = {
   // ── Antibiotics ──
   amoxicillin:      { unit: "mg", adultMin: 250,  adultMax: 500,   renalAdjust: true,  note: "Reduce dose / extend interval if GFR < 30." },
   azithromycin:     { unit: "mg", adultMin: 250,  adultMax: 500,   renalAdjust: false, note: "Standard dosing; no renal adjustment needed." },
@@ -310,3 +310,5 @@ export const DOSE_GUIDE = {
   levothyroxine:    { unit: "mcg",adultMin: 25,   adultMax: 200,   renalAdjust: false, note: "Start low (25 mcg) in elderly or cardiac patients; titrate by TSH." },
   allopurinol:      { unit: "mg", adultMin: 100,  adultMax: 300,   renalAdjust: true,  note: "Reduce dose in renal impairment: 100 mg/day if GFR 20–50; 50 mg/day if GFR < 20." },
 };
+
+module.exports = { INTERACTIONS, ALLERGY_CLASSES, CONTRAINDICATIONS, DRUG_CLASSES, DOSE_GUIDE };

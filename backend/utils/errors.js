@@ -1,8 +1,9 @@
 class AppError extends Error {
-  constructor(message, statusCode, isOperational = true) {
+  constructor(message, statusCode, isOperational = true, details = undefined) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = isOperational;
+    this.details = details;
   }
 }
 
@@ -13,8 +14,20 @@ class ValidationError extends AppError {
 }
 
 class ConflictError extends AppError {
-  constructor(message = "Resource conflict") {
-    super(message, 409);
+  constructor(message = "Resource conflict", details = undefined) {
+    super(message, 409, true, details);
+  }
+}
+
+class ForbiddenError extends AppError {
+  constructor(message = "Access denied") {
+    super(message, 403);
+  }
+}
+
+class NotFoundError extends AppError {
+  constructor(message = "Resource not found") {
+    super(message, 404);
   }
 }
 
@@ -34,6 +47,8 @@ module.exports = {
   AppError,
   ValidationError,
   ConflictError,
+  ForbiddenError,
+  NotFoundError,
   UnauthorizedError,
   InternalServerError,
 };

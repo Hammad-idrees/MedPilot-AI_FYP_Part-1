@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { runSafetyCheck } from "../utils/drugSafetyChecker";
+import { useEffect, useState } from "react";
 import { SEVERITY_META } from "./constants";
 
-function FlagCard({ flag, type, index, overrides, onOverride }) {
+// The server rejects shorter acknowledgements, so the UI enforces the same minimum.
+const MIN_REASON = 5;
+
+function FlagCard({ flag, overrides, onOverride }) {
   const meta = SEVERITY_META[flag.severity] || SEVERITY_META.info;
-  const id = `${type}-${index}`;
+  const id = flag.id;
   const overridden = !!overrides[id];
   const [showInput, setShowInput] = useState(false);
   const [reason, setReason] = useState("");
@@ -38,15 +40,15 @@ function FlagCard({ flag, type, index, overrides, onOverride }) {
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="State clinical reason for proceeding…"
+            placeholder="State clinical reason for proceeding (min. 5 characters)…"
             className="flex-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs outline-none focus:border-amber-500"
           />
           <button
             type="button"
-            disabled={!reason.trim()}
+            disabled={reason.trim().length < MIN_REASON}
             onClick={() => { onOverride(id, reason.trim()); setShowInput(false); }}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              reason.trim()
+              reason.trim().length >= MIN_REASON
                 ? "bg-amber-500 text-white hover:bg-amber-600"
                 : "cursor-not-allowed bg-slate-200 text-slate-400"
             }`}
@@ -68,7 +70,29 @@ const CheckIcon = () => (
   </svg>
 );
 
-function Section({ title, icon, flags, type, overrides, onOverride, emptyMsg }) {
+function RenalNote({ renal }) {
+  const base = "rounded-xl border px-4 py-2.5 text-xs font-semibold";
+  if (!renal || renal.source === "unavailable") {
+    return (
+      <p className={`${base} border-slate-200 bg-slate-50 text-slate-600`}>
+        No creatinine clearance available, so renal dosing limits were not applied. Add a creatinine lab result or enter a
+        GFR in the Dosage Review step.
+      </p>
+    );
+  }
+  const detail =
+    renal.source === "manual"
+      ? "clinician-entered value"
+      : `Cockcroft-Gault from creatinine ${renal.creatinineMgDl} mg/dL on ${new Date(renal.asOf).toLocaleDateString("en-GB")}`;
+  return (
+    <p className={`${base} ${renal.stale ? "border-amber-200 bg-amber-50 text-amber-800" : "border-blue-100 bg-blue-50/60 text-blue-800"}`}>
+      Creatinine clearance {renal.crcl} mL/min ({detail}).
+      {renal.stale ? " This creatinine is more than 90 days old; consider repeating it." : ""}
+    </p>
+  );
+}
+
+function Section({ title, icon, flags, overrides, onOverride, emptyMsg }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3">
@@ -89,8 +113,8 @@ function Section({ title, icon, flags, type, overrides, onOverride, emptyMsg }) 
             <span className="text-xs font-semibold text-emerald-700">{emptyMsg}</span>
           </div>
         ) : (
-          flags.map((f, i) => (
-            <FlagCard key={i} flag={f} type={type} index={i} overrides={overrides} onOverride={onOverride} />
+          flags.map((f) => (
+            <FlagCard key={f.id} flag={f} overrides={overrides} onOverride={onOverride} />
           ))
         )}
       </div>
@@ -98,32 +122,33 @@ function Section({ title, icon, flags, type, overrides, onOverride, emptyMsg }) 
   );
 }
 
-export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrides, onOverride, onBack, onNext }) {
-  const [running, setRunning] = useState(true);
-
-  const results = useMemo(
-    () => runSafetyCheck({ prescription, existingMeds, patient }),
-    [prescription, existingMeds, patient],
-  );
-
-  /* Simulate a brief analysis delay for UX */
+export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, overrides, onOverride, onBack, onNext }) {
   useEffect(() => {
-    const t = setTimeout(() => setRunning(false), 1600);
-    return () => clearTimeout(t);
-  }, []);
+    onRun();
+  }, [onRun]);
 
-  const { summary } = results;
+  const results = safety.result;
+  const running = safety.isLoading || safety.stale || (!results && !safety.error);
 
-  /* Block "Continue" if any critical flag is still unacknowledged */
-  const pendingCritical = summary.critical > 0 && (() => {
-    const criticalIds = [
-      ...results.interactions.filter((f) => f.severity === "critical").map((_, i) => `interactions-${i}`),
-      ...results.allergyFlags.filter((f) => f.severity === "critical").map((_, i) => `allergy-${i}`),
-      ...results.contraindications.filter((f) => f.severity === "critical").map((_, i) => `contraindication-${i}`),
-      ...results.duplicates.filter((f) => f.severity === "critical").map((_, i) => `duplicate-${i}`),
-    ];
-    return criticalIds.some((id) => !overrides[id]);
-  })();
+  /* Block "Continue" while any critical flag is still unacknowledged. */
+  const pendingCritical = !!results && results.flags.some((f) => f.severity === "critical" && !overrides[f.id]);
+
+  if (safety.error) {
+    return (
+      <div className="space-y-4 rounded-2xl border border-red-200 bg-red-50 px-6 py-6">
+        <p className="text-sm font-bold text-red-800">The safety check could not be completed</p>
+        <p className="text-sm text-red-700">{safety.error.message}</p>
+        <div className="flex gap-3">
+          <button type="button" onClick={onBack} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">
+            Back
+          </button>
+          <button type="button" onClick={onRun} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (running) {
     return (
@@ -148,6 +173,8 @@ export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrid
       </div>
     );
   }
+
+  const { summary } = results;
 
   return (
     <div className="space-y-5">
@@ -219,10 +246,11 @@ export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrid
         )}
       </div>
 
-      {/* 4 Sections */}
+      <RenalNote renal={results.renal} />
+
+      {/* Check sections */}
       <Section
         title="Drug–Drug Interactions"
-        type="interactions"
         flags={results.interactions}
         overrides={overrides}
         onOverride={onOverride}
@@ -236,7 +264,6 @@ export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrid
 
       <Section
         title="Allergy Conflicts"
-        type="allergy"
         flags={results.allergyFlags}
         overrides={overrides}
         onOverride={onOverride}
@@ -250,7 +277,6 @@ export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrid
 
       <Section
         title="Contraindications"
-        type="contraindication"
         flags={results.contraindications}
         overrides={overrides}
         onOverride={onOverride}
@@ -264,7 +290,6 @@ export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrid
 
       <Section
         title="Duplicate Therapy"
-        type="duplicate"
         flags={results.duplicates}
         overrides={overrides}
         onOverride={onOverride}
@@ -272,6 +297,19 @@ export function Step2_SafetyCheck({ prescription, existingMeds, patient, overrid
         icon={
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        }
+      />
+
+      <Section
+        title="Dosing & Organ Function"
+        flags={results.doseFlags}
+        overrides={overrides}
+        onOverride={onOverride}
+        emptyMsg="No dose, renal or hepatic concerns found"
+        icon={
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7h16M4 12h10M4 17h6" />
           </svg>
         }
       />

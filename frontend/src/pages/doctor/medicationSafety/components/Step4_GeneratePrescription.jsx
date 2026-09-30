@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useSavePrescription } from "../../../../features/patientRecords/hooks/useSavePrescription";
+import { useAuth } from "../../../../features/auth/context/AuthContext";
+import { downloadPrescriptionPdf } from "../../../../features/medicationSafety/services/medicationSafetyService";
 
 function calcAge(dob) {
   if (!dob) return null;
@@ -89,12 +91,14 @@ function DrugTable({ prescription, adjustments }) {
 }
 
 export function Step4_GeneratePrescription({
-  prescription, patient, adjustments, doctorName,
-  onBack, onSave,
+  prescription, patient, adjustments, doctorName, overrides, renalInputs,
+  onBack,
 }) {
+  const { token } = useAuth();
+  const [exportError, setExportError] = useState(null);
   const [signed, setSigned]       = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const { save, saving, saved, error: saveError } = useSavePrescription();
+  const { save, saving, saved, recordId, error: saveError } = useSavePrescription();
 
   const handleSave = async () => {
     // Build final drugs list with any dose adjustments applied
@@ -106,8 +110,29 @@ export function Step4_GeneratePrescription({
       duration:  item.duration,
       notes:     item.notes || "",
     }));
-    await save({ patientId: patient?.id, drugs });
-    onSave?.();
+    await save({
+      patientId: patient?.id,
+      drugs,
+      overrides,
+      gfr: renalInputs.gfr === "" ? undefined : Number(renalInputs.gfr),
+      hepaticStatus: renalInputs.hepaticStatus,
+      isPregnant: renalInputs.isPregnant,
+    });
+  };
+
+  const handleExport = async () => {
+    setExportError(null);
+    try {
+      const blob = await downloadPrescriptionPdf(token, recordId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `prescription-${recordId}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setExportError(e?.message || "Could not download the PDF");
+    }
   };
 
   return (
@@ -162,8 +187,10 @@ export function Step4_GeneratePrescription({
 
         <div className="flex flex-wrap gap-3">
           <button type="button"
-            onClick={() => window.alert("PDF export will be available once the backend prescription service is connected.")}
-            className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100 transition-all">
+            disabled={!saved || !recordId}
+            title={saved ? "Download the saved prescription as a PDF" : "Save the prescription first"}
+            onClick={handleExport}
+            className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100 transition-all disabled:cursor-not-allowed disabled:opacity-50">
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -213,6 +240,11 @@ export function Step4_GeneratePrescription({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           Prescription saved to {patient?.fullName}&apos;s record successfully.
+        </div>
+      )}
+      {exportError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">
+          {exportError}
         </div>
       )}
       {saveError && (

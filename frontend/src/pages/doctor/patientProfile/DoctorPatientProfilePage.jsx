@@ -3,9 +3,10 @@ import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
 import { usePatientRecords } from "../../../features/patientRecords/hooks/usePatientRecords";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
+import { ClinicalDataPanel } from "./components/ClinicalDataPanel";
 import {
   User, FileText, Pill, Activity,
-  ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine,
+  ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine, HeartPulse,
 } from "lucide-react";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -359,6 +360,7 @@ export function DoctorPatientProfilePage() {
     { id: "diagnoses",     label: "Diagnosis Reports", icon: <FileText size={14} />,  count: data?.diagnoses?.length },
     { id: "prescriptions", label: "Prescriptions",     icon: <Pill size={14} />,       count: data?.prescriptions?.length },
     { id: "xrays",         label: "X-ray Reports",     icon: <ScanLine size={14} />,   count: data?.xrayReports?.length },
+    { id: "clinical",      label: "Vitals & Labs",     icon: <HeartPulse size={14} /> },
   ];
 
   return (
@@ -386,7 +388,7 @@ export function DoctorPatientProfilePage() {
                   Patient Profile
                 </h1>
                 <p className="mt-1 text-sm text-blue-100/80">
-                  View saved diagnosis reports, prescriptions and X-ray records for your assigned patients.
+                  View saved records, vitals, lab results and visit history for your assigned patients.
                 </p>
               </div>
             </div>
@@ -543,6 +545,8 @@ export function DoctorPatientProfilePage() {
                       : data.prescriptions.map((r) => <PrescriptionCard key={r.id} record={r} />)}
                   </div>
                 )}
+
+                {tab === "clinical" && <ClinicalDataPanel patientId={patientId} />}
 
                 {tab === "xrays" && (
                   <div className="space-y-3">

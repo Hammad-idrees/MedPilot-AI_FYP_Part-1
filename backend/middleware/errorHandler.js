@@ -32,6 +32,7 @@ const errorHandler = (err, req, res, next) => {
   });
 
   res.status(error.statusCode).json({
+    ...(error.details || {}),
     message: error.message,
   });
 };

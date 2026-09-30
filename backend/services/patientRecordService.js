@@ -1,6 +1,7 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ValidationError } = require("../utils/errors");
+const medicationSafetyService = require("./medicationSafetyService");
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -43,13 +44,25 @@ async function saveDiagnosisReport(doctorUserId, payload) {
 }
 
 async function savePrescriptionRecord(doctorUserId, payload) {
-  const { patientId, drugs, notes } = payload;
+  const { patientId, drugs, notes, overrides, gfr, hepaticStatus, isPregnant } = payload;
 
   if (!patientId) throw new ValidationError("patientId is required");
   if (!Array.isArray(drugs) || drugs.length === 0)
     throw new ValidationError("At least one drug is required");
+  if (drugs.some((d) => !String(d?.drugName || "").trim()))
+    throw new ValidationError("Every drug needs a drugName");
 
   await assertDoctorOwnsPatient(doctorUserId, patientId);
+
+  // Server-side safety gate: critical flags need a written acknowledgement.
+  const safetyReview = await medicationSafetyService.reviewForSave(doctorUserId, {
+    patientId,
+    drugs,
+    overrides,
+    gfr,
+    hepaticStatus,
+    isPregnant,
+  });
 
   const record = await prisma.prescriptionRecord.create({
     data: {
@@ -57,6 +70,7 @@ async function savePrescriptionRecord(doctorUserId, payload) {
       doctorId:  doctorUserId,
       drugs:     JSON.stringify(drugs),
       notes:     notes ? String(notes) : null,
+      safetyReview: JSON.stringify(safetyReview),
     },
   });
 

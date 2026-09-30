@@ -1,114 +1,99 @@
-# MidPilotAi
+# MedPilot AI
 
-MidPilotAi is an AI-powered application designed to [briefly describe the purpose, e.g., "assist users in [specific functionality, e.g., task automation, data analysis, etc.]"]. The project consists of three main components: a React-based frontend, a Node.js/Express backend, and a Python-based AI engine.
+Clinical decision support and diagnostic assistant for doctors: patient records, vitals and lab results with
+automatic abnormal-value flagging, AI-assisted differential diagnosis, medication safety checks and chest X-ray analysis.
+It supports clinicians; it does not replace their judgement, and it is built for academic demonstration with synthetic data.
 
-## Features
+| Part | Stack | Folder |
+|---|---|---|
+| Web app | React 19, Vite, Tailwind 4, Recharts | `frontend/` |
+| API | Node 22, Express 5, Prisma 5, PostgreSQL, JWT | `backend/` |
+| Risk models | Python, FastAPI, scikit-learn, XGBoost, SHAP (trained locally) | `ai-engine/` |
+| Diagnosis and X-ray AI | External LLM and MedGemma hosts | configured by env vars |
 
-- **Frontend**: User-friendly interface built with React.
-- **Backend**: RESTful API server handling authentication, data management, and integrations.
-- **AI Engine**: Core AI functionalities powered by Python and relevant libraries.
-- [Add any specific features if known, e.g., real-time processing, machine learning models]
+Roles: `DOCTOR`, `RECEPTIONIST`, `SYSTEM_ADMIN`.
 
-## Tech Stack
+## Quick start (Docker)
 
-- **Frontend**: React, [other dependencies from package.json]
-- **Backend**: Node.js, Express, Prisma, PostgreSQL, JWT for authentication
-- **AI Engine**: Python, Flask, [other libraries from requirements.txt]
-- **Database**: PostgreSQL (via Prisma/Sequelize)
-- **Other**: Docker (if applicable), etc.
+```bash
+export JWT_SECRET=$(openssl rand -hex 32)
+export SYSTEM_ADMIN_PASSWORD='choose-a-strong-one'
+docker compose up --build
+```
 
-## Installation
+Frontend: http://localhost:5173 · API health: http://localhost:5000/api/health · risk models: http://localhost:8000/health ·
+log in as `admin@medpilot.local` with the password above, then create doctor and receptionist accounts.
+The first build is slow because the `ai-engine` image trains the risk models.
 
-### Prerequisites
+## Run without Docker
 
-- Node.js (version 14 or higher)
-- Python (version 3.8 or higher)
-- PostgreSQL database
-- npm or yarn
+Prerequisites: Node 22+, PostgreSQL 14+.
 
-### Backend Setup
+```bash
+# API
+cd backend
+cp .env.example .env          # set DATABASE_URL, JWT_SECRET, SYSTEM_ADMIN_PASSWORD
+npm install
+npx prisma migrate deploy
+npm run dev                   # http://localhost:5000
 
-1. Navigate to the `backend` directory:
-   ```bash
-   cd backend
-   ```
+# Risk models (another terminal; needs Python 3.11+)
+cd ai-engine
+pip install -r requirements.txt
+python training/train.py      # about 10 seconds
+uvicorn app:app --port 8000   # and set RISK_ENGINE_URL=http://localhost:8000 in backend/.env
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+# Web app (another terminal)
+cd frontend
+cp .env.example .env
+npm install
+npm run dev                   # http://localhost:5173
+```
 
-3. Set up environment variables:
-   - Copy `.env.example` to `.env` and fill in the required values (e.g., database URL, JWT secret).
+On startup the API creates the system admin from `.env` (if missing) and refreshes the lab reference ranges
+from `backend/data/referenceRanges.js`.
 
-4. Run database migrations:
-   ```bash
-   npx prisma migrate dev
-   ```
+## AI services
 
-5. Start the server:
-   ```bash
-   npm run dev
-   ```
+- **Predictive analytics** uses the local `ai-engine` service (`RISK_ENGINE_URL`). Without it the page still works and shows
+  guideline results only. Read [ai-engine/README.md](ai-engine/README.md) for what the models were trained on and their limits.
+- **Diagnosis and X-ray analysis** call external model servers configured by `AI_ENGINE_URL` and `XRAY_AI_URL`. Both are
+  optional: without them those pages report that the service is unavailable, and everything else works.
 
-### Frontend Setup
+## Tests
 
-1. Navigate to the `frontend` directory:
-   ```bash
-   cd frontend
-   ```
+```bash
+# Backend: unit tests always run; integration tests run when TEST_DATABASE_URL points at a migrated database
+cd backend
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/medpilot_test npm test
+npm run test:coverage
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+# Risk models (trains fresh models into a temporary folder first)
+cd ai-engine && python -m pytest -q
 
-3. Start the development server:
-   ```bash
-   npm start
-   ```
+# Frontend
+cd frontend && npm test
+```
 
-### AI Engine Setup
+CI (`.github/workflows/ci.yml`) runs all three, with a Postgres service for the backend. The integration tests truncate tables, so never
+point `TEST_DATABASE_URL` at a database you care about.
 
-1. Navigate to the `ai-engine` directory:
-   ```bash
-   cd ai-engine
-   ```
+## Documentation
 
-2. Create a virtual environment:
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+- API routes: [backend/docs/api-routes.md](backend/docs/api-routes.md)
+- Frontend structure: [docs/README-ARCHITECTURE.md](docs/README-ARCHITECTURE.md)
+- Patients and auth notes: `backend/docs/`
 
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
+## Project status
 
-4. Run the AI engine:
-   ```bash
-   python app.py
-   ```
+Implemented: auth and roles, patient management with duplicate detection, vitals, lab entry with automatic flagging and
+trends, visit summaries, AI differential diagnosis, X-ray analysis, saved diagnosis/prescription/X-ray records, and
+server-side medication safety (interactions, allergies, contraindications, duplicate therapy, renal and hepatic dosing from
+labs, a save gate that requires a reason for critical flags, and printable prescription PDFs), and predictive risk
+analytics (trained models for diabetes, heart disease and kidney disease with explanations, guideline statuses for blood
+pressure, glycaemia, lipids and eGFR, suggested next steps, and a history and risk-ranked patient list).
+Still to build: OCR lab digitalisation, alerts and follow-ups, audit logging and field-level encryption, literature search.
 
-## Usage
-
-1. Ensure all services are running (backend on port 3000, frontend on 3001, AI engine on appropriate port).
-2. Open the frontend in your browser.
-3. [Describe how to use the app, e.g., sign up, upload data, etc.]
-
-## API Documentation
-
-Refer to the `docs` directory for detailed API documentation.
-
-## Contributing
-
-1. Fork the repository.
-2. Create a feature branch: `git checkout -b feature/your-feature`.
-3. Commit changes: `git commit -am 'Add new feature'`.
-4. Push to the branch: `git push origin feature/your-feature`.
-5. Submit a pull request.
-
-## License
-
-This project is licensed under the ISC License - see the LICENSE file for details.
+The drug knowledge base (`backend/data/drugDatabase.js`, `renalRules.js`) is a curated teaching set, not a licensed
+formulary. A drug it does not list raises no flags. The risk models were trained on small public datasets, label "has the
+condition now" rather than a future outcome, and have not been validated on local patients.

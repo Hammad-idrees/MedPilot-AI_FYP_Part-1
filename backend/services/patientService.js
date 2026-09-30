@@ -1,6 +1,39 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ConflictError, ValidationError } = require("../utils/errors");
+const { findPotentialDuplicates } = require("../utils/duplicateDetection");
+
+// Patients that share a DOB or phone with the incoming one are only candidates;
+// findPotentialDuplicates decides which are close enough to warn about.
+const maskCnic = (cnic) => `*****-*******-${String(cnic).slice(-1)}`;
+
+// Only what a receptionist needs to recognise the record; no phone, DOB or full CNIC.
+const toDuplicateSummary = ({ id, fullName, cnic, reason }) => ({
+  id,
+  fullName,
+  cnic: maskCnic(cnic),
+  reason,
+});
+
+async function findDuplicateCandidates(payload, excludePatientId) {
+  const dob = new Date(payload.dateOfBirth);
+  if (Number.isNaN(dob.getTime())) throw new ValidationError("Date of birth is not a valid date");
+  const phoneDigits = String(payload.phoneNumber || "").replace(/\D/g, "");
+  const phoneTail = phoneDigits.length >= 7 ? phoneDigits.slice(-4) : null;
+  const nextDay = new Date(dob.getTime() + 24 * 60 * 60 * 1000);
+  const candidates = await prisma.patient.findMany({
+    where: {
+      ...(excludePatientId ? { id: { not: excludePatientId } } : {}),
+      OR: [
+        { dateOfBirth: { gte: dob, lt: nextDay } },
+        ...(phoneTail ? [{ phoneNumber: { contains: phoneTail } }] : []),
+      ],
+    },
+    select: { id: true, fullName: true, dateOfBirth: true, phoneNumber: true, cnic: true },
+    take: 200,
+  });
+  return findPotentialDuplicates(payload, candidates);
+}
 
 async function createPatient(receptionistUserId, payload) {
   const existing = await prisma.patient.findUnique({
@@ -9,6 +42,16 @@ async function createPatient(receptionistUserId, payload) {
 
   if (existing) {
     throw new ConflictError("A patient with this CNIC already exists");
+  }
+
+  if (!payload.confirmDuplicate) {
+    const duplicates = await findDuplicateCandidates(payload);
+    if (duplicates.length > 0) {
+      throw new ConflictError("A similar patient record already exists", {
+        code: "POSSIBLE_DUPLICATE",
+        duplicates: duplicates.map(toDuplicateSummary),
+      });
+    }
   }
 
   const patient = await prisma.patient.create({

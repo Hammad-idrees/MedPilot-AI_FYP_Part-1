@@ -46,3 +46,14 @@ export async function httpRequest(path, { method = "GET", body, token } = {}) {
   return data;
 }
 
+export async function httpDownload(path, { token } = {}) {
+  const url = `${getBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+
+  if (!res.ok) {
+    const data = await parseJsonSafe(res);
+    const message = (data && typeof data === "object" && data.message) || `Download failed (${res.status})`;
+    throw new HttpError(message, res.status, data);
+  }
+  return res.blob();
+}

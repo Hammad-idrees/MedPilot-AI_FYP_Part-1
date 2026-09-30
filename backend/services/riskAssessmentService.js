@@ -1,0 +1,195 @@
+const prisma = require("../utils/prisma");
+const logger = require("../utils/logger");
+const { ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
+const { ageInYears } = require("../utils/labFlagging");
+const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids } = require("../utils/guidelines");
+const { buildConditions, topCategory } = require("../utils/riskReport");
+const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineResponse");
+const { buildInputs } = require("./riskInputService");
+
+const ENGINE_TIMEOUT_MS = 15_000;
+const HISTORY_LIMIT = 20;
+const COHORT_LIMIT = 500;
+const MIN_ADULT_AGE = 18;
+const STALE_AFTER_DAYS = 365;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MAX_ENGINE_DETAIL = 200;
+const CATEGORY_ORDER = { high: 0, medium: 1, low: 2, unknown: 3 };
+
+const DISCLAIMER =
+  "Scores show how closely this patient's measurements resemble patients with each condition in public " +
+  "training datasets. They are not a forecast, were not validated on local patients, and support rather than replace clinical judgement.";
+
+async function loadAssignedPatient(doctorUserId, patientId) {
+  const patient = await prisma.patient.findUnique({
+    where: { id: Number(patientId) },
+    select: { id: true, fullName: true, dateOfBirth: true, gender: true, weight: true, assignedDoctorId: true },
+  });
+  if (!patient) throw new NotFoundError("Patient not found");
+  if (patient.assignedDoctorId !== doctorUserId) throw new ForbiddenError("You can only assess your assigned patients");
+  if (ageInYears(patient.dateOfBirth) < MIN_ADULT_AGE) {
+    throw new ValidationError("The risk models were trained on adults and cannot be used for patients under 18");
+  }
+  return patient;
+}
+
+const engineUrl = () => (process.env.RISK_ENGINE_URL || "").replace(/\/$/, "");
+
+// Calls the model service. Any failure degrades the assessment to guidelines only, including the
+// service rejecting values as out of range: those are exactly the values the guideline rules must still judge.
+async function callEngine(path, { method = "GET", body } = {}) {
+  const base = engineUrl();
+  if (!base) return { available: false, reason: "RISK_ENGINE_URL is not configured" };
+
+  try {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(ENGINE_TIMEOUT_MS),
+    });
+    if (response.status === 422) {
+      const detail = await response.json().then((d) => d?.detail).catch(() => null);
+      const reason = typeof detail === "string" ? `: ${detail.slice(0, MAX_ENGINE_DETAIL)}` : "";
+      return { available: false, reason: `The risk engine could not score these values${reason}` };
+    }
+    if (!response.ok) return { available: false, reason: `The risk engine responded with status ${response.status}` };
+    return { available: true, data: await response.json() };
+  } catch (error) {
+    logger.warn("Risk engine call failed", { path, message: error.message });
+    return { available: false, reason: error.name === "TimeoutError" ? "The risk engine timed out" : "The risk engine is unreachable" };
+  }
+}
+
+function runGuidelines({ guidelineInputs, guidelineDates }) {
+  const results = {
+    bloodPressure: classifyBloodPressure(guidelineInputs.bloodPressure),
+    glycaemia: classifyGlycaemia(guidelineInputs.glycaemia),
+    lipids: classifyLipids(guidelineInputs.lipids),
+    kidney: classifyKidney(guidelineInputs.kidney),
+  };
+
+  // Say when each result was measured and flag old data, so a years-old value is not read as current.
+  const now = Date.now();
+  return Object.fromEntries(
+    Object.entries(results).map(([key, result]) => {
+      const measuredOn = guidelineDates[key];
+      if (!result || !measuredOn) return [key, result];
+      return [key, { ...result, measuredOn, stale: (now - new Date(measuredOn)) / MS_PER_DAY > STALE_AFTER_DAYS }];
+    }),
+  );
+}
+
+async function getInputs(doctorUserId, patientId) {
+  const patient = await loadAssignedPatient(doctorUserId, patientId);
+  const { features, provenance, heightCm, weightKg, extraLabs } = await buildInputs(patient);
+  return { patient: { id: patient.id, fullName: patient.fullName }, features, provenance, heightCm, weightKg, extraLabs };
+}
+
+async function scoreWithEngine(features) {
+  const engine = await callEngine("/predict/risk", { method: "POST", body: { features } });
+  if (!engine.available) return engine;
+
+  const clean = sanitizeEngineResponse(engine.data);
+  return clean ? { available: true, data: clean } : { available: false, reason: "The risk engine returned an unexpected response" };
+}
+
+async function assess(doctorUserId, patientId, overrides = {}) {
+  const patient = await loadAssignedPatient(doctorUserId, patientId);
+  const built = await buildInputs(patient, overrides);
+
+  const engine = await scoreWithEngine(built.features);
+  const conditions = buildConditions({
+    mlResults: engine.available ? engine.data.results : [],
+    mlUnavailableReason: engine.available ? null : engine.reason,
+    guidelines: runGuidelines(built),
+  });
+
+  const assessment = {
+    patientId: patient.id,
+    mlAvailable: engine.available,
+    mlError: engine.available ? null : engine.reason,
+    modelVersion: engine.available ? engine.data.modelVersion : null,
+    topCategory: topCategory(conditions),
+    conditions,
+    disclaimer: DISCLAIMER,
+  };
+  const inputs = { features: { ...built.features, ...(built.heightCm ? { heightCm: built.heightCm } : {}) }, provenance: built.provenance, overrides };
+
+  const saved = await prisma.riskAssessment.create({
+    data: {
+      patientId: patient.id,
+      doctorId: doctorUserId,
+      inputs: JSON.stringify(inputs),
+      results: JSON.stringify(assessment),
+      modelVersion: assessment.modelVersion,
+      topCategory: assessment.topCategory,
+    },
+  });
+
+  logger.info("Risk assessment saved", { assessmentId: saved.id, patientId: patient.id, doctorUserId, topCategory: assessment.topCategory });
+  return { id: saved.id, createdAt: saved.createdAt, inputs, ...assessment };
+}
+
+const safeParse = (text, fallback) => {
+  try {
+    return text ? JSON.parse(text) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const summarise = (row) => {
+  const results = safeParse(row.results, {});
+  return {
+    id: row.id,
+    createdAt: row.createdAt,
+    topCategory: row.topCategory,
+    modelVersion: row.modelVersion,
+    mlAvailable: results.mlAvailable ?? false,
+    conditions: (Array.isArray(results.conditions) ? results.conditions : []).map(({ key, label, category, probability }) => ({ key, label, category, probability })),
+  };
+};
+
+async function history(doctorUserId, patientId) {
+  await loadAssignedPatient(doctorUserId, patientId);
+  const rows = await prisma.riskAssessment.findMany({ where: { patientId: Number(patientId) }, orderBy: { createdAt: "desc" }, take: HISTORY_LIMIT });
+  return rows.map(summarise);
+}
+
+// Assigned patients ordered from highest to lowest latest risk; patients never assessed come last.
+// Only the columns the list needs are read, so the large stored JSON is not loaded for every patient.
+async function cohort(doctorUserId) {
+  const patients = await prisma.patient.findMany({
+    where: { assignedDoctorId: doctorUserId },
+    orderBy: { fullName: "asc" },
+    select: {
+      id: true,
+      fullName: true,
+      dateOfBirth: true,
+      gender: true,
+      riskAssessments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, topCategory: true, createdAt: true, modelVersion: true } },
+    },
+    take: COHORT_LIMIT,
+  });
+
+  return patients
+    .map(({ riskAssessments, ...patient }) => ({
+      ...patient,
+      age: ageInYears(patient.dateOfBirth),
+      latest: riskAssessments[0] ?? null,
+    }))
+    .sort((a, b) => {
+      const rank = (p) => CATEGORY_ORDER[p.latest?.topCategory ?? "unknown"] + (p.latest ? 0 : 0.5);
+      return rank(a) - rank(b) || a.fullName.localeCompare(b.fullName);
+    });
+}
+
+async function modelCards() {
+  const engine = await callEngine("/risk/cards");
+  if (!engine.available) return { available: false, reason: engine.reason, cards: {} };
+  const cards = sanitizeCards(engine.data);
+  return cards ? { available: true, cards } : { available: false, reason: "The risk engine returned an unexpected response", cards: {} };
+}
+
+module.exports = { getInputs, assess, history, cohort, modelCards };

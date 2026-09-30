@@ -1,0 +1,62 @@
+# Local stack: `docker compose up --build`
+#   frontend  http://localhost:5173
+#   backend   http://localhost:5000/api/health
+#   ai-engine http://localhost:8000/health (trains the risk models while the image builds)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: medpilot
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d medpilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/medpilot
+      CLIENT_URL: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your shell or a root .env file}
+      SYSTEM_ADMIN_EMAIL: ${SYSTEM_ADMIN_EMAIL:-admin@medpilot.local}
+      SYSTEM_ADMIN_PASSWORD: ${SYSTEM_ADMIN_PASSWORD:?Set SYSTEM_ADMIN_PASSWORD in your shell or a root .env file}
+      SYSTEM_ADMIN_FULL_NAME: System Administrator
+      SYSTEM_ADMIN_PHONE: "0000000000"
+      SYSTEM_ADMIN_HOSPITAL: MedPilot
+      AI_ENGINE_URL: ${AI_ENGINE_URL:-}
+      RISK_ENGINE_URL: http://ai-engine:8000
+      XRAY_AI_URL: ${XRAY_AI_URL:-}
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:5000/api
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:5173:80"
+
+  ai-engine:
+    build: ./ai-engine
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  db-data:

@@ -7,4 +7,9 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     react()],
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+    globals: true,
+  },
 })

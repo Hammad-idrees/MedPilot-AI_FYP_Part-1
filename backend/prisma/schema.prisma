@@ -19,17 +19,31 @@ enum Gender {
   OTHER
 }
 
+enum LabSource {
+  MANUAL
+  OCR
+}
+
+enum LabFlag {
+  NORMAL
+  LOW
+  HIGH
+  CRITICAL_LOW
+  CRITICAL_HIGH
+  NO_REFERENCE
+}
+
 model User {
-  id          Int       @id @default(autoincrement())
+  id          Int    @id @default(autoincrement())
   fullName    String
-  email       String    @unique
+  email       String @unique
   password    String
   phoneNumber String
   hospital    String
   role        Role
 
-  doctorProfile   DoctorProfile?   @relation(fields: [doctorProfileId], references: [id])
-  doctorProfileId Int?             @unique
+  doctorProfile   DoctorProfile? @relation(fields: [doctorProfileId], references: [id])
+  doctorProfileId Int?           @unique
 
   receptionistProfile   ReceptionistProfile? @relation(fields: [receptionistProfileId], references: [id])
   receptionistProfileId Int?                 @unique
@@ -41,8 +55,13 @@ model User {
   prescriptionRecords PrescriptionRecord[] @relation("DoctorPrescriptions")
   xrayReports         XrayReport[]         @relation("DoctorXrays")
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  vitalsRecorded    Vitals[]         @relation("VitalsRecordedBy")
+  labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
+  visits            Visit[]          @relation("DoctorVisits")
+  riskAssessments   RiskAssessment[] @relation("DoctorRiskAssessments")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model DoctorProfile {
@@ -60,17 +79,17 @@ model ReceptionistProfile {
 }
 
 model Patient {
-  id                   Int      @id @default(autoincrement())
-  fullName             String
-  dateOfBirth          DateTime
-  gender               Gender
-  phoneNumber          String
-  cnic                 String   @unique
-  bloodGroup           String
-  weight               Float?
-  allergies            String?
-  chronicDiseases      String?
-  currentMedications   String?
+  id                 Int      @id @default(autoincrement())
+  fullName           String
+  dateOfBirth        DateTime
+  gender             Gender
+  phoneNumber        String
+  cnic               String   @unique
+  bloodGroup         String
+  weight             Float?
+  allergies          String?
+  chronicDiseases    String?
+  currentMedications String?
 
   createdByReceptionist   User @relation("PatientsCreatedBy", fields: [createdByReceptionistId], references: [id])
   createdByReceptionistId Int
@@ -82,8 +101,16 @@ model Patient {
   prescriptionRecords PrescriptionRecord[] @relation("PatientPrescriptions")
   xrayReports         XrayReport[]         @relation("PatientXrays")
 
+  vitals          Vitals[]
+  labReports      LabReport[]
+  visits          Visit[]
+  riskAssessments RiskAssessment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([fullName])
+  @@index([phoneNumber])
 }
 
 model DiagnosisReport {
@@ -97,21 +124,23 @@ model DiagnosisReport {
   urgentFlags    String?
   notes          String?
 
-  patient Patient @relation("PatientDiagnoses",  fields: [patientId], references: [id], onDelete: Cascade)
-  doctor  User    @relation("DoctorDiagnoses",    fields: [doctorId],  references: [id])
+  patient Patient @relation("PatientDiagnoses", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorDiagnoses", fields: [doctorId], references: [id])
 
   createdAt DateTime @default(now())
 }
 
 model PrescriptionRecord {
-  id        Int     @id @default(autoincrement())
-  patientId Int
-  doctorId  Int
-  drugs     String
-  notes     String?
+  id           Int     @id @default(autoincrement())
+  patientId    Int
+  doctorId     Int
+  drugs        String
+  notes        String?
+  // JSON: flags raised at save time with the doctor's override reasons
+  safetyReview String?
 
   patient Patient @relation("PatientPrescriptions", fields: [patientId], references: [id], onDelete: Cascade)
-  doctor  User    @relation("DoctorPrescriptions",   fields: [doctorId],  references: [id])
+  doctor  User    @relation("DoctorPrescriptions", fields: [doctorId], references: [id])
 
   createdAt DateTime @default(now())
 }
@@ -125,7 +154,119 @@ model XrayReport {
   imageName       String?
 
   patient Patient @relation("PatientXrays", fields: [patientId], references: [id], onDelete: Cascade)
-  doctor  User    @relation("DoctorXrays",  fields: [doctorId],  references: [id])
+  doctor  User    @relation("DoctorXrays", fields: [doctorId], references: [id])
 
   createdAt DateTime @default(now())
+}
+
+model Vitals {
+  id              Int      @id @default(autoincrement())
+  patientId       Int
+  recordedById    Int
+  systolicBp      Int?
+  diastolicBp     Int?
+  heartRate       Int?
+  respiratoryRate Int?
+  temperatureC    Float?
+  spo2            Int?
+  glucoseMgDl     Float?
+  weightKg        Float?
+  notes           String?
+  recordedAt      DateTime @default(now())
+
+  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  recordedBy User    @relation("VitalsRecordedBy", fields: [recordedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, recordedAt])
+}
+
+model LabReport {
+  id          Int       @id @default(autoincrement())
+  patientId   Int
+  enteredById Int
+  reportDate  DateTime
+  labName     String?
+  source      LabSource @default(MANUAL)
+  notes       String?
+
+  patient   Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  enteredBy User        @relation("LabReportsEnteredBy", fields: [enteredById], references: [id])
+  results   LabResult[]
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, reportDate])
+}
+
+model LabResult {
+  id          Int     @id @default(autoincrement())
+  labReportId Int
+  testCode    String
+  testName    String
+  value       Float
+  unit        String
+  refLow      Float?
+  refHigh     Float?
+  flag        LabFlag
+
+  labReport LabReport @relation(fields: [labReportId], references: [id], onDelete: Cascade)
+
+  @@index([labReportId])
+  @@index([testCode])
+}
+
+model ReferenceRange {
+  id           Int     @id @default(autoincrement())
+  testCode     String
+  testName     String
+  unit         String
+  category     String
+  sex          Gender?
+  ageMinYears  Int     @default(0)
+  ageMaxYears  Int     @default(150)
+  low          Float?
+  high         Float?
+  criticalLow  Float?
+  criticalHigh Float?
+
+  @@unique([testCode, sex, ageMinYears])
+  @@index([testCode])
+}
+
+model Visit {
+  id        Int      @id @default(autoincrement())
+  patientId Int
+  doctorId  Int
+  visitDate DateTime @default(now())
+  summary   String
+  plan      String?
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorVisits", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, visitDate])
+}
+
+model RiskAssessment {
+  id           Int     @id @default(autoincrement())
+  patientId    Int
+  doctorId     Int
+  // JSON: the features sent to the model service, where each came from, and the doctor's overrides
+  inputs       String
+  // JSON: per-condition scores, guideline statuses, drivers and suggested interventions
+  results      String
+  modelVersion String?
+  // low | medium | high | unknown: the most severe condition category, used to rank patients
+  topCategory  String
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorRiskAssessments", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, createdAt])
 }

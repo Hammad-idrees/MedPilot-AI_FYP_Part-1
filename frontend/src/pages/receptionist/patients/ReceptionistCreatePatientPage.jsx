@@ -79,9 +79,20 @@ export function ReceptionistCreatePatientPage() {
     bloodGroup &&
     !isLoading;
 
-  const onSubmit = async (e) => {
+  const duplicates =
+    error?.data?.code === "POSSIBLE_DUPLICATE" ? error.data.duplicates || [] : null;
+
+  const trySubmit = async (extra) => {
+    try {
+      await submit({ ...payload, ...extra });
+    } catch {
+      // surfaced through the hook's error state
+    }
+  };
+
+  const onSubmit = (e) => {
     e.preventDefault();
-    await submit(payload);
+    return trySubmit();
   };
 
   return (
@@ -141,7 +152,32 @@ export function ReceptionistCreatePatientPage() {
           </Alert>
         ) : null}
 
-        {error ? (
+        {duplicates ? (
+          <Alert tone="warning" title="This patient may already exist">
+            <ul className="mt-1 space-y-1 text-sm">
+              {duplicates.map((d) => (
+                <li key={d.id}>
+                  <span className="font-medium">{d.fullName}</span> (ID {d.id}, CNIC {d.cnic}) —{" "}
+                  {d.reason}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => trySubmit({ confirmDuplicate: true })}
+                disabled={isLoading}
+              >
+                Create anyway
+              </Button>
+              <Button variant="secondary" onClick={clearStatus}>
+                Review details
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+
+        {error && !duplicates ? (
           <Alert tone="error" title="Creation failed">
             {error.message || "Request failed"}
           </Alert>

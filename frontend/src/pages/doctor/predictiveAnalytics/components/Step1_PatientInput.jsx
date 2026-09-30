@@ -1,458 +1,143 @@
-import { useMemo } from "react";
-import { DEMO_LAB_REPORTS } from "./demoData";
+import { useMemo, useState } from "react";
+import { CategoryBadge, Panel } from "./riskUi";
+import { INPUT_FIELDS, SOURCE_LABEL, bmiPreview, formatDate } from "./riskFormat";
 
-function calcAge(dob) {
-  if (!dob) return null;
-  const d = new Date(dob);
-  const now = new Date();
-  let age = now.getFullYear() - d.getFullYear();
-  const m = now.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
-  return age >= 0 ? age : null;
-}
+const fieldCls =
+  "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
 
-/* ── Patient Profile Snapshot ── */
-function ProfileSnapshot({ patient }) {
-  if (!patient) return null;
-  const age = calcAge(patient.dateOfBirth);
-  const allergies =
-    patient.allergies
-      ?.split(",")
-      .map((a) => a.trim())
-      .filter(Boolean) || [];
-  const conditions =
-    patient.chronicDiseases
-      ?.split(",")
-      .map((c) => c.trim())
-      .filter(Boolean) || [];
-
-  const chips = [
-    { label: "Age", value: age != null ? `${age} yrs` : "—", accent: "blue" },
-    { label: "Gender", value: patient.gender || "—", accent: "slate" },
-    {
-      label: "Weight",
-      value: patient.weight ? `${patient.weight} kg` : "—",
-      accent: "slate",
-    },
-    { label: "Blood", value: patient.bloodGroup || "—", accent: "slate" },
-  ];
+function PatientList({ cohort, patientId, onPatientChange, disabled }) {
+  const [search, setSearch] = useState("");
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? cohort.patients.filter((p) => p.fullName.toLowerCase().includes(q) || String(p.id) === q) : cohort.patients;
+  }, [cohort.patients, search]);
 
   return (
-    <div className="rounded-2xl border border-blue-100 bg-linear-to-br from-blue-50/60 to-indigo-50/40 p-4 shadow-sm">
-      <div className="mb-3 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-extrabold text-white shadow">
-          {(patient.fullName || "P")
-            .split(" ")
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((p) => p[0])
-            .join("")}
-        </div>
-        <div>
-          <p className="text-sm font-extrabold text-slate-900">
-            {patient.fullName}
-          </p>
-          <p className="text-[11px] text-slate-500">ID #{patient.id}</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-4 gap-2">
-        {chips.map(({ label, value, accent }) => {
-          const cls = {
-            blue: "border-blue-200 bg-blue-50 text-blue-800",
-            slate: "border-slate-200 bg-white text-slate-700",
-          }[accent];
-          return (
-            <div key={label} className={`rounded-xl border px-2.5 py-2 ${cls}`}>
-              <div className="text-[9px] font-bold uppercase tracking-widest opacity-60">
-                {label}
-              </div>
-              <div className="mt-0.5 text-sm font-bold">{value}</div>
-            </div>
-          );
-        })}
-      </div>
-      {conditions.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {conditions.map((c) => (
-            <span
-              key={c}
-              className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700"
-            >
-              {c}
-            </span>
-          ))}
-        </div>
-      )}
-      {allergies.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {allergies.map((a) => (
-            <span
-              key={a}
-              className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700"
-            >
-              {a}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ── Lab Reports Panel ── */
-function StatusDot({ status }) {
-  if (status === "high")
-    return <span className="h-2 w-2 rounded-full bg-red-500" />;
-  if (status === "low")
-    return <span className="h-2 w-2 rounded-full bg-amber-500" />;
-  return <span className="h-2 w-2 rounded-full bg-emerald-500" />;
-}
-
-function LabReportsPanel({ reports, selectedReportIds, onToggle }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-5 py-3">
-        <h3 className="text-sm font-bold text-slate-900">Lab Reports</h3>
-        <p className="text-xs text-slate-500">
-          Select reports to use as model input data
-        </p>
-      </div>
-      <div className="divide-y divide-slate-50">
-        {reports.map((r) => {
-          const isSelected = selectedReportIds.includes(r.id);
-          const abnormal = r.rows.filter(
-            (row) => row.status !== "normal",
-          ).length;
-          return (
-            <label
-              key={r.id}
-              className={`flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors ${isSelected ? "bg-blue-50/60" : "hover:bg-slate-50"}`}
-            >
-              <input
-                type="checkbox"
-                checked={isSelected}
-                onChange={() => onToggle(r.id)}
-                className="mt-0.5 h-4 w-4 accent-blue-600 shrink-0"
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {r.reportType}
-                  </p>
-                  {abnormal > 0 && (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[9px] font-bold text-red-700">
-                      {abnormal} abnormal
+    <Panel title="Your patients, highest risk first">
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search by name or ID…"
+        className={`${fieldCls} mb-3`}
+        aria-label="Search patients"
+      />
+      {cohort.isLoading ? (
+        <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
+      ) : cohort.error ? (
+        <p className="text-sm font-semibold text-red-600">{cohort.error}</p>
+      ) : shown.length === 0 ? (
+        <p className="py-4 text-center text-xs text-slate-400">No assigned patients found</p>
+      ) : (
+        <ul className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+          {shown.map((p) => {
+            const selected = String(p.id) === String(patientId);
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => onPatientChange(String(p.id))}
+                  aria-pressed={selected}
+                  disabled={disabled}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    selected ? "border-blue-400 bg-blue-50 ring-1 ring-blue-300" : "border-slate-200 bg-slate-50 hover:border-blue-200"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold text-slate-800">{p.fullName}</span>
+                    <span className="text-xs text-slate-500">
+                      {p.age} yrs · #{p.id}
+                      {p.latest ? ` · assessed ${formatDate(p.latest.createdAt)}` : " · not assessed"}
                     </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500">
-                  {new Date(r.labDate).toLocaleDateString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {r.rows.slice(0, 4).map((row, i) => (
-                    <span
-                      key={i}
-                      className="flex items-center gap-1 rounded-md border border-slate-100 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600"
-                    >
-                      <StatusDot status={row.status} />
-                      {row.testName}:{" "}
-                      <span
-                        className={`font-bold ${row.status === "high" ? "text-red-600" : row.status === "low" ? "text-amber-600" : "text-emerald-600"}`}
-                      >
-                        {row.value}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </label>
-          );
-        })}
-      </div>
-    </div>
+                  </span>
+                  {p.latest ? <CategoryBadge category={p.latest.topCategory} /> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
-/* ── Data Completeness Indicator ── */
-function CompletenessBar({ fields }) {
-  const filled = fields.filter((f) => f.ok).length;
-  const pct = Math.round((filled / fields.length) * 100);
-  const color =
-    pct >= 80
-      ? "from-emerald-500 to-teal-500"
-      : pct >= 50
-        ? "from-amber-400 to-orange-400"
-        : "from-red-400 to-rose-500";
-  const label =
-    pct >= 80
-      ? "Sufficient data — ready to run model"
-      : pct >= 50
-        ? "Moderate data — results will have lower confidence"
-        : "Insufficient data — add more inputs for accurate results";
+function FieldInput({ field, record, provenance, edited, onEdit }) {
+  const recordValue = record?.[field.key];
+  const value = edited[field.key] ?? recordValue ?? "";
+  const source = edited[field.key] != null ? SOURCE_LABEL.clinician : provenance?.[field.key] ? SOURCE_LABEL[provenance[field.key].source] : null;
+  const date = edited[field.key] == null ? formatDate(provenance?.[field.key]?.date) : "";
+  const id = `risk-${field.key}`;
+
+  const change = (raw) => onEdit(field.key, raw === "" ? null : Number(raw));
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-bold text-slate-900">Data Completeness</h3>
-        <span
-          className={`text-sm font-extrabold ${pct >= 80 ? "text-emerald-600" : pct >= 50 ? "text-amber-600" : "text-red-600"}`}
-        >
-          {pct}%
-        </span>
-      </div>
-      <div className="mb-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-        <div
-          className={`h-full rounded-full bg-linear-to-r ${color} transition-[width] duration-700`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <p
-        className={`mb-3 text-xs font-semibold ${pct >= 80 ? "text-emerald-700" : pct >= 50 ? "text-amber-700" : "text-red-700"}`}
-      >
-        {label}
-      </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {fields.map((f) => (
-          <div
-            key={f.label}
-            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium ${f.ok ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-400"}`}
-          >
-            {f.ok ? (
-              <svg
-                className="h-3.5 w-3.5 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            ) : (
-              <svg
-                className="h-3.5 w-3.5 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v8m0 4h.01"
-                />
-              </svg>
-            )}
-            {f.label}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function Step1_PatientInput({
-  patients,
-  loadingPatients,
-  patientId,
-  onPatientChange,
-  selectedPatient,
-  selectedReportIds,
-  onToggleReport,
-  bp,
-  setBp,
-  bmi,
-  setBmi,
-  smoking,
-  setSmoking,
-  onNext,
-}) {
-  const patientOptions = useMemo(
-    () =>
-      patients.map((p) => ({
-        value: String(p.id),
-        label: `${p.fullName} — ID #${p.id}`,
-      })),
-    [patients],
-  );
-
-  const reports = DEMO_LAB_REPORTS;
-
-  const completenessFields = [
-    { label: "Patient selected", ok: !!patientId },
-    { label: "Lab report(s) linked", ok: selectedReportIds.length > 0 },
-    { label: "Blood pressure", ok: !!bp.trim() },
-    { label: "BMI", ok: !!bmi && Number(bmi) > 0 },
-    { label: "Smoking status", ok: !!smoking },
-    { label: "Age on record", ok: !!selectedPatient?.dateOfBirth },
-    { label: "Weight on record", ok: !!selectedPatient?.weight },
-    { label: "Conditions on record", ok: !!selectedPatient?.chronicDiseases },
-  ];
-
-  const pct = Math.round(
-    (completenessFields.filter((f) => f.ok).length /
-      completenessFields.length) *
-      100,
-  );
-  const canRun = patientId && selectedReportIds.length > 0 && pct >= 40;
-
-  return (
-    <div className="space-y-5">
-      {/* Patient selector */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
-          <svg
-            className="h-4 w-4 text-blue-500"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-            />
-          </svg>
-          Select Patient
-        </h3>
-        <select
-          value={patientId}
-          disabled={loadingPatients}
-          onChange={(e) => onPatientChange(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-        >
-          <option value="">
-            {loadingPatients
-              ? "Loading patients…"
-              : "— Select an assigned patient —"}
-          </option>
-          {patientOptions.map((o) => (
+    <div>
+      <label htmlFor={id} className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+        {field.label} {field.unit ? <span className="font-medium normal-case text-slate-400">({field.unit})</span> : null}
+      </label>
+      {field.options ? (
+        <select id={id} className={`${fieldCls} mt-1`} value={value} onChange={(e) => change(e.target.value)}>
+          <option value="">Not recorded</option>
+          {field.options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
         </select>
-      </div>
-
-      {selectedPatient && <ProfileSnapshot patient={selectedPatient} />}
-
-      {patientId && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {/* LEFT */}
-          <div className="space-y-4">
-            <LabReportsPanel
-              reports={reports}
-              selectedReportIds={selectedReportIds}
-              onToggle={onToggleReport}
-            />
-          </div>
-
-          {/* RIGHT */}
-          <div className="space-y-4">
-            {/* Key manual inputs */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <svg
-                  className="h-4 w-4 text-blue-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                  />
-                </svg>
-                Key Clinical Inputs
-              </h3>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Blood Pressure (e.g. 130/85)
-                </label>
-                <input
-                  type="text"
-                  value={bp}
-                  onChange={(e) => setBp(e.target.value)}
-                  placeholder="Systolic / Diastolic"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  BMI
-                </label>
-                <input
-                  type="number"
-                  value={bmi}
-                  onChange={(e) => setBmi(e.target.value)}
-                  placeholder="e.g. 28.5"
-                  min={10}
-                  max={70}
-                  step={0.1}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Smoking Status
-                </label>
-                <select
-                  value={smoking}
-                  onChange={(e) => setSmoking(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                >
-                  <option value="">— Select —</option>
-                  <option value="never">Never smoked</option>
-                  <option value="former">Former smoker</option>
-                  <option value="current">Current smoker</option>
-                </select>
-              </div>
-            </div>
-
-            <CompletenessBar fields={completenessFields} />
-          </div>
-        </div>
+      ) : (
+        <input id={id} type="number" step={field.step} className={`${fieldCls} mt-1`} value={value} onChange={(e) => change(e.target.value)} />
       )}
+      <p className="mt-0.5 h-4 text-[10px] text-slate-400">{source ? `${source}${date ? ` · ${date}` : ""}` : value === "" ? "Not in record" : ""}</p>
+    </div>
+  );
+}
 
-      <div className="flex justify-end pt-2">
+function InputsForm({ inputs, edited, onEdit }) {
+  if (inputs.isLoading && !inputs.data) return <div className="h-40 animate-pulse rounded-2xl border border-slate-200 bg-white" />;
+  if (inputs.error) return <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-700">{inputs.error}</p>;
+  if (!inputs.data) return null;
+
+  const { features, provenance, weightKg } = inputs.data;
+  const height = edited.heightCm ?? inputs.data.heightCm;
+  const bmi = features.bmi != null && edited.heightCm == null ? features.bmi : bmiPreview(weightKg, height);
+
+  return (
+    <Panel title={`Inputs for ${inputs.data.patient.fullName}`}>
+      <div className="mb-4 flex flex-wrap gap-2 text-xs">
+        <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">Age {features.age}</span>
+        <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">Sex {features.sex ? features.sex.toLowerCase() : "not recorded"}</span>
+        <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">Weight {weightKg ? `${weightKg} kg` : "not recorded"}</span>
+        <span className="rounded-lg bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">BMI {bmi ?? "needs height"}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {INPUT_FIELDS.map((field) => (
+          <FieldInput key={field.key} field={field} record={{ ...features, heightCm: inputs.data.heightCm }} provenance={provenance} edited={edited} onEdit={onEdit} />
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-slate-500">
+        Values come from the latest vitals and lab results. Anything you type replaces the record for this assessment only. Inputs left
+        empty are estimated from typical values and listed with the result.
+      </p>
+    </Panel>
+  );
+}
+
+export function Step1_PatientInput({ cohort, patientId, onPatientChange, inputs, edited, onEdit, onRun, isRunning, runError }) {
+  return (
+    <div className="space-y-5">
+      <PatientList cohort={cohort} patientId={patientId} onPatientChange={onPatientChange} disabled={isRunning} />
+      {patientId ? <InputsForm inputs={inputs} edited={edited} onEdit={onEdit} /> : null}
+
+      {runError ? <p className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">{runError}</p> : null}
+
+      <div className="flex justify-end">
         <button
           type="button"
-          onClick={onNext}
-          disabled={!canRun}
-          className={[
-            "flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-md transition-all",
-            canRun
-              ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 active:scale-[0.98]"
-              : "cursor-not-allowed bg-slate-200 text-slate-400",
-          ].join(" ")}
+          onClick={onRun}
+          disabled={!patientId || !inputs.data || isRunning}
+          className="rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-200 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
         >
-          Run Risk Assessment
-          <svg
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
+          {isRunning ? "Running assessment…" : "Run risk assessment"}
         </button>
       </div>
     </div>
