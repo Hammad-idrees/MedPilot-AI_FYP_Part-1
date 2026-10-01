@@ -221,7 +221,7 @@ where `status` per row is `normal | low | high | unknown`.
 #### `POST /api/lab-reports/extract`
 
 - **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
-- **Body (multipart)**: `file` (JPG/PNG/PDF, max 15 MB), `patientId` (integer)
+- **Body (multipart)**: `file` (JPG/PNG/WEBP/PDF, max 15 MB), `patientId` (integer)
 - Runs OCR and stores the file plus a draft report with status `PENDING_REVIEW`.
 - **Success**: `201` `{ report }`
 - **Errors**: `400` bad file / unknown patient / unreadable image, `502` OCR service unreachable, `504` OCR timeout
