@@ -24,14 +24,16 @@ export class HttpError extends Error {
 
 export async function httpRequest(path, { method = "GET", body, token } = {}) {
   const url = `${getBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+  // FormData must go through untouched so fetch can set the multipart boundary itself.
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
   const res = await fetch(url, {
     method,
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: isFormData ? body : body ? JSON.stringify(body) : undefined,
   });
 
   const data = await parseJsonSafe(res);
