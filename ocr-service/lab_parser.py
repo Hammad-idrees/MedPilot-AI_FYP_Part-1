@@ -141,15 +141,18 @@ def build_lines(words):
         best, best_dist = None, None
         for line in lines[-4:]:
             dist = abs(line["cy"] - item["cy"])
-            if dist <= 0.6 * max(line["h"], item["h"]) and (best_dist is None or dist < best_dist):
+            # min() of the two heights: a tall watermark/logo box must not widen a row's tolerance,
+            # otherwise it chains several table rows into one line.
+            if dist <= 0.6 * min(line["h"], item["h"]) and (best_dist is None or dist < best_dist):
                 best, best_dist = line, dist
         if best is None:
-            lines.append({"cy": item["cy"], "h": item["h"], "words": [item]})
+            lines.append({"cy": item["cy"], "h": item["h"], "heights": [item["h"]], "words": [item]})
         else:
             best["words"].append(item)
+            best["heights"].append(item["h"])
             n = len(best["words"])
             best["cy"] = (best["cy"] * (n - 1) + item["cy"]) / n
-            best["h"] = max(best["h"], item["h"])
+            best["h"] = statistics.median(best["heights"])
     lines.sort(key=lambda l: l["cy"])
     return [sorted(l["words"], key=lambda w: w["x"]) for l in lines]
 
@@ -284,9 +287,10 @@ def evaluate_row(row, sex=None):
 
 # ---------------------------------------------------------------- metadata
 
+# Same separator twice (\2) so a range like "13.0-17.0" is never read as a date.
 _DATE_RE = re.compile(
-    r"\b(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{4}-\d{2}-\d{2}|"
-    r"\d{1,2}[\s\-](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-,]+\d{2,4})\b",
+    r"\b((?:0?[1-9]|[12]\d|3[01])([/\-.])(?:0?[1-9]|1[0-2])\2(?:\d{4}|\d{2})(?![\d.\-])|\d{4}-\d{2}-\d{2}|"
+    r"\d{1,2}[\s\-]?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-,]+\d{4})\b",
     re.I,
 )
 # [o0]: OCR often reads the letter O as zero ("Rep0rted").
@@ -331,8 +335,10 @@ def _find_physician(lines_text):
 
 def _find_lab_name(lines_text):
     for text in lines_text[:8]:
-        if _LAB_RE.search(text) and not _META_RE.search(text) and len(text) <= 70:
-            return text.strip(" :.-")
+        if _LAB_RE.search(text) and not _META_RE.search(text) and len(text) <= 90:
+            # drop phone numbers / long digit runs that sit on the same header line
+            name = re.sub(r"[\d\s()+\-]{7,}$", "", text).strip(" :.-|")
+            return name or None
     return None
 
 

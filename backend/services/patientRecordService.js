@@ -1,6 +1,7 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ValidationError } = require("../utils/errors");
+const { listVerifiedForPatient } = require("./labReportService");
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -89,7 +90,7 @@ async function saveXrayReport(doctorUserId, payload) {
 async function getPatientRecords(doctorUserId, patientId) {
   await assertDoctorOwnsPatient(doctorUserId, patientId);
 
-  const [patient, diagnoses, prescriptions, xrayReports] = await Promise.all([
+  const [patient, diagnoses, prescriptions, xrayReports, labReports] = await Promise.all([
     prisma.patient.findUnique({
       where: { id: Number(patientId) },
       select: {
@@ -114,6 +115,7 @@ async function getPatientRecords(doctorUserId, patientId) {
       include: { doctor: { select: { id: true, fullName: true } } },
       orderBy: { createdAt: "desc" },
     }),
+    listVerifiedForPatient(Number(patientId)),
   ]);
 
   if (!patient) throw new ValidationError("Patient not found");
@@ -134,7 +136,13 @@ async function getPatientRecords(doctorUserId, patientId) {
     pathologyScores: x.pathologyScores ? JSON.parse(x.pathologyScores) : null,
   }));
 
-  return { patient, diagnoses: parsedDiagnoses, prescriptions: parsedPrescriptions, xrayReports: parsedXrayReports };
+  return {
+    patient,
+    diagnoses: parsedDiagnoses,
+    prescriptions: parsedPrescriptions,
+    xrayReports: parsedXrayReports,
+    labReports,
+  };
 }
 
 module.exports = { saveDiagnosisReport, savePrescriptionRecord, saveXrayReport, getPatientRecords };

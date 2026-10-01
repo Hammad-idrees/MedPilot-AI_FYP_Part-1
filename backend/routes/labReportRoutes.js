@@ -11,14 +11,14 @@ const {
   reportIdValidator,
 } = require("../validators/labReportValidators");
 
-const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
+const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png", "image/webp"];
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (!ACCEPTED_TYPES.includes(file.mimetype)) {
-      return cb(new ValidationError("Only JPG, PNG or PDF lab reports are accepted"));
+      return cb(new ValidationError("Only JPG, PNG, WEBP or PDF lab reports are accepted"));
     }
     cb(null, true);
   },

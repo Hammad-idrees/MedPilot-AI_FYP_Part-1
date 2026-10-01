@@ -124,7 +124,7 @@ async def extract(file: UploadFile = File(...), sex: Optional[str] = Form(None))
     else:
         img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
         if img is None:
-            raise HTTPException(status_code=400, detail="Unsupported or corrupted image. Upload a JPG, PNG or PDF.")
+            raise HTTPException(status_code=400, detail="Unsupported or corrupted image. Upload a JPG, PNG, WEBP or PDF.")
         pages, source = [_ocr_image(img)], "ocr"
 
     report = parse_report(pages, _normalize_sex(sex))

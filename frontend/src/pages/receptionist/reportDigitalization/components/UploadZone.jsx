@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 
-const ACCEPTED = ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
-const ACCEPT_ATTR = ".pdf,.jpg,.jpeg,.png";
+const ACCEPTED = ["application/pdf", "image/jpeg", "image/png", "image/jpg", "image/webp"];
+const ACCEPT_ATTR = ".pdf,.jpg,.jpeg,.png,.webp";
 
 function fileValid(file) {
   return ACCEPTED.includes(file.type);
@@ -10,10 +10,14 @@ function fileValid(file) {
 export function UploadZone({ onFiles }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const [rejected, setRejected] = useState([]);
 
   const handleFiles = (files) => {
-    const valid = Array.from(files).filter(fileValid);
+    const list = Array.from(files);
+    const valid = list.filter(fileValid);
+    setRejected(list.filter((f) => !fileValid(f)).map((f) => f.name));
     if (valid.length) onFiles(valid);
+    if (inputRef.current) inputRef.current.value = "";
   };
 
   const onDrop = (e) => {
@@ -56,17 +60,23 @@ export function UploadZone({ onFiles }) {
           {dragging ? "Release to upload" : "Drag & drop lab reports here"}
         </p>
         <p className="mt-1 text-xs text-slate-400">
-          or <span className="font-semibold text-blue-600">browse files</span> — PDF, JPG, PNG accepted
+          or <span className="font-semibold text-blue-600">browse files</span> — PDF, JPG, PNG, WEBP accepted
         </p>
       </div>
 
       <div className="flex items-center gap-3">
-        {["PDF", "JPG", "PNG"].map((t) => (
+        {["PDF", "JPG", "PNG", "WEBP"].map((t) => (
           <span key={t} className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500">
             {t}
           </span>
         ))}
       </div>
+
+      {rejected.length > 0 && (
+        <p className="text-xs font-semibold text-red-600" onClick={(e) => e.stopPropagation()}>
+          Skipped {rejected.join(", ")} — only PDF, JPG, PNG or WEBP files are supported.
+        </p>
+      )}
     </div>
   );
 }

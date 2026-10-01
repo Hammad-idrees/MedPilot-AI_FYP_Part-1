@@ -1,6 +1,6 @@
 # MedPilot OCR Service
 
-Local service for **Module 1: Report Digitalization & OCR**. It reads lab reports (JPG, PNG, PDF)
+Local service for **Module 1: Report Digitalization & OCR**. It reads lab reports (JPG, PNG, WEBP, PDF)
 and returns structured results with abnormal flags. Everything runs locally on CPU — no Colab needed.
 
 - **Digital PDFs** are read from their embedded text layer (exact, 100% confidence).

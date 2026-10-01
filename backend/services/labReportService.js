@@ -6,7 +6,13 @@ const logger = require("../utils/logger");
 const { AppError, ValidationError } = require("../utils/errors");
 
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads", "lab-reports");
-const EXTENSIONS = { "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png" };
+const EXTENSIONS = {
+  "application/pdf": ".pdf",
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
 const FLAGS = { normal: "NORMAL", low: "LOW", high: "HIGH", unknown: "UNKNOWN" };
 
 function ocrBaseUrl() {
@@ -203,6 +209,15 @@ async function assertCanView(user, patient) {
   }
 }
 
+async function listVerifiedForPatient(patientId) {
+  const reports = await prisma.labReport.findMany({
+    where: { patientId, status: "VERIFIED" },
+    include: withResults,
+    orderBy: { createdAt: "desc" },
+  });
+  return reports.map(formatReport);
+}
+
 async function listForPatient(user, patientId, status) {
   const patient = await getPatientOrFail(patientId);
   await assertCanView(user, patient);
@@ -242,4 +257,11 @@ async function deleteReport(reportId) {
   logger.info("Lab report deleted", { reportId });
 }
 
-module.exports = { extractReport, verifyReport, listForPatient, getReportFile, deleteReport };
+module.exports = {
+  extractReport,
+  verifyReport,
+  listForPatient,
+  listVerifiedForPatient,
+  getReportFile,
+  deleteReport,
+};
