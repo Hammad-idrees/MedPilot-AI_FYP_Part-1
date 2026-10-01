@@ -6,6 +6,7 @@ const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids
 const { buildConditions, topCategory } = require("../utils/riskReport");
 const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineResponse");
 const { buildInputs } = require("./riskInputService");
+const alertService = require("./alertService");
 
 const ENGINE_TIMEOUT_MS = 15_000;
 const HISTORY_LIMIT = 20;
@@ -127,6 +128,20 @@ async function assess(doctorUserId, patientId, overrides = {}) {
     },
   });
 
+  for (const condition of conditions.filter((c) => c.category === "high")) {
+    const pct = Number.isFinite(condition.probability) ? ` (${Math.round(condition.probability * 100)}%)` : "";
+    await alertService.raise({
+      type: "HIGH_RISK",
+      severity: "WARNING",
+      patientId: patient.id,
+      recipientId: doctorUserId,
+      dedupeKey: condition.key,
+      message: `High risk: ${condition.label}${pct}`,
+      sourceType: "riskAssessment",
+      sourceId: saved.id,
+    });
+  }
+
   logger.info("Risk assessment saved", { assessmentId: saved.id, patientId: patient.id, doctorUserId, topCategory: assessment.topCategory });
   return { id: saved.id, createdAt: saved.createdAt, inputs, ...assessment };
 }
@@ -162,7 +177,8 @@ async function history(doctorUserId, patientId) {
 async function cohort(doctorUserId) {
   const patients = await prisma.patient.findMany({
     where: { assignedDoctorId: doctorUserId },
-    orderBy: { fullName: "asc" },
+    // fullName is encrypted and cannot be sorted in SQL; the list is ordered in code below
+    orderBy: { id: "asc" },
     select: {
       id: true,
       fullName: true,

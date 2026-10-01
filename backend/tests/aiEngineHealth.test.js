@@ -2,14 +2,21 @@ process.env.JWT_SECRET = "test-secret";
 process.env.CLIENT_URL = "http://localhost:5173";
 
 jest.mock("../utils/prisma", () => ({
-  user: { findUnique: jest.fn(async ({ where }) => ({ id: where.id, role: "DOCTOR", email: "d@t.io" })) },
+  session: {
+    findUnique: jest.fn(async ({ where }) =>
+      where.id === "s1"
+        ? { id: "s1", userId: 1, revokedAt: null, user: { id: 1, role: "DOCTOR", email: "d@t.io" } }
+        : null,
+    ),
+  },
+  auditLog: { create: jest.fn(async () => ({})) },
 }));
 
 const request = require("supertest");
 const app = require("../app");
 const { sign } = require("../utils/jwt");
 
-const auth = { Authorization: `Bearer ${sign({ userId: 1 })}` };
+const auth = { Authorization: `Bearer ${sign({ userId: 1, sid: "s1" })}` };
 const realFetch = global.fetch;
 
 afterEach(() => {

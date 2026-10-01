@@ -11,6 +11,12 @@ enum Role {
   DOCTOR
   RECEPTIONIST
   SYSTEM_ADMIN
+  // reads the audit log and lab reference ranges
+  LAB_ADMIN
+  // read-only, de-identified dataset export
+  RESEARCHER
+  // read-only access to demo patients
+  STUDENT
 }
 
 enum Gender {
@@ -42,6 +48,9 @@ model User {
   hospital    String
   role        Role
 
+  sessions      Session[]
+  loginFailures LoginFailure[]
+
   doctorProfile   DoctorProfile? @relation(fields: [doctorProfileId], references: [id])
   doctorProfileId Int?           @unique
 
@@ -59,6 +68,9 @@ model User {
   labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
   visits            Visit[]          @relation("DoctorVisits")
   riskAssessments   RiskAssessment[] @relation("DoctorRiskAssessments")
+  alertsReceived    Alert[]          @relation("AlertRecipient")
+  followUpsAssigned FollowUp[]       @relation("FollowUpAssignee")
+  followUpsCreated  FollowUp[]       @relation("FollowUpCreator")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -84,7 +96,12 @@ model Patient {
   dateOfBirth        DateTime
   gender             Gender
   phoneNumber        String
-  cnic               String   @unique
+  // Encrypted at rest (see utils/encryption). cnicHash / phoneHash are keyed hashes used for lookups.
+  cnic               String
+  cnicHash           String?  @unique
+  phoneHash          String?
+  // fictional record that STUDENT accounts may read
+  isDemo             Boolean  @default(false)
   bloodGroup         String
   weight             Float?
   allergies          String?
@@ -105,12 +122,13 @@ model Patient {
   labReports      LabReport[]
   visits          Visit[]
   riskAssessments RiskAssessment[]
+  alerts          Alert[]
+  followUps       FollowUp[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([fullName])
-  @@index([phoneNumber])
+  @@index([phoneHash])
 }
 
 model DiagnosisReport {
@@ -269,4 +287,138 @@ model RiskAssessment {
   createdAt DateTime @default(now())
 
   @@index([patientId, createdAt])
+}
+
+// Who touched what. Holds ids and route patterns only, never patient data values.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  // null for unauthenticated requests (failed logins, missing token)
+  userId     Int?
+  userRole   Role?
+  // READ | WRITE | DENIED | LOGIN_SUCCESS | LOGIN_FAILED | LOGIN_LOCKED
+  action     String
+  method     String
+  // route pattern such as /api/patients/:id, without query string or real ids
+  route      String
+  statusCode Int
+  // first path segment after /api (patients, medication-safety, admin, ...) and the route's :id
+  entity     String?
+  entityId   Int?
+  patientId  Int?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([patientId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+}
+
+// One row per login. The access token carries the id, so revoking the row logs the user out at once.
+// The refresh token is stored only as a SHA-256 hash and is rotated on every use.
+model Session {
+  id           String    @id @default(uuid())
+  userId       Int
+  refreshHash  String    @unique
+  // the hash before the last rotation: presenting it again means the token was stolen or replayed
+  previousHash String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Failed password attempts per (account, client address). A lockout applies to that address only, so
+// someone who knows an email cannot lock the real user out from elsewhere.
+model LoginFailure {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  ip          String
+  count       Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ip])
+}
+
+enum AlertType {
+  CRITICAL_LAB
+  DRUG_CONFLICT
+  HIGH_RISK
+  FOLLOW_UP_DUE
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum FollowUpStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+// Something a doctor should look at. Raised by alertService.raise(), which de-duplicates.
+model Alert {
+  id               Int           @id @default(autoincrement())
+  type             AlertType
+  severity         AlertSeverity
+  patientId        Int
+  // the patient's assigned doctor at raise time; null while the patient is unassigned (moved on assignment)
+  recipientId      Int?
+  // what the alert is about (a test code, a drug-pair id, a condition key): one open alert per patient, type and key
+  dedupeKey        String
+  // encrypted at rest: it names a test, a drug or a diagnosis
+  message          String
+  sourceType       String?
+  sourceId         Int?
+  // how many times the same thing was raised while this alert was still unacknowledged
+  occurrences      Int           @default(1)
+  lastRaisedAt     DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+  acknowledgedAt   DateTime?
+  acknowledgedById Int?
+  resolvedAt       DateTime?
+
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  recipient User?   @relation("AlertRecipient", fields: [recipientId], references: [id])
+
+  @@index([recipientId, resolvedAt, acknowledgedAt])
+  @@index([patientId, type, dedupeKey])
+}
+
+// A task with a due date, usually created from an alert, a diagnosis or a risk result.
+model FollowUp {
+  id               Int            @id @default(autoincrement())
+  patientId        Int
+  createdById      Int
+  assigneeId       Int
+  // encrypted at rest
+  task             String
+  dueDate          DateTime
+  status           FollowUpStatus @default(OPEN)
+  sourceType       String?
+  sourceId         Int?
+  createdAt        DateTime       @default(now())
+  completedAt      DateTime?
+  // set once the overdue job has dealt with this follow-up, so the job never rescans it
+  overdueAlertedAt DateTime?
+
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("FollowUpCreator", fields: [createdById], references: [id])
+  assignee  User    @relation("FollowUpAssignee", fields: [assigneeId], references: [id])
+
+  @@index([assigneeId, status, dueDate])
+  @@index([patientId])
 }

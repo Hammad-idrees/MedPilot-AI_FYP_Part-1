@@ -2,12 +2,18 @@ const app = require("./app");
 const prisma = require("./utils/prisma");
 const { ensureSystemAdmin } = require("./database/ensureSystemAdmin");
 const { seedReferenceRanges } = require("./database/seedReferenceRanges");
+const { purgeStaleSessions } = require("./services/sessionService");
+const { raiseOverdueFollowUps } = require("./services/followUpService");
 require("dotenv").config();
+const { assertSafeConfig } = require("./utils/startupChecks");
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
+    // Refuse to run with missing encryption keys or (in production) placeholder secrets
+    assertSafeConfig();
+
     // Test database connection
     await prisma.$connect();
     console.log("✅ Database connected successfully");
@@ -17,6 +23,16 @@ const startServer = async () => {
 
     // Keep lab reference ranges in sync with data/referenceRanges.js
     await seedReferenceRanges();
+
+    // Housekeeping: drop expired sessions and old login-failure rows now and once a day
+    const purge = () => purgeStaleSessions().catch((e) => console.error("Session purge failed:", e.message));
+    await purge();
+    setInterval(purge, 24 * 60 * 60 * 1000).unref();
+
+    // Overdue follow-ups become alerts: at startup and then hourly
+    const checkFollowUps = () => raiseOverdueFollowUps().catch((e) => console.error("Follow-up check failed:", e.message));
+    await checkFollowUps();
+    setInterval(checkFollowUps, 60 * 60 * 1000).unref();
 
     // Start server
     app.listen(PORT, () => {

@@ -27,6 +27,8 @@ const mlOk = (condition, probability) => ({
   model: { type: "logistic_regression", trainedOn: "test", cvAuc: 0.84, caveat: "test caveat" },
 });
 
+const { tokenFor } = require("./helpers/session");
+
 describeDb("predictive analytics (integration)", () => {
   let request;
   let prisma;
@@ -61,7 +63,6 @@ describeDb("predictive analytics (integration)", () => {
   beforeAll(async () => {
     request = require("supertest")(require("../app"));
     prisma = require("../utils/prisma");
-    const { sign } = require("../utils/jwt");
 
     await prisma.$executeRawUnsafe(
       'TRUNCATE "RiskAssessment","LabResult","LabReport","Vitals","Patient","User","DoctorProfile","ReceptionistProfile" RESTART IDENTITY CASCADE',
@@ -70,9 +71,9 @@ describeDb("predictive analytics (integration)", () => {
     const otherDoctor = await makeUser({ fullName: "Dr B", email: "b@t.io", role: "DOCTOR" });
     const reception = await makeUser({ fullName: "Rec", email: "r@t.io", role: "RECEPTIONIST" });
     Object.assign(ids, { doctor: doctor.id, reception: reception.id });
-    [["doctor", doctor], ["otherDoctor", otherDoctor], ["reception", reception]].forEach(([key, user]) => {
-      tokens[key] = sign({ userId: user.id });
-    });
+    for (const [key, user] of [["doctor", doctor], ["otherDoctor", otherDoctor], ["reception", reception]]) {
+      tokens[key] = await tokenFor(prisma, user.id);
+    }
 
     const patient = await makePatient({
       fullName: "Adult Patient",
@@ -404,7 +405,7 @@ describeDb("predictive analytics (integration)", () => {
 
     test("receptionists and anonymous callers are refused; unknown patients are 404", async () => {
       const anon = await request.get(`/api/predictive/patients/${ids.patient}/inputs`);
-      expect([(await assess({}, "reception")).status, anon.status, (await inputs("doctor", 99999)).status]).toEqual([401, 401, 404]);
+      expect([(await assess({}, "reception")).status, anon.status, (await inputs("doctor", 99999)).status]).toEqual([403, 401, 404]);
     });
 
     test("ids that are not valid integers are a 400", async () => {

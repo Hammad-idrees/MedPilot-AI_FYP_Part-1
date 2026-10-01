@@ -2,6 +2,8 @@ const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ConflictError, ValidationError } = require("../utils/errors");
 const { findPotentialDuplicates } = require("../utils/duplicateDetection");
+const alertService = require("./alertService");
+const followUpService = require("./followUpService");
 
 // Patients that share a DOB or phone with the incoming one are only candidates;
 // findPotentialDuplicates decides which are close enough to warn about.
@@ -18,15 +20,16 @@ const toDuplicateSummary = ({ id, fullName, cnic, reason }) => ({
 async function findDuplicateCandidates(payload, excludePatientId) {
   const dob = new Date(payload.dateOfBirth);
   if (Number.isNaN(dob.getTime())) throw new ValidationError("Date of birth is not a valid date");
+  // phone is stored encrypted; `phoneNumber: value` is answered from its blind-index hash (exact digits)
   const phoneDigits = String(payload.phoneNumber || "").replace(/\D/g, "");
-  const phoneTail = phoneDigits.length >= 7 ? phoneDigits.slice(-4) : null;
+  const hasUsablePhone = phoneDigits.length >= 7;
   const nextDay = new Date(dob.getTime() + 24 * 60 * 60 * 1000);
   const candidates = await prisma.patient.findMany({
     where: {
       ...(excludePatientId ? { id: { not: excludePatientId } } : {}),
       OR: [
         { dateOfBirth: { gte: dob, lt: nextDay } },
-        ...(phoneTail ? [{ phoneNumber: { contains: phoneTail } }] : []),
+        ...(hasUsablePhone ? [{ phoneNumber: payload.phoneNumber }] : []),
       ],
     },
     select: { id: true, fullName: true, dateOfBirth: true, phoneNumber: true, cnic: true },
@@ -120,7 +123,8 @@ async function updatePatient(_receptionistUserId, patientId, payload) {
     const cnicTaken = await prisma.patient.findUnique({
       where: { cnic: payload.cnic },
     });
-    if (cnicTaken) {
+    // the lookup ignores formatting, so re-formatting the patient's own CNIC finds themselves
+    if (cnicTaken && cnicTaken.id !== id) {
       throw new ConflictError("A patient with this CNIC already exists");
     }
   }
@@ -162,6 +166,9 @@ async function removePatientAssignment(receptionistUserId, patientId) {
     data: { assignedDoctorId: null },
   });
 
+  // open alerts wait, unassigned, until the patient has a doctor again
+  await alertService.reassignOpenAlerts(Number(patientId), null);
+
   logger.info("Patient assignment removed", { patientId, receptionistUserId });
   return updated;
 }
@@ -188,6 +195,9 @@ async function assignPatientToDoctor(receptionistUserId, patientId, doctorId) {
     where: { id: patientId },
     data: { assignedDoctorId: doctorId },
   });
+
+  await alertService.reassignOpenAlerts(patientId, doctorId);
+  await followUpService.reassignOpenFollowUps(patientId, doctorId);
 
   logger.info("Patient assigned to doctor", {
     patientId,

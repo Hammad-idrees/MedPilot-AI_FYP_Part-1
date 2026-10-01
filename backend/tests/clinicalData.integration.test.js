@@ -13,10 +13,11 @@ if (TEST_DB) {
   process.env.CLIENT_URL = "http://localhost:5173";
 }
 
+const { tokenFor } = require("./helpers/session");
+
 describeDb("clinical data + duplicate detection (integration)", () => {
   let request;
   let prisma;
-  let sign;
   let seedReferenceRanges;
   const tokens = {};
   const ids = {};
@@ -29,7 +30,6 @@ describeDb("clinical data + duplicate detection (integration)", () => {
   beforeAll(async () => {
     request = require("supertest")(require("../app"));
     prisma = require("../utils/prisma");
-    ({ sign } = require("../utils/jwt"));
     ({ seedReferenceRanges } = require("../database/seedReferenceRanges"));
 
     await prisma.$executeRawUnsafe(
@@ -42,14 +42,14 @@ describeDb("clinical data + duplicate detection (integration)", () => {
     const reception = await makeUser({ fullName: "Rec", email: "r@t.io", role: "RECEPTIONIST" });
     const admin = await makeUser({ fullName: "Adm", email: "s@t.io", role: "SYSTEM_ADMIN" });
     Object.assign(ids, { doctor: doctor.id, otherDoctor: otherDoctor.id, reception: reception.id });
-    [
+    for (const [key, user] of [
       ["doctor", doctor],
       ["otherDoctor", otherDoctor],
       ["reception", reception],
       ["admin", admin],
-    ].forEach(([key, user]) => {
-      tokens[key] = sign({ userId: user.id });
-    });
+    ]) {
+      tokens[key] = await tokenFor(prisma, user.id);
+    }
 
     const patient = await prisma.patient.create({
       data: {
@@ -191,7 +191,7 @@ describeDb("clinical data + duplicate detection (integration)", () => {
     test("system admins and anonymous callers are rejected", async () => {
       const admin = await request.get(`/api/clinical-data/patient/${ids.patient}/overview`).set(auth("admin"));
       const anon = await request.get(`/api/clinical-data/patient/${ids.patient}/overview`);
-      expect([admin.status, anon.status]).toEqual([401, 401]);
+      expect([admin.status, anon.status]).toEqual([403, 401]);
     });
 
     test("only doctors can record visits", async () => {
@@ -199,7 +199,7 @@ describeDb("clinical data + duplicate detection (integration)", () => {
         .post("/api/clinical-data/visits")
         .set(auth("reception"))
         .send({ patientId: ids.patient, summary: "x" });
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(403);
     });
 
     test("unknown patients give 404", async () => {
@@ -212,7 +212,7 @@ describeDb("clinical data + duplicate detection (integration)", () => {
       const reads = await Promise.all(
         paths.map((p) => request.get(`/api/clinical-data/patient/${ids.patient}/${p}`).set(auth("reception"))),
       );
-      expect(reads.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
+      expect(reads.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
     });
   });
 

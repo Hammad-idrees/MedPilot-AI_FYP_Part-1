@@ -17,6 +17,8 @@ const binaryParser = (res, callback) => {
   res.on("end", () => callback(null, Buffer.concat(chunks)));
 };
 
+const { tokenFor } = require("./helpers/session");
+
 describeDb("medication safety (integration)", () => {
   let request;
   let prisma;
@@ -35,7 +37,6 @@ describeDb("medication safety (integration)", () => {
   beforeAll(async () => {
     request = require("supertest")(require("../app"));
     prisma = require("../utils/prisma");
-    const { sign } = require("../utils/jwt");
 
     await prisma.$executeRawUnsafe(
       'TRUNCATE "PrescriptionRecord","LabResult","LabReport","Patient","User","DoctorProfile","ReceptionistProfile" RESTART IDENTITY CASCADE',
@@ -45,9 +46,9 @@ describeDb("medication safety (integration)", () => {
     const otherDoctor = await makeUser({ fullName: "Dr B", email: "b@t.io", role: "DOCTOR" });
     const reception = await makeUser({ fullName: "Rec", email: "r@t.io", role: "RECEPTIONIST" });
     Object.assign(ids, { doctor: doctor.id, reception: reception.id });
-    [["doctor", doctor], ["otherDoctor", otherDoctor], ["reception", reception]].forEach(([key, user]) => {
-      tokens[key] = sign({ userId: user.id });
-    });
+    for (const [key, user] of [["doctor", doctor], ["otherDoctor", otherDoctor], ["reception", reception]]) {
+      tokens[key] = await tokenFor(prisma, user.id);
+    }
 
     const patient = await prisma.patient.create({
       data: {
@@ -160,7 +161,7 @@ describeDb("medication safety (integration)", () => {
       const nurse = await check(body, "reception");
       const stranger = await check(body, "otherDoctor");
       const missing = await request.post("/api/medication-safety/check").set(auth("doctor")).send({ patientId: 99999, ...body });
-      expect([anon.status, nurse.status, stranger.status, missing.status]).toEqual([401, 401, 403, 404]);
+      expect([anon.status, nurse.status, stranger.status, missing.status]).toEqual([401, 403, 403, 404]);
     });
   });
 
@@ -219,7 +220,9 @@ describeDb("medication safety (integration)", () => {
         await Promise.all([save({ drugs, gfr: 9999 }), save({ drugs, gfr: [90] }), save({ drugs, hepaticStatus: "fine" })])
       ).map((r) => r.status);
       expect(statuses).toEqual([400, 400, 400]);
-      expect(await prisma.prescriptionRecord.count({ where: { drugs: { contains: "Metformin" } } })).toBe(0);
+      // drugs is stored encrypted, so it cannot be filtered in SQL
+      const saved = await prisma.prescriptionRecord.findMany({ select: { drugs: true } });
+      expect(saved.filter((r) => r.drugs.includes("Metformin"))).toHaveLength(0);
     });
 
     test("rejects malformed or oversized save payloads with 400", async () => {
@@ -310,7 +313,7 @@ describeDb("medication safety (integration)", () => {
       const other = await pdf(ids.savedPrescription, "otherDoctor");
       const nurse = await pdf(ids.savedPrescription, "reception");
       const missing = await pdf(99999);
-      expect([other.status, nurse.status, missing.status]).toEqual([403, 401, 404]);
+      expect([other.status, nurse.status, missing.status]).toEqual([403, 403, 404]);
     });
   });
 });

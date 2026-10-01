@@ -9,3 +9,5 @@ __pycache__
 ai-engine/models/
 ai-engine/data/raw/.cache/
 .pytest_cache
+deploy/certs/
+.env

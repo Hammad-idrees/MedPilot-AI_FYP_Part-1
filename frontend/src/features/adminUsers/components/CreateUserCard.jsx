@@ -151,6 +151,22 @@ const roleMeta = {
   },
 };
 
+const staffMeta = (title, subtitle, badge) => ({
+  title,
+  subtitle,
+  badge,
+  icon: <IconReceptionist />,
+  accent: "slate",
+  gradFrom: "from-[#334155]",
+  gradTo: "to-[#64748B]",
+  borderColor: "border-slate-200",
+  bgGlow: "bg-slate-300/20",
+});
+
+roleMeta.LAB_ADMIN = staffMeta("Create Lab Administrator", "Can review the audit log and lab reference ranges.", "Lab admin");
+roleMeta.RESEARCHER = staffMeta("Create Researcher", "Read-only access to the de-identified dataset.", "Researcher");
+roleMeta.STUDENT = staffMeta("Create Student", "Read-only access to fictional demo patients.", "Student");
+
 export function CreateUserCard({ role }) {
   const { create, isLoading, error, fieldErrors, success, clearStatus } =
     useAdminUserCreate();

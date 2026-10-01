@@ -3,6 +3,7 @@ import { DoctorSupportTicker } from "./DoctorSupportTicker";
 import { DoctorNavLinks } from "./DoctorNavLinks";
 import logoSrc from "../../../../assets/MedpilotAi_logo.jpg";
 import { ChevronDown, LogOut, Menu, Settings } from "lucide-react";
+import { AlertBell } from "../../../../features/alerts/components/AlertBell";
 
 function getInitials(fullName) {
   if (!fullName) return "DR";
@@ -65,6 +66,8 @@ export function DoctorTopNavbar({ user, onLogout }) {
               <DoctorNavLinks variant="row" />
             </div>
           </nav>
+
+          <AlertBell />
 
           {/* Mobile menu */}
           <details className="relative md:hidden">

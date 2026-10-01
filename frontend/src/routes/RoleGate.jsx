@@ -1,11 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../features/auth/context/AuthContext";
-
-const ROLE_TO_DASHBOARD = {
-  SYSTEM_ADMIN: "/dashboard/admin",
-  DOCTOR: "/dashboard/doctor",
-  RECEPTIONIST: "/dashboard/receptionist",
-};
+import { ROLE_TO_DASHBOARD } from "../utils/routing";
 
 export function RoleGate({ allow, children }) {
   const { user } = useAuth();

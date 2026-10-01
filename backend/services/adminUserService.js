@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
+const { revokeUserSessions } = require("./sessionService");
 const { ConflictError, ValidationError } = require("../utils/errors");
 
 function sanitizeUser(user) {
@@ -135,6 +136,12 @@ async function updateUser(userId, payload) {
   }
 
   await prisma.$transaction(tx);
+
+  // a reset password or changed email must not leave earlier sessions (possibly an intruder's) alive
+  if (data.password || data.email) {
+    await revokeUserSessions(userId);
+    await prisma.loginFailure.deleteMany({ where: { userId } });
+  }
 
   logger.info("User updated by system admin", { userId });
   return await getUserById(userId);

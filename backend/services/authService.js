@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
+const { authConfig } = require("../utils/authConfig");
 const { ConflictError, UnauthorizedError, ValidationError } = require("../utils/errors");
 
 const sanitizeUser = (user) => {
@@ -9,11 +10,20 @@ const sanitizeUser = (user) => {
   return safeUser;
 };
 
+// Compared against when the email is unknown so a miss costs the same as a wrong password.
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
+const INVALID_LOGIN = "Invalid email or password";
+
 /**
  * Login: validate email/password and return user (no password).
- * Throws UnauthorizedError if invalid.
+ * Every failure looks identical (unknown email, wrong password, locked out) so the response does not
+ * reveal which accounts exist. After MAX_FAILED_LOGINS wrong passwords from one address, that address
+ * is locked out of that account for LOCKOUT_SECONDS. The lock is per (account, address) on purpose:
+ * a lock on the account alone would let anyone who knows an email keep the real user out.
+ * `onLocked` lets the caller mark the audit row.
  */
-async function login(email, password) {
+async function login(email, password, { ip, onLocked } = {}) {
+  const address = ip ? String(ip).slice(0, 64) : "unknown";
   const user = await prisma.user.findUnique({
     where: { email: email?.trim()?.toLowerCase() },
     include: {
@@ -22,17 +32,44 @@ async function login(email, password) {
     },
   });
 
-  if (!user) {
-    throw new UnauthorizedError("Invalid email or password");
+  const valid = await bcrypt.compare(String(password ?? ""), user ? user.password : DUMMY_HASH);
+
+  if (user) {
+    const failure = await prisma.loginFailure.findUnique({ where: { userId_ip: { userId: user.id, ip: address } } });
+    if (failure?.lockedUntil && failure.lockedUntil > new Date()) {
+      onLocked?.();
+      throw new UnauthorizedError(INVALID_LOGIN);
+    }
   }
 
-  const valid = await bcrypt.compare(password, user.password);
-  if (!valid) {
-    throw new UnauthorizedError("Invalid email or password");
+  if (!user || !valid) {
+    if (user) await recordFailedLogin(user.id, address);
+    throw new UnauthorizedError(INVALID_LOGIN);
   }
 
-  logger.info("User logged in", { userId: user.id, email: user.email, role: user.role });
+  await prisma.loginFailure.deleteMany({ where: { userId: user.id, ip: address } });
+
+  logger.info("User logged in", { userId: user.id, role: user.role });
   return sanitizeUser(user);
+}
+
+// Atomic: concurrent guesses cannot all read the same count and dodge the lock.
+async function recordFailedLogin(userId, ip) {
+  const where = { userId_ip: { userId, ip } };
+  // an expired lockout starts a fresh count
+  await prisma.loginFailure.deleteMany({ where: { userId, ip, lockedUntil: { lt: new Date() } } });
+  const row = await prisma.loginFailure.upsert({
+    where,
+    create: { userId, ip, count: 1 },
+    update: { count: { increment: 1 } },
+  });
+  if (row.count >= authConfig.maxFailedLogins() && !row.lockedUntil) {
+    await prisma.loginFailure.updateMany({
+      where: { id: row.id, lockedUntil: null },
+      data: { lockedUntil: new Date(Date.now() + authConfig.lockoutSeconds() * 1000) },
+    });
+    logger.warn("Sign-in locked after repeated failures", { userId });
+  }
 }
 
 // System admin creates a doctor account
@@ -158,6 +195,29 @@ const createReceptionistUser = async ({
   return sanitizeUser(user);
 };
 
+// System admin creates a lab administrator, researcher or student (no clinical profile)
+const createStaffUser = async ({ fullName, email, password, phoneNumber, hospital, role }) => {
+  const normalizedEmail = email?.trim()?.toLowerCase();
+  if (await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) {
+    throw new ConflictError("An account with this email already exists");
+  }
+
+  const user = await prisma.user.create({
+    data: {
+      fullName,
+      email: normalizedEmail,
+      password: await bcrypt.hash(password, 10),
+      phoneNumber,
+      hospital,
+      role,
+    },
+    select: { id: true, fullName: true, email: true, phoneNumber: true, hospital: true, role: true, createdAt: true },
+  });
+
+  logger.info("Staff account created", { userId: user.id, role });
+  return sanitizeUser(user);
+};
+
 const profileSelect = {
   id: true,
   fullName: true,
@@ -226,6 +286,7 @@ module.exports = {
   login,
   createDoctorUser,
   createReceptionistUser,
+  createStaffUser,
   updateDoctorAccount,
 };
 

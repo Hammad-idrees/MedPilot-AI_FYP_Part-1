@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TreatmentPlanPanel } from "../../../../features/decisionSupport/components/TreatmentPlanPanel";
 import { ConfidenceRing } from "./ConfidenceRing";
 import { SectionLabel } from "./SectionLabel";
 import { URGENCY_META } from "./constants";
@@ -55,7 +56,7 @@ function ConfidenceMeter({ value }) {
   );
 }
 
-export function DiagnosisCard({ d, index }) {
+export function DiagnosisCard({ d, index, patientId }) {
   const urgency = URGENCY_META[d.urgency] || URGENCY_META.routine;
   const [open, setOpen] = useState(index === 0);
   const rank = d.rank ?? index + 1;
@@ -226,6 +227,8 @@ export function DiagnosisCard({ d, index }) {
                 </div>
               </div>
             ) : null}
+
+            {patientId ? <TreatmentPlanPanel patientId={patientId} selection={{ diagnosis: d.diagnosis }} /> : null}
           </div>
         </div>
       </div>

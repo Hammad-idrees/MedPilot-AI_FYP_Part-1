@@ -4,6 +4,8 @@ const { containsPhrase } = require("./drugMatching");
 
 const MG_PER_UNIT = { g: 1000, mg: 1, mcg: 0.001, ug: 0.001, "µg": 0.001 };
 const DAILY_CRITICAL_FACTOR = 1.5;
+// word-start anchored, so "clear" or "linear" never count as an ear route
+const LOCAL_ROUTE = /(^|[^a-z])(inhal|nebul|topical|ophthalm|nasal|otic|ear|eye|cream|ointment|gel)/i;
 
 // Order matters: "twice weekly" before "twice", and every daily pattern before the bare "daily".
 const FREQUENCY_PATTERNS = [
@@ -191,6 +193,10 @@ function evaluateDosing(prescription, { crcl = null, hepaticStatus = null } = {}
 
   prescription.forEach((drug, index) => {
     const tag = `@${index}:${fingerprint(drug)}`;
+
+    // The reference ranges, daily maxima and renal limits are for systemic (oral or injected) doses. An
+    // inhaled or topical dose (mcg, puffs, grams of gel) cannot be compared with them: it would only raise false alarms.
+    if (LOCAL_ROUTE.test(drug.route || "")) return;
 
     const guideKey = resolveKey(drug.drugName, Object.keys(DOSE_GUIDE));
     if (guideKey) {

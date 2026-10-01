@@ -47,24 +47,39 @@ async function latestCreatinine(patientId) {
   return row ? { value: row.value, date: row.labReport.reportDate } : null;
 }
 
-async function checkPrescription(doctorUserId, payload) {
-  const patient = await loadPatientForDoctor(doctorUserId, payload.patientId);
-
+// The patient and their kidney function, loaded once so several prescriptions can be checked against them.
+async function loadCheckContext(doctorUserId, patientId, gfr) {
+  const patient = await loadPatientForDoctor(doctorUserId, patientId);
   const renal = resolveRenalFunction({
-    manualCrcl: payload.gfr == null || payload.gfr === "" ? null : Number(payload.gfr),
+    manualCrcl: gfr == null || gfr === "" ? null : Number(gfr),
     latestCreatinine: await latestCreatinine(patient.id),
     patient: { ageYears: ageInYears(patient.dateOfBirth), weightKg: patient.weight, gender: patient.gender },
   });
+  return { patient, renal };
+}
 
-  const result = runSafetyCheck({
-    prescription: payload.prescription,
+const runCheck = ({ patient, renal }, { prescription, hepaticStatus, isPregnant }) =>
+  runSafetyCheck({
+    prescription,
     existingMeds: parseCurrentMedications(patient.currentMedications),
     patient,
     renal,
-    hepaticStatus: payload.hepaticStatus,
-    isPregnant: payload.isPregnant === true,
+    hepaticStatus,
+    isPregnant: isPregnant === true,
   });
-  return { patient, result };
+
+async function checkPrescription(doctorUserId, payload) {
+  const context = await loadCheckContext(doctorUserId, payload.patientId, payload.gfr);
+  return { patient: context.patient, result: runCheck(context, payload) };
+}
+
+/** Several candidate prescriptions for one patient, with the patient and kidney function read once. */
+async function checkPrescriptions(doctorUserId, patientId, prescriptions, { isPregnant, hepaticStatus } = {}) {
+  const context = await loadCheckContext(doctorUserId, patientId);
+  return {
+    patient: context.patient,
+    results: prescriptions.map((prescription) => runCheck(context, { prescription, isPregnant, hepaticStatus })),
+  };
 }
 
 const isAcknowledged = (overrides, id) => {
@@ -104,4 +119,4 @@ async function reviewForSave(doctorUserId, { patientId, drugs, overrides, gfr, h
   };
 }
 
-module.exports = { checkPrescription, reviewForSave, parseCurrentMedications, loadPatientForDoctor };
+module.exports = { checkPrescription, checkPrescriptions, reviewForSave, parseCurrentMedications, loadPatientForDoctor };

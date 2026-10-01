@@ -252,7 +252,7 @@ const DRUG_CLASSES = [
 // ─────────────────────────────────────────────
 const DOSE_GUIDE = {
   // ── Antibiotics ──
-  amoxicillin:      { unit: "mg", adultMin: 250,  adultMax: 500,   renalAdjust: true,  note: "Reduce dose / extend interval if GFR < 30." },
+  amoxicillin:      { unit: "mg", adultMin: 250,  adultMax: 1000,  renalAdjust: true,  note: "Up to 1 g per dose is standard for pneumonia and severe infections (daily maximum 3 g). Reduce dose / extend interval if GFR < 30." },
   azithromycin:     { unit: "mg", adultMin: 250,  adultMax: 500,   renalAdjust: false, note: "Standard dosing; no renal adjustment needed." },
   ciprofloxacin:    { unit: "mg", adultMin: 250,  adultMax: 750,   renalAdjust: true,  note: "Reduce to 50% dose or double interval if GFR < 30." },
   clarithromycin:   { unit: "mg", adultMin: 250,  adultMax: 500,   renalAdjust: true,  note: "Reduce dose in severe renal impairment (GFR < 30)." },

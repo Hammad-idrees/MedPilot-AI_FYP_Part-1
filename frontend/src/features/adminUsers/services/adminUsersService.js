@@ -16,6 +16,14 @@ export async function createReceptionist(token, payload) {
   });
 }
 
+export async function createStaff(token, payload) {
+  return await httpRequest("/auth/admin/create-staff", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
 // --- System Admin user management
 
 export async function adminListUsers(token, { role } = {}) {

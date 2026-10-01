@@ -1,4 +1,5 @@
 const prisma = require("../utils/prisma");
+const alertService = require("./alertService");
 const logger = require("../utils/logger");
 const { ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
 const {
@@ -9,14 +10,19 @@ const {
   summarizeFlags,
 } = require("../utils/labFlagging");
 
-// Doctors may only touch their assigned patients; receptionists act as lab staff.
-async function assertPatientAccess(user, patientId) {
+// Doctors may only touch their assigned patients; receptionists act as lab staff; students may read
+// fictional demo patients and nothing else.
+async function assertPatientAccess(user, patientId, { write = false } = {}) {
   const patient = await prisma.patient.findUnique({
     where: { id: Number(patientId) },
-    select: { id: true, dateOfBirth: true, gender: true, assignedDoctorId: true },
+    select: { id: true, dateOfBirth: true, gender: true, assignedDoctorId: true, isDemo: true },
   });
   if (!patient) throw new NotFoundError("Patient not found");
 
+  if (user.role === "STUDENT") {
+    if (write || !patient.isDemo) throw new ForbiddenError("Access denied");
+    return patient;
+  }
   if (user.role === "DOCTOR" && patient.assignedDoctorId !== user.id) {
     throw new ForbiddenError("You can only access your assigned patients");
   }
@@ -40,7 +46,7 @@ const VITAL_FIELDS = [
 ];
 
 async function recordVitals(user, payload) {
-  await assertPatientAccess(user, payload.patientId);
+  await assertPatientAccess(user, payload.patientId, { write: true });
 
   const measured = VITAL_FIELDS.filter((f) => payload[f] != null);
   if (measured.length === 0) throw new ValidationError("Record at least one vital sign");
@@ -138,8 +144,33 @@ function buildLabResult(input, rangesByCode, patientCtx) {
   };
 }
 
+// One alert per critical result, keyed by test, so re-entering the same critical value folds into it.
+// Returns what happened, because the person entering the value must know if nobody will be told:
+//   failed: the alert could not be created (the result is still saved), awaitingDoctor: the patient has no
+//   assigned doctor yet, so the alert waits for one.
+async function raiseCriticalLabAlerts(patientId, report) {
+  const outcome = { critical: 0, failed: 0, awaitingDoctor: 0 };
+  for (const result of report.results) {
+    if (result.flag !== "CRITICAL_LOW" && result.flag !== "CRITICAL_HIGH") continue;
+    outcome.critical += 1;
+    const direction = result.flag === "CRITICAL_LOW" ? "low" : "high";
+    const raised = await alertService.raise({
+      type: "CRITICAL_LAB",
+      severity: "CRITICAL",
+      patientId,
+      dedupeKey: result.testCode,
+      message: `Critically ${direction} ${result.testName}: ${result.value} ${result.unit}`,
+      sourceType: "labReport",
+      sourceId: report.id,
+    });
+    if (!raised) outcome.failed += 1;
+    else if (raised.awaitingDoctor) outcome.awaitingDoctor += 1;
+  }
+  return outcome;
+}
+
 async function createLabReport(user, payload) {
-  const patient = await assertPatientAccess(user, payload.patientId);
+  const patient = await assertPatientAccess(user, payload.patientId, { write: true });
   if (!Array.isArray(payload.results) || payload.results.length === 0) {
     throw new ValidationError("A lab report needs at least one result");
   }
@@ -165,8 +196,9 @@ async function createLabReport(user, payload) {
   });
 
   const summary = summarizeFlags(report.results);
+  const alerts = await raiseCriticalLabAlerts(patient.id, report);
   logger.info("Lab report created", { reportId: report.id, patientId: patient.id, ...summary });
-  return { ...report, summary };
+  return { ...report, summary, alerts };
 }
 
 async function listLabReports(user, patientId) {
@@ -215,7 +247,7 @@ async function listReferenceRanges() {
 
 async function createVisit(user, payload) {
   if (user.role !== "DOCTOR") throw new ForbiddenError("Only doctors can record visits");
-  await assertPatientAccess(user, payload.patientId);
+  await assertPatientAccess(user, payload.patientId, { write: true });
 
   const visit = await prisma.visit.create({
     data: {

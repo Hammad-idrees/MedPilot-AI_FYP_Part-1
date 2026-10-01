@@ -2,6 +2,7 @@ const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ValidationError } = require("../utils/errors");
 const medicationSafetyService = require("./medicationSafetyService");
+const alertService = require("./alertService");
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -73,6 +74,20 @@ async function savePrescriptionRecord(doctorUserId, payload) {
       safetyReview: JSON.stringify(safetyReview),
     },
   });
+
+  // critical flags the doctor overrode with a reason: keep them in front of the doctor until acknowledged
+  for (const flag of safetyReview.flags.filter((f) => f.severity === "critical")) {
+    await alertService.raise({
+      type: "DRUG_CONFLICT",
+      severity: "WARNING",
+      patientId: Number(patientId),
+      recipientId: doctorUserId,
+      dedupeKey: flag.id,
+      message: `Prescription saved despite a critical safety flag: ${flag.message}`,
+      sourceType: "prescription",
+      sourceId: record.id,
+    });
+  }
 
   logger.info("Prescription saved", { recordId: record.id, patientId, doctorUserId });
   return record;

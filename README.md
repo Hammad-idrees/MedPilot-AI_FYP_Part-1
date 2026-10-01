@@ -11,15 +11,18 @@ It supports clinicians; it does not replace their judgement, and it is built for
 | Risk models | Python, FastAPI, scikit-learn, XGBoost, SHAP (trained locally) | `ai-engine/` |
 | Diagnosis and X-ray AI | External LLM and MedGemma hosts | configured by env vars |
 
-Roles: `DOCTOR`, `RECEPTIONIST`, `SYSTEM_ADMIN`.
+Roles: `DOCTOR`, `RECEPTIONIST`, `SYSTEM_ADMIN`, `LAB_ADMIN` (audit log), `RESEARCHER` (de-identified export), `STUDENT` (demo patients).
+Security design (encryption, audit log, sessions, lockout): [backend/docs/security.md](backend/docs/security.md).
 
 ## Quick start (Docker)
 
 ```bash
-export JWT_SECRET=$(openssl rand -hex 32)
-export SYSTEM_ADMIN_PASSWORD='choose-a-strong-one'
+cp .env.example .env     # then fill in every value; the file explains how to generate each secret
 docker compose up --build
 ```
+
+Keep the `DATA_ENCRYPTION_KEYS` value safe: patient data is stored encrypted and cannot be read without it.
+For HTTPS run `sh deploy/make-dev-cert.sh && docker compose --profile tls up --build` (see the notes in `docker-compose.yml`).
 
 Frontend: http://localhost:5173 · API health: http://localhost:5000/api/health · risk models: http://localhost:8000/health ·
 log in as `admin@medpilot.local` with the password above, then create doctor and receptionist accounts.
@@ -32,7 +35,7 @@ Prerequisites: Node 22+, PostgreSQL 14+.
 ```bash
 # API
 cd backend
-cp .env.example .env          # set DATABASE_URL, JWT_SECRET, SYSTEM_ADMIN_PASSWORD
+cp .env.example .env          # set DATABASE_URL, JWT_SECRET, SYSTEM_ADMIN_PASSWORD, DATA_ENCRYPTION_KEYS, BLIND_INDEX_KEY
 npm install
 npx prisma migrate deploy
 npm run dev                   # http://localhost:5000

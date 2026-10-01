@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../features/auth/context/AuthContext";
 import { NavLink } from "react-router-dom";
-import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap } from "lucide-react";
 import logoSrc from "../assets/MedpilotAi_admin_logo.png";
 
 /* ── Shared nav-link factory ── */
@@ -76,7 +76,32 @@ function SidebarContent({ user, logout, onNavigate }) {
             <SideNavLink to="/admin/users/delete" icon={UserMinus} onClick={onNavigate}>
               Delete user
             </SideNavLink>
+
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/40">
+              Security
+            </div>
+            <SideNavLink to="/admin/audit-log" icon={ScrollText} onClick={onNavigate}>
+              Audit log
+            </SideNavLink>
           </>
+        )}
+
+        {user?.role === "LAB_ADMIN" && (
+          <SideNavLink to="/admin/audit-log" icon={ScrollText} onClick={onNavigate}>
+            Audit log
+          </SideNavLink>
+        )}
+
+        {user?.role === "RESEARCHER" && (
+          <SideNavLink to="/research/dataset" icon={Database} onClick={onNavigate}>
+            De-identified dataset
+          </SideNavLink>
+        )}
+
+        {user?.role === "STUDENT" && (
+          <SideNavLink to="/demo/patients" icon={GraduationCap} onClick={onNavigate}>
+            Demo patients
+          </SideNavLink>
         )}
 
         {user?.role === "RECEPTIONIST" && (
@@ -125,7 +150,7 @@ function SidebarContent({ user, logout, onNavigate }) {
               {user?.fullName}
             </div>
             <div className="text-[11px] text-white/50">
-              {user?.role?.replace("_", " ")}
+              {user?.role?.replaceAll("_", " ")}
             </div>
           </div>
         </div>

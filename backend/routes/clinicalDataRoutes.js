@@ -14,7 +14,12 @@ const router = express.Router();
 const clinicalStaff = [requireAuth, requireRoles(["DOCTOR", "RECEPTIONIST"])];
 const doctorsOnly = [requireAuth, requireRoles(["DOCTOR"])];
 
-router.get("/reference-ranges", ...clinicalStaff, controller.listReferenceRanges);
+router.get(
+  "/reference-ranges",
+  requireAuth,
+  requireRoles(["DOCTOR", "RECEPTIONIST", "LAB_ADMIN"]),
+  controller.listReferenceRanges,
+);
 
 router.post("/vitals", ...clinicalStaff, recordVitalsValidator, validateRequest, controller.recordVitals);
 router.post("/labs", ...clinicalStaff, createLabReportValidator, validateRequest, controller.createLabReport);

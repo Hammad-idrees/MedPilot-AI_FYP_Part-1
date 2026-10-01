@@ -4,6 +4,7 @@ import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAss
 import { usePatientRecords } from "../../../features/patientRecords/hooks/usePatientRecords";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { ClinicalDataPanel } from "./components/ClinicalDataPanel";
+import { LabInterpretationPanel } from "../../../features/decisionSupport/components/LabInterpretationPanel";
 import {
   User, FileText, Pill, Activity,
   ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine, HeartPulse,
@@ -546,7 +547,12 @@ export function DoctorPatientProfilePage() {
                   </div>
                 )}
 
-                {tab === "clinical" && <ClinicalDataPanel patientId={patientId} />}
+                {tab === "clinical" && (
+                  <div className="space-y-6">
+                    <ClinicalDataPanel patientId={patientId} />
+                    <LabInterpretationPanel patientId={patientId} />
+                  </div>
+                )}
 
                 {tab === "xrays" && (
                   <div className="space-y-3">

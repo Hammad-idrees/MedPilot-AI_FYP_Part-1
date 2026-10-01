@@ -1,0 +1,48 @@
+const { createEnvKeyProvider } = require("./encryption/keyProvider");
+
+const MIN_JWT_SECRET_LENGTH = 32;
+const MIN_ADMIN_PASSWORD_LENGTH = 12;
+const PLACEHOLDER = /change[-_ ]?me|example|placeholder|secret123|password123/i;
+
+/**
+ * Problems that should stop the server from starting. Encryption keys are checked in every
+ * environment (starting without them would store data that cannot be read back); the rest only in
+ * production, where a placeholder secret means anyone can forge a login.
+ *
+ * @returns {string[]} human-readable problems; empty when the configuration is acceptable
+ */
+function findConfigProblems(env = process.env) {
+  const problems = [];
+
+  try {
+    createEnvKeyProvider(env);
+  } catch (error) {
+    problems.push(error.message);
+  }
+
+  if (env.NODE_ENV !== "production") return problems;
+
+  const jwt = env.JWT_SECRET || "";
+  if (jwt.length < MIN_JWT_SECRET_LENGTH) problems.push(`JWT_SECRET must be at least ${MIN_JWT_SECRET_LENGTH} characters`);
+  else if (PLACEHOLDER.test(jwt)) problems.push("JWT_SECRET is still a placeholder value");
+
+  const adminPassword = env.SYSTEM_ADMIN_PASSWORD;
+  if (adminPassword && (adminPassword.length < MIN_ADMIN_PASSWORD_LENGTH || PLACEHOLDER.test(adminPassword))) {
+    problems.push(`SYSTEM_ADMIN_PASSWORD must be a real password of at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`);
+  }
+
+  if (!env.CLIENT_URL) problems.push("CLIENT_URL must be set so CORS only allows your frontend");
+  if (!env.DATABASE_URL) problems.push("DATABASE_URL is not set");
+  else if (/\/\/postgres:postgres@/.test(env.DATABASE_URL)) problems.push("DATABASE_URL still uses the default postgres:postgres credentials");
+
+  return problems;
+}
+
+function assertSafeConfig(env = process.env) {
+  const problems = findConfigProblems(env);
+  if (problems.length) {
+    throw new Error(`Refusing to start, configuration problems:\n - ${problems.join("\n - ")}`);
+  }
+}
+
+module.exports = { findConfigProblems, assertSafeConfig };

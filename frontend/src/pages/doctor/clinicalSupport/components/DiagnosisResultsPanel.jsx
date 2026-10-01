@@ -4,6 +4,8 @@ import { DifferentialList } from "./DifferentialList";
 import { StatsStrip } from "./StatsStrip";
 import { UrgentFlagsCard } from "./UrgentFlagsCard";
 import { WorkupCard } from "./WorkupCard";
+import { ExplainabilityPanel } from "../../../../features/decisionSupport/components/ExplainabilityPanel";
+import { LabInterpretationPanel } from "../../../../features/decisionSupport/components/LabInterpretationPanel";
 
 function EmptyState() {
   return (
@@ -185,8 +187,12 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, onSa
       ) : null}
 
       <UrgentFlagsCard flags={support.urgentFlags} />
-      <DifferentialList differentials={support.differentials || []} />
+      <DifferentialList differentials={support.differentials || []} patientId={patientId} />
+      <ExplainabilityPanel explainability={support.explainability} />
       <WorkupCard support={support} />
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <LabInterpretationPanel patientId={patientId} />
+      </div>
     </div>
   );
 }

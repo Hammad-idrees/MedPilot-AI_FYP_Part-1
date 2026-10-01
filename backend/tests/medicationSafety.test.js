@@ -113,7 +113,27 @@ describe("dosing", () => {
   test("a dose in range has no flag and reports its range", () => {
     const { rows, flags } = dose([rx("Amoxicillin", "500 mg")]);
     expect(flags).toEqual([]);
-    expect(rows[0]).toMatchObject({ guideKey: "amoxicillin", status: "ok", recommended: { min: 250, max: 500 } });
+    expect(rows[0]).toMatchObject({ guideKey: "amoxicillin", status: "ok", recommended: { min: 250, max: 1000 } });
+  });
+
+  test("1 g of amoxicillin, the standard pneumonia dose, is in range; 2 g is not", () => {
+    expect(dose([rx("Amoxicillin", "1 g")]).flags).toEqual([]);
+    expect(dose([rx("Amoxicillin", "2 g")]).flags[0]).toMatchObject({ id: expect.stringMatching(/^dose:amoxicillin:high/) });
+  });
+
+  test("topical and inhaled drugs skip every dose check, and unrelated routes that merely contain the letters do not", () => {
+    const gel = { drugName: "Diclofenac", dose: "1 g", route: "Topical", frequency: "Four times daily" };
+    expect(dose([gel], { crcl: 20 })).toEqual({ rows: [], flags: [] });
+    const clear = { drugName: "Amoxicillin", dose: "2 g", route: "Clear liquid by mouth", frequency: "Three times daily" };
+    expect(dose([clear]).flags.length).toBeGreaterThan(0); // "clear" is not an ear route
+    expect(dose([{ ...gel, route: "Oral", dose: "100 mg" }]).rows).toHaveLength(1);
+  });
+
+  test("an inhaled or topical dose is not compared with the oral reference range", () => {
+    const inhaled = { drugName: "Salbutamol", dose: "100 mcg", route: "Inhaled", frequency: "As needed (PRN)" };
+    expect(dose([inhaled])).toEqual({ rows: [], flags: [] });
+    // the same drug by mouth is still checked
+    expect(dose([{ ...inhaled, route: "Oral", dose: "100 mcg" }]).rows).toHaveLength(1);
   });
 
   test("compares in the guide's unit", () => {

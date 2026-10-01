@@ -1,7 +1,7 @@
 import { DiagnosisCard } from "./DiagnosisCard";
 import { DifferentialConfidenceBar } from "./DifferentialConfidenceBar";
 
-export function DifferentialList({ differentials = [] }) {
+export function DifferentialList({ differentials = [], patientId }) {
   return (
     <div className="space-y-3">
       <DifferentialConfidenceBar differentials={differentials} />
@@ -32,6 +32,7 @@ export function DifferentialList({ differentials = [] }) {
                 key={`${d.rank}-${d.diagnosis}-${i}`}
                 d={d}
                 index={i}
+                patientId={patientId}
               />
             ))
           )}

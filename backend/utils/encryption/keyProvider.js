@@ -1,0 +1,79 @@
+// Where encryption keys come from. The rest of the code only talks to the provider interface:
+//
+//   currentKeyId()        -> id stamped on everything encrypted from now on
+//   getKey(keyId)         -> 32-byte Buffer for that id (throws if unknown)
+//   blindIndexKey()       -> 32-byte Buffer used for searchable hashes; must never change, or every
+//                            stored hash stops matching
+//
+// EnvKeyProvider reads the keys from environment variables. To move to AWS KMS, implement the same three
+// methods (fetch a data key with kms:GenerateDataKey / Decrypt, cache it in memory) and pass it to
+// setKeyProvider(); nothing else changes.
+
+const KEY_BYTES = 32;
+const TEST_KEY = Buffer.alloc(KEY_BYTES, 7);
+const TEST_BLIND_KEY = Buffer.alloc(KEY_BYTES, 9);
+
+const decodeKey = (b64, name) => {
+  const key = Buffer.from(String(b64 || "").trim(), "base64");
+  if (key.length !== KEY_BYTES) {
+    throw new Error(`${name} must be ${KEY_BYTES} random bytes encoded as base64`);
+  }
+  return key;
+};
+
+function createEnvKeyProvider(env = process.env) {
+  const isTest = env.NODE_ENV === "test";
+  const keys = new Map();
+
+  if (env.DATA_ENCRYPTION_KEYS) {
+    for (const entry of env.DATA_ENCRYPTION_KEYS.split(",")) {
+      const [id, b64, ...rest] = entry.trim().split(":");
+      if (!id || !b64 || rest.length || !/^[A-Za-z0-9_-]{1,16}$/.test(id)) {
+        throw new Error('DATA_ENCRYPTION_KEYS must look like "v1:<base64>[,v2:<base64>]"');
+      }
+      if (keys.has(id)) throw new Error(`DATA_ENCRYPTION_KEYS lists "${id}" twice`);
+      keys.set(id, decodeKey(b64, `DATA_ENCRYPTION_KEYS (${id})`));
+    }
+  } else if (isTest) {
+    keys.set("t1", TEST_KEY);
+  }
+  if (keys.size === 0) {
+    throw new Error(
+      "DATA_ENCRYPTION_KEYS is not set. Generate one with: " +
+        "node -e \"console.log('v1:'+require('crypto').randomBytes(32).toString('base64'))\"",
+    );
+  }
+
+  const ids = [...keys.keys()];
+  const currentId = env.DATA_ENCRYPTION_KEY_ID || ids[ids.length - 1];
+  if (!keys.has(currentId)) throw new Error(`DATA_ENCRYPTION_KEY_ID "${currentId}" is not in DATA_ENCRYPTION_KEYS`);
+
+  let blindKey;
+  if (env.BLIND_INDEX_KEY) blindKey = decodeKey(env.BLIND_INDEX_KEY, "BLIND_INDEX_KEY");
+  else if (isTest) blindKey = TEST_BLIND_KEY;
+  else throw new Error("BLIND_INDEX_KEY is not set (32 random bytes, base64). Keep it stable: it is never rotated.");
+
+  return {
+    currentKeyId: () => currentId,
+    getKey: (keyId) => {
+      const key = keys.get(keyId);
+      if (!key) throw new Error(`No encryption key with id "${keyId}" is configured`);
+      return key;
+    },
+    blindIndexKey: () => blindKey,
+  };
+}
+
+let provider = null;
+
+function getKeyProvider() {
+  if (!provider) provider = createEnvKeyProvider();
+  return provider;
+}
+
+/** Swap the provider (tests, or a KMS-backed implementation). Pass null to reload from the environment. */
+function setKeyProvider(next) {
+  provider = next;
+}
+
+module.exports = { createEnvKeyProvider, getKeyProvider, setKeyProvider };

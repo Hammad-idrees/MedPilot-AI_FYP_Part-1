@@ -15,10 +15,30 @@ This file is an up-to-date snapshot of all backend routes currently wired in `ap
   - `email` (string, required, valid email)
   - `password` (string, required)
 - **Success**: `200 OK`
-  - `{ message: "Login successful", token: "<JWT>", user: { ... } }`
+  - `{ message: "Login successful", token: "<access JWT, 15 min>", refreshToken: "<opaque, 12 h sliding>", user: { ... } }`
 - **Errors**
   - `400` validation: `{ message: "Validation failed", errors: [{ field, message }] }`
-  - `401` invalid credentials: `{ message: "Invalid email or password" }`
+  - `401` invalid credentials: `{ message: "Invalid email or password" }`. The same answer is given for an unknown email, a wrong
+    password and a locked account (after 5 wrong passwords the account is locked for 15 minutes).
+  - `429` too many attempts from this address.
+
+#### `POST /api/auth/refresh`
+
+- **Auth**: Public (the refresh token is the credential)
+- **Body**: `{ refreshToken }`
+- **Success**: `200 OK` `{ token, refreshToken }`. The refresh token is rotated: the old one stops working.
+- **Errors**: `401` unknown, expired or revoked token. Presenting an already-rotated token revokes the whole session.
+
+#### `POST /api/auth/logout`
+
+- **Auth**: Public and idempotent. Body `{ refreshToken }` and/or a `Bearer` access token identify the session to revoke.
+- **Success**: `200 OK` `{ message: "Signed out" }` (also for unknown tokens)
+
+#### `POST /api/auth/admin/create-staff`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `SYSTEM_ADMIN`
+- **Body**: same fields as create-receptionist plus `role`: `LAB_ADMIN` | `RESEARCHER` | `STUDENT`
+- **Success**: `201 Created` `{ message, user }`. **Errors**: `400`, `403`, `409` (email exists)
 
 #### `POST /api/auth/admin/create-doctor`
 
@@ -36,7 +56,7 @@ This file is an up-to-date snapshot of all backend routes currently wired in `ap
   - `{ message: "Doctor account created successfully", user }`
 - **Errors**
   - `400` validation: `{ message: "Validation failed", errors: [...] }`
-  - `401` not authenticated / not admin: `{ message: "Authentication required" }` or `{ message: "System admin access required" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
   - `409` email exists: `{ message: "An account with this email already exists" }`
 
 #### `POST /api/auth/admin/create-receptionist`
@@ -53,8 +73,64 @@ This file is an up-to-date snapshot of all backend routes currently wired in `ap
   - `{ message: "Receptionist account created successfully", user }`
 - **Errors**
   - `400` validation: `{ message: "Validation failed", errors: [...] }`
-  - `401` not authenticated / not admin: `{ message: "Authentication required" }` or `{ message: "System admin access required" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
   - `409` email exists: `{ message: "An account with this email already exists" }`
+
+### Decision support (Doctor)
+
+All routes need `Bearer <JWT>` and role `DOCTOR`, and are rule-based (no AI service is called, so they sit outside the AI rate limit). Patient routes need the
+patient to be assigned to the doctor (`403` otherwise). **The guideline and lab-pattern content is curated from the cited public guidelines and has not been
+clinically reviewed**; every response carries `reviewStatus` saying so.
+
+- `GET /api/decision-support/calculators` returns `{ calculators: [{ id, name, description, inputs: [{ name, label, type: number|boolean|choice, unit, min, max, options, required }] }] }`.
+  Calculators: `bmi`, `egfr` (CKD-EPI 2021), `cockcroft-gault`, `curb65`, `cha2ds2vasc`, `ascvd-10yr` (Pooled Cohort Equations, ages 40-79).
+- `POST /api/decision-support/calculators/:id` body `{ inputs: {...} }` returns `{ result: { id, name, value, unit, category, interpretation, details, basis, notes[] } }`.
+  `400` names the field that is missing or out of range (`Height must be between 50 and 260 cm`).
+- `GET /api/decision-support/patients/:patientId/calculator-inputs` returns `{ inputs, provenance, hints, note }`: values from the record (age, sex, weight, height, BP, creatinine,
+  cholesterol, HDL, BUN) with where each came from, and `hints` (diabetes, hypertension, heart failure, stroke/TIA, vascular disease) read from the free-text conditions for the doctor to confirm. No name is returned.
+- `GET /api/decision-support/guidelines` returns `{ guidelines: [{ id, name, category, summary }], reviewStatus }`.
+- `POST /api/decision-support/patients/:patientId/treatment-plan` body `{ conditionId }` or `{ diagnosis }` (2-200 characters), plus optional `isPregnant` (boolean) and
+  `hepaticStatus` (`Normal`, `Mild impairment`, `Moderate impairment`, `Severe impairment`), which are passed to the safety check. Returns `{ plan }`:
+  - matched: `{ matched: true, match: { by, matchedAlias }, otherMatches, guideline: { id, name, summary, nonDrug, monitoring, redFlags, followUp, relatedCalculators, sources }, patientContext: { age, sex, allergies, chronicDiseases, currentMedications, renal }, regimens: [{ id, label, line, when, drugs, cautions, status: clear|caution|blocked, safety: { summary, flags } }], reviewStatus, disclaimer }`.
+    Every regimen is run through the same safety check as a prescription (allergies, interactions, duplicates, contraindications, renal and daily-maximum dosing). Blocked regimens are kept and marked, so the doctor sees why.
+    `pregnancy: { askable, status }` says whether pregnancy should be asked (women aged 12-50) and what was given; `assumptions[]` lists what the check assumed because nothing was said (pregnancy status, normal liver function).
+  - not matched: `{ matched: false, message, available, reviewStatus }` with `200`: the data set is small on purpose and the answer is "no curated guideline", never a guess. Near-misses such as pulmonary hypertension, diabetes insipidus, type 1 diabetes, malignant hypertension or pyelonephritis are excluded, and a negated or ruled-out mention ("no hypertension", "r/o pneumonia") does not match.
+  - withheld: `{ matched: false, withheld: { code, guideline }, message, available, ... }` when the patient is outside the people the guideline was written for: `UNDER_AGE` (every guideline is for adults, 18 and over), `SEX` (cystitis is for women) or `PREGNANT` (diabetes, hypertension, lipid and cystitis guidelines). A child's dose is not an adult dose divided down, so nothing is adapted.
+- `GET /api/decision-support/patients/:patientId/lab-interpretation` returns `{ patientId, resultCount, patterns: [{ id, title, urgency: urgent|soon|routine, findings: [{ testCode, testName, value, unit, flag, reportDate, stale }], suggestedTests, rationale, basis }], reviewStatus, disclaimer }`,
+  most urgent first. Only the newest result per test is considered (the later entry wins on the same date); results older than 90 days are marked `stale`. A pattern with a recent critical-flagged result is always `urgent`; a pattern resting only on results older than 90 days is never `urgent` (`onlyOlderResults: true`). Paired results (haemoglobin with MCV) are only combined when reported within 14 days of each other.
+
+`POST /api/clinical-support/diagnosis` now also returns `explainability: { method, inputsSent, inputsEmpty, notSent, recordedButNotSent, limitations }`
+(what the external model was given and what it was not), and the patient data sent to the model is limited to age, sex, weight, allergies and chronic conditions.
+
+### Alerts and follow-ups (Doctor)
+
+All routes need `Bearer <JWT>` and role `DOCTOR`; everything is scoped to the signed-in doctor (someone else's alert or follow-up is a `404`).
+
+Alerts are created by the system, never by the API: a **critical lab value** (`CRITICAL`), a prescription saved with an **overridden critical drug flag**
+(`WARNING`), a **high-risk assessment** per high condition (`WARNING`) and an **overdue follow-up** (`WARNING`, hourly job). They go to the patient's assigned
+doctor; for an unassigned patient they wait with no recipient and move to the doctor on assignment (and move again on reassignment).
+One open, unacknowledged alert exists per patient + type + subject (test, drug flag, condition): repeats raise `occurrences` instead of adding rows. After
+acknowledgement a new occurrence raises a fresh alert. A patient with 30 unacknowledged alerts gets no further non-critical ones.
+
+- `GET /api/doctor/alerts?status=open|all&limit=` returns `{ alerts: [{ id, type, severity, patientId, patient: { id, fullName }, message, occurrences, lastRaisedAt, createdAt, acknowledgedAt, resolvedAt }], unreadCount }`,
+  unacknowledged first, then by severity.
+- `GET /api/doctor/alerts/unread-count` returns `{ unreadCount }` (the UI polls it every 30 s).
+- `POST /api/doctor/alerts/:id/acknowledge`, `POST /api/doctor/alerts/:id/resolve` return `{ alert }` (resolving also acknowledges).
+- `GET /api/doctor/follow-ups?status=OPEN|DONE|CANCELLED|ALL` returns `{ followUps: [{ id, patientId, patient, task, dueDate, status, overdue, sourceType, sourceId }] }`, soonest first.
+- `POST /api/doctor/follow-ups` body `{ patientId, task (3-500 chars), dueDate (ISO date, today to 2 years ahead), sourceType?, sourceId? }`,
+  `sourceType` one of `alert|diagnosis|risk|prescription|visit`. Only for your own patients (`403` otherwise). From an `alert` source it must be your alert for that
+  patient (`404`) and the alert is acknowledged. `201 { followUp }`.
+- `POST /api/doctor/follow-ups/:id/complete`, `.../cancel` return `{ followUp }`; completing or cancelling resolves the follow-up's overdue alert.
+
+### Audit log, research export and demo data
+
+- `GET /api/admin/audit-logs`: roles `SYSTEM_ADMIN`, `LAB_ADMIN`. Query: `action` (`READ|WRITE|DENIED|LOGIN_SUCCESS|LOGIN_FAILED|LOGIN_LOCKED`),
+  `patientId`, `userId`, `from`, `to` (ISO dates; a bare `to` date includes that whole day), `page`, `limit` (max 200).
+  Returns `{ total, page, limit, logs: [{ id, userId, userName, userRole, action, method, route, statusCode, entity, entityId, patientId, ip, userAgent, createdAt }] }`.
+  Rows hold ids and route patterns only, never patient data.
+- `GET /api/research/dataset`: role `RESEARCHER`. De-identified dataset of non-demo patients (see `docs/security.md`).
+  `409` when fewer than `RESEARCH_MIN_COHORT` (default 10) patients exist.
+- `GET /api/demo/patients`, `GET /api/demo/patients/:patientId/overview`: role `STUDENT`. Read-only, patients flagged `isDemo` only.
 
 ### Users
 
@@ -66,7 +142,7 @@ This file is an up-to-date snapshot of all backend routes currently wired in `ap
 - **Success**: `200 OK`
   - `{ doctors: [{ id, fullName, email, hospital, doctorProfile: { specialization } }] }`
 - **Errors**
-  - `401` auth/role failures: `{ message: "Authentication required" }` or `{ message: "Access denied" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
 
 ### Admin – Users (System Admin)
 
@@ -108,7 +184,7 @@ All endpoints below require:
   - `{ message: "User updated successfully", user }`
 - **Errors**
   - `400` validation/user errors (e.g. user not found): `{ message: "..." }` or `{ message: "Validation failed", errors: [...] }`
-  - `401` auth failures: `{ message: "Authentication required" }` / `{ message: "System admin access required" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
   - `409` conflicts: `{ message: "An account with this email already exists" }` or `{ message: "Licence number is already in use" }`
 
 #### `DELETE /api/admin/users/:id`
@@ -120,7 +196,7 @@ All endpoints below require:
   - `{ message: "User deleted successfully" }`
 - **Errors**
   - `400` cannot delete (referenced by patients, or system admin): `{ message: "..." }`
-  - `401` auth failures: `{ message: "Authentication required" }` / `{ message: "System admin access required" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
 
 ### Admin – Dashboard Stats (System Admin)
 
@@ -142,7 +218,7 @@ All endpoints below require:
 - **Success**: `200 OK`
   - `{ patients: [{ id, fullName, cnic, dateOfBirth, gender, bloodGroup, assignedDoctorId, createdAt }] }`
 - **Errors**
-  - `401` auth/role failures: `{ message: "Authentication required" }` or `{ message: "Access denied" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
 
 #### `POST /api/patients`
 
@@ -161,7 +237,7 @@ All endpoints below require:
   - `{ message: "Patient created successfully", patient }`
 - **Errors**
   - `400` validation: `{ message: "Validation failed", errors: [...] }`
-  - `401` auth/role failures: `{ message: "Authentication required" }` or `{ message: "Access denied" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
   - `409` CNIC exists: `{ message: "A patient with this CNIC already exists" }`
 
 #### `PUT /api/patients/:id/assign`
@@ -178,7 +254,7 @@ All endpoints below require:
   - `400` validation: `{ message: "Validation failed", errors: [...] }`
   - `400` patient not found: `{ message: "Patient not found" }`
   - `400` invalid doctor: `{ message: "doctorId must reference an existing DOCTOR user" }`
-  - `401` auth/role failures: `{ message: "Authentication required" }` or `{ message: "Access denied" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
 
 #### `DELETE /api/patients/:id`
 
@@ -191,7 +267,7 @@ All endpoints below require:
   - `{ message: "Patient deleted successfully" }`
 - **Errors**
   - `400` validation/patient not found: `{ message: "..." }` or `{ message: "Validation failed", errors: [...] }`
-  - `401` auth/role failures: `{ message: "Authentication required" }` or `{ message: "Access denied" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
 
 #### `GET /api/patients/my`
 
@@ -201,7 +277,7 @@ All endpoints below require:
 - **Success**: `200 OK`
   - `{ patients: [...] }` (only patients assigned to the logged-in doctor)
 - **Errors**
-  - `401` auth/role failures: `{ message: "Authentication required" }` or `{ message: "Access denied" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
 
 ### Health
 
@@ -225,7 +301,7 @@ All endpoints below require:
   - `{ support: { source, generatedAt, patientId, differentials: [...], explanation, disclaimer } }`
 - **Errors**
   - `400` validation and request failures (e.g. invalid id, patient not assigned, ai-engine unavailable)
-  - `401` auth/role failures
+  - `401` not signed in; `403` wrong role
 
 #### `POST /api/clinical-support/diagnosis`
 
@@ -242,7 +318,7 @@ All endpoints below require:
   - `{ support: { source, generatedAt, patientId, patientSnapshot, inputs, differentials(top 3), explanation, disclaimer } }`
 - **Errors**
   - `400` validation and ai-engine errors
-  - `401` auth/role failures
+  - `401` not signed in; `403` wrong role
 
 
 ### Clinical data (vitals, labs, visits)
@@ -285,7 +361,7 @@ Also: `GET /patient/:patientId/vitals`, `GET /patient/:patientId/labs`, `GET /pa
 
 #### `POST /api/clinical-data/visits`
 
-- **Role**: `DOCTOR` (others get `401`)
+- **Role**: `DOCTOR` (others get `403`)
 - **Body**: `patientId`, `summary` (required), `plan`, `visitDate`
 - **Success**: `201` — `{ visit }`
 
