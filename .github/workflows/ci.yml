@@ -72,6 +72,21 @@ jobs:
       - run: pip install fastapi==0.115.5 httpx pytest python-multipart numpy "opencv-python-headless" pymupdf
       - run: python -m pytest -q
 
+  xray-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: xray-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # CPU-only PyTorch, as in the Dockerfile. The real-model tests download the 30 MB weights on first use.
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.3,<3" "torchvision>=0.18,<1"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -101,10 +116,12 @@ jobs:
       SYSTEM_ADMIN_PASSWORD: placeholder
       ENGINE_API_KEY: placeholder
       OCR_API_KEY: placeholder
+      XRAY_API_KEY: placeholder
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
       - run: docker compose --profile ocr config -q
+      - run: docker compose --profile xray config -q
       - name: Required secrets are required
         run: |
           if env -u ENGINE_API_KEY docker compose config -q 2>/dev/null; then

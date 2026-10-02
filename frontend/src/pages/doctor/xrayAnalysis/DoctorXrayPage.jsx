@@ -54,6 +54,7 @@ export function DoctorXrayPage() {
   const [findings, setFindings] = useState(null); // plain-text string from API
   const [heatmap, setHeatmap] = useState(null); // base64 string or null
   const [pathologyScores, setPathologyScores] = useState(null); // { disease: pct, … } or null
+  const [notices, setNotices] = useState(null); // warnings, what the heat map explains, the disclaimer
   const [apiError, setApiError] = useState(null);
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const stageTimerRef = useRef(null);
@@ -117,6 +118,7 @@ export function DoctorXrayPage() {
       setFindings(null);
       setHeatmap(null);
       setPathologyScores(null);
+      setNotices(null);
       setApiError(null);
 
       startProgressTicker();
@@ -153,6 +155,14 @@ export function DoctorXrayPage() {
           setFindings(data.findings ?? null);
           setHeatmap(data.heatmap ?? null);
           setPathologyScores(data.pathology_scores ?? null);
+          setNotices({
+            warnings: Array.isArray(data.warnings) ? data.warnings : [],
+            findingsSource: data.findings_source ?? null,
+            heatmapTarget: data.heatmap_target ?? null,
+            heatmapBlank: data.heatmap_blank === true,
+            model: data.heatmap_model ?? null,
+            disclaimer: data.disclaimer ?? null,
+          });
           setStep(2);
         }, 600);
       } catch (err) {
@@ -179,6 +189,7 @@ export function DoctorXrayPage() {
     setFindings(null);
     setHeatmap(null);
     setPathologyScores(null);
+    setNotices(null);
     setProcessingStage(0);
     setApiError(null);
   };
@@ -341,6 +352,7 @@ export function DoctorXrayPage() {
             findings={findings}
             heatmap={heatmap}
             pathologyScores={pathologyScores}
+            notices={notices}
             fileName={imageFile?.name || "chest-xray.jpg"}
             onReset={handleReset}
             selectedPatientId={selectedPatientId}

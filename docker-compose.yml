@@ -46,6 +46,9 @@ services:
       OCR_SERVICE_URL: http://ocr-service:8002
       OCR_SERVICE_API_KEY: ${OCR_API_KEY:-}
       XRAY_AI_URL: ${XRAY_AI_URL:-}
+      # X-ray heat map: start it with `docker compose --profile xray up` and set XRAY_HEATMAP_URL=http://xray-service:8003 (needs XRAY_API_KEY)
+      XRAY_HEATMAP_URL: ${XRAY_HEATMAP_URL:-}
+      XRAY_HEATMAP_API_KEY: ${XRAY_API_KEY:-}
     ports:
       - "127.0.0.1:5000:5000"
 
@@ -88,6 +91,22 @@ services:
       start_period: 60s
     ports:
       - "127.0.0.1:8002:8002"
+
+  # Chest X-ray screening scores and heat map (profile "xray"): optional because the image is large (PyTorch, about 2 GB).
+  xray-service:
+    build: ./xray-service
+    profiles: ["xray"]
+    environment:
+      # compose checks every service even when its profile is off, so the key cannot be marked required here: the container refuses to start without it
+      XRAY_API_KEY: ${XRAY_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    ports:
+      - "127.0.0.1:8003:8003"
 
   # Optional TLS terminator in front of the frontend (profile "tls")
   tls-proxy:
