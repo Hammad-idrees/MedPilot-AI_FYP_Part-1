@@ -169,27 +169,23 @@ async function raiseCriticalLabAlerts(patientId, report) {
   return outcome;
 }
 
-async function createLabReport(user, payload) {
-  const patient = await assertPatientAccess(user, payload.patientId, { write: true });
-  if (!Array.isArray(payload.results) || payload.results.length === 0) {
-    throw new ValidationError("A lab report needs at least one result");
-  }
-
-  const reportDate = payload.reportDate ? new Date(payload.reportDate) : new Date();
-  const codes = payload.results.map((r) => String(r.testCode || "").trim().toUpperCase());
+// Flags every result against the registry, stores the report and raises critical alerts. Shared by manual
+// entry and the OCR bridge so both paths are judged by the same rules.
+async function persistLabReport(patient, enteredById, { reportDate, labName, notes, source, results: inputs }) {
+  const codes = inputs.map((r) => String(r.testCode || "").trim().toUpperCase());
   const rangesByCode = await loadRanges(codes);
   const patientCtx = { gender: patient.gender, ageYears: ageInYears(patient.dateOfBirth, reportDate) };
 
-  const results = payload.results.map((r) => buildLabResult(r, rangesByCode, patientCtx));
+  const results = inputs.map((r) => buildLabResult(r, rangesByCode, patientCtx));
 
   const report = await prisma.labReport.create({
     data: {
       patientId: patient.id,
-      enteredById: user.id,
+      enteredById,
       reportDate,
-      labName: payload.labName || null,
-      notes: payload.notes || null,
-      source: "MANUAL",
+      labName: labName || null,
+      notes: notes || null,
+      source,
       results: { create: results },
     },
     include: { results: { orderBy: { id: "asc" } } },
@@ -197,8 +193,23 @@ async function createLabReport(user, payload) {
 
   const summary = summarizeFlags(report.results);
   const alerts = await raiseCriticalLabAlerts(patient.id, report);
-  logger.info("Lab report created", { reportId: report.id, patientId: patient.id, ...summary });
+  logger.info("Lab report created", { reportId: report.id, patientId: patient.id, source, ...summary });
   return { ...report, summary, alerts };
+}
+
+async function createLabReport(user, payload) {
+  const patient = await assertPatientAccess(user, payload.patientId, { write: true });
+  if (!Array.isArray(payload.results) || payload.results.length === 0) {
+    throw new ValidationError("A lab report needs at least one result");
+  }
+
+  return persistLabReport(patient, user.id, {
+    reportDate: payload.reportDate ? new Date(payload.reportDate) : new Date(),
+    labName: payload.labName,
+    notes: payload.notes,
+    source: "MANUAL",
+    results: payload.results,
+  });
 }
 
 async function listLabReports(user, patientId) {
@@ -297,6 +308,7 @@ module.exports = {
   recordVitals,
   listVitals,
   createLabReport,
+  persistLabReport,
   listLabReports,
   getLabTrend,
   listReferenceRanges,

@@ -16,6 +16,7 @@ import { ProcessingStatus } from "./components/ProcessingStatus";
 import { ExtractedResultsTable } from "./components/ExtractedResultsTable";
 import { ResultsSummary } from "./components/ResultsSummary";
 import { ActionBar } from "./components/ActionBar";
+import { ClinicalOutcomeNotice } from "./components/ClinicalOutcomeNotice";
 
 let _uid = 1;
 const uid = () => String(_uid++);
@@ -124,7 +125,7 @@ export function ReceptionistOcrPage() {
     setIsSaving(true);
     setSaveError(null);
     try {
-      const { report } = await verifyLabReport(token, selectedResult.reportId, {
+      const { report, clinical } = await verifyLabReport(token, selectedResult.reportId, {
         patientId: linkedPatient.id,
         metadata: selectedResult.metadata,
         rows: rows.map(({ testName, value, unit, referenceRange, confidence }) => ({
@@ -138,7 +139,7 @@ export function ReceptionistOcrPage() {
       // Server re-evaluates flags against the (possibly edited) values and ranges.
       setOcrResults((prev) => ({
         ...prev,
-        [selectedItem.id]: { ...prev[selectedItem.id], metadata: report.metadata, rows: report.rows },
+        [selectedItem.id]: { ...prev[selectedItem.id], metadata: report.metadata, rows: report.rows, clinical },
       }));
       setSavedSet((prev) => new Set([...prev, selectedItem.id]));
       setEditMode(false);
@@ -290,6 +291,8 @@ export function ReceptionistOcrPage() {
                     Saved to {linkedPatient?.fullName}'s record successfully.
                   </div>
                 )}
+
+                {isSaved && <ClinicalOutcomeNotice clinical={selectedResult?.clinical} />}
               </>
             )}
           </div>

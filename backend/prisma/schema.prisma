@@ -60,10 +60,10 @@ model User {
   patientsCreated  Patient[] @relation("PatientsCreatedBy")
   patientsAssigned Patient[] @relation("PatientsAssignedToDoctor")
 
-  diagnosisReports    DiagnosisReport[]    @relation("DoctorDiagnoses")
-  prescriptionRecords PrescriptionRecord[] @relation("DoctorPrescriptions")
-  xrayReports         XrayReport[]         @relation("DoctorXrays")
-  labDocumentsUploaded LabDocument[]       @relation("LabDocumentsUploadedBy")
+  diagnosisReports     DiagnosisReport[]    @relation("DoctorDiagnoses")
+  prescriptionRecords  PrescriptionRecord[] @relation("DoctorPrescriptions")
+  xrayReports          XrayReport[]         @relation("DoctorXrays")
+  labDocumentsUploaded LabDocument[]        @relation("LabDocumentsUploadedBy")
 
   vitalsRecorded    Vitals[]         @relation("VitalsRecordedBy")
   labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
@@ -212,9 +212,10 @@ model LabReport {
   source      LabSource @default(MANUAL)
   notes       String?
 
-  patient   Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  enteredBy User        @relation("LabReportsEnteredBy", fields: [enteredById], references: [id])
+  patient   Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  enteredBy User         @relation("LabReportsEnteredBy", fields: [enteredById], references: [id])
   results   LabResult[]
+  document  LabDocument? @relation("DocumentClinicalReport")
 
   createdAt DateTime @default(now())
 
@@ -442,7 +443,7 @@ enum LabDocumentFlag {
 // OCR output stays PENDING_REVIEW until a receptionist verifies it; other modules must only consume
 // VERIFIED documents.
 model LabDocument {
-  id                 Int             @id @default(autoincrement())
+  id                 Int               @id @default(autoincrement())
   patientId          Int
   uploadedById       Int
   originalFileName   String
@@ -458,10 +459,13 @@ model LabDocument {
   rawText            String?
   status             LabDocumentStatus @default(PENDING_REVIEW)
   verifiedAt         DateTime?
+  // the clinical LabReport written when this document was verified (replaced if it is verified again)
+  clinicalReportId   Int?              @unique
 
-  patient    Patient     @relation("PatientLabDocuments", fields: [patientId], references: [id], onDelete: Cascade)
-  uploadedBy User        @relation("LabDocumentsUploadedBy", fields: [uploadedById], references: [id])
-  results    LabDocumentResult[]
+  clinicalReport LabReport?          @relation("DocumentClinicalReport", fields: [clinicalReportId], references: [id], onDelete: SetNull)
+  patient        Patient             @relation("PatientLabDocuments", fields: [patientId], references: [id], onDelete: Cascade)
+  uploadedBy     User                @relation("LabDocumentsUploadedBy", fields: [uploadedById], references: [id])
+  results        LabDocumentResult[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -470,8 +474,8 @@ model LabDocument {
 }
 
 model LabDocumentResult {
-  id             Int           @id @default(autoincrement())
-  labDocumentId    Int
+  id             Int             @id @default(autoincrement())
+  labDocumentId  Int
   patientId      Int
   testCode       String?
   testName       String
@@ -483,10 +487,10 @@ model LabDocumentResult {
   refHigh        Float?
   flag           LabDocumentFlag @default(UNKNOWN)
   confidence     Float?
-  sortOrder      Int           @default(0)
+  sortOrder      Int             @default(0)
 
   labDocument LabDocument @relation(fields: [labDocumentId], references: [id], onDelete: Cascade)
-  patient   Patient   @relation("PatientLabDocumentResults", fields: [patientId], references: [id], onDelete: Cascade)
+  patient     Patient     @relation("PatientLabDocumentResults", fields: [patientId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 

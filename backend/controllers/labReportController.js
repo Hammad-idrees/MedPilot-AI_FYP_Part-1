@@ -11,12 +11,13 @@ const extract = async (req, res, next) => {
 
 const verify = async (req, res, next) => {
   try {
-    const report = await labReportService.verifyReport(Number(req.params.id), {
+    const { report, clinical } = await labReportService.verifyReport(Number(req.params.id), {
       patientId: req.body.patientId != null ? Number(req.body.patientId) : undefined,
       metadata: req.body.metadata,
       rows: req.body.rows,
+      verifiedById: req.user.id,
     });
-    res.json({ message: "Lab report saved to patient record", report });
+    res.json({ message: "Lab report saved to patient record", report, clinical });
   } catch (error) {
     next(error);
   }

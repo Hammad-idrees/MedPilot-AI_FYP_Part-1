@@ -4,6 +4,8 @@ const path = require("path");
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { AppError, ValidationError } = require("../utils/errors");
+const clinicalDataService = require("./clinicalDataService");
+const { toClinicalResults, parseReportDate } = require("../utils/ocrLabMapping");
 
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads", "lab-reports");
 const EXTENSIONS = {
@@ -120,7 +122,7 @@ const withResults = { results: { orderBy: { sortOrder: "asc" } } };
 async function getPatientOrFail(patientId) {
   const patient = await prisma.patient.findUnique({
     where: { id: Number(patientId) },
-    select: { id: true, gender: true, assignedDoctorId: true },
+    select: { id: true, gender: true, dateOfBirth: true, assignedDoctorId: true },
   });
   if (!patient) throw new ValidationError("Patient not found");
   return patient;
@@ -164,8 +166,31 @@ async function extractReport(uploaderId, patientId, file) {
   }
 }
 
-async function verifyReport(reportId, { patientId, metadata, rows }) {
-  const existing = await prisma.labDocument.findUnique({ where: { id: reportId }, select: { id: true, patientId: true } });
+// Verified rows become a clinical LabReport (source OCR) so they are flagged, trended, alerted on and used by
+// risk scoring exactly like manual entries. Rows that cannot be mapped or converted safely stay on the document.
+async function saveClinicalReport(patient, verifierId, { rows, labDate, labName, fileName }) {
+  const { results, skipped } = toClinicalResults(rows);
+  if (results.length === 0) return { saved: 0, skipped, reportId: null, alerts: null };
+
+  const report = await clinicalDataService.persistLabReport(patient, verifierId, {
+    reportDate: parseReportDate(labDate, new Date()),
+    labName,
+    notes: `Imported from scanned report ${fileName}`,
+    source: "OCR",
+    results,
+  });
+  return { saved: results.length, skipped, reportId: report.id, alerts: report.alerts };
+}
+
+async function removeClinicalReport(reportId) {
+  if (reportId) await prisma.labReport.deleteMany({ where: { id: reportId } });
+}
+
+async function verifyReport(reportId, { patientId, metadata, rows, verifiedById }) {
+  const existing = await prisma.labDocument.findUnique({
+    where: { id: reportId },
+    select: { id: true, patientId: true, clinicalReportId: true, originalFileName: true, labName: true, reportDate: true },
+  });
   if (!existing) throw new ValidationError("Lab report not found");
 
   const patient = await getPatientOrFail(patientId ?? existing.patientId);
@@ -184,23 +209,42 @@ async function verifyReport(reportId, { patientId, metadata, rows }) {
     }),
   });
 
-  const report = await prisma.labDocument.update({
-    where: { id: reportId },
-    data: {
-      patientId: patient.id,
-      ...(metadata ? metadataData(metadata) : {}),
-      status: "VERIFIED",
-      verifiedAt: new Date(),
-      results: {
-        deleteMany: {},
-        create: evaluated.map((row, i) => toResultData(row, i, patient.id)),
-      },
+  const data = {
+    patientId: patient.id,
+    ...(metadata ? metadataData(metadata) : {}),
+    status: "VERIFIED",
+    verifiedAt: new Date(),
+    results: {
+      deleteMany: {},
+      create: evaluated.map((row, i) => toResultData(row, i, patient.id)),
     },
-    include: withResults,
+  };
+
+  // Build the new clinical report first: if it fails nothing has changed. The previous one (from an earlier
+  // verification) is removed only once the document points at its replacement.
+  const documentMeta = { ...existing, ...(metadata ? metadataData(metadata) : {}) };
+  const clinical = await saveClinicalReport(patient, verifiedById, {
+    rows: evaluated.map((row) => ({ ...row, numericValue: finiteOrNull(row.numericValue) })),
+    labDate: documentMeta.reportDate,
+    labName: documentMeta.labName,
+    fileName: existing.originalFileName,
   });
 
-  logger.info("Lab report verified", { reportId, patientId: patient.id, rows: report.results.length });
-  return formatReport(report);
+  let report;
+  try {
+    report = await prisma.labDocument.update({
+      where: { id: reportId },
+      data: { ...data, clinicalReportId: clinical.reportId },
+      include: withResults,
+    });
+  } catch (error) {
+    await removeClinicalReport(clinical.reportId);
+    throw error;
+  }
+  await removeClinicalReport(existing.clinicalReportId);
+
+  logger.info("Lab report verified", { reportId, patientId: patient.id, rows: report.results.length, clinicalSaved: clinical.saved });
+  return { report: formatReport(report), clinical };
 }
 
 async function assertCanView(user, patient) {
@@ -250,9 +294,14 @@ async function getReportFile(user, reportId) {
 }
 
 async function deleteReport(reportId) {
-  const report = await prisma.labDocument.findUnique({ where: { id: reportId }, select: { id: true, storedFileName: true } });
+  const report = await prisma.labDocument.findUnique({
+    where: { id: reportId },
+    select: { id: true, storedFileName: true, clinicalReportId: true },
+  });
   if (!report) throw new ValidationError("Lab report not found");
   await prisma.labDocument.delete({ where: { id: reportId } });
+  // A mistaken upload must not leave its values in the clinical record.
+  await removeClinicalReport(report.clinicalReportId);
   await fs.unlink(path.join(UPLOAD_DIR, path.basename(report.storedFileName))).catch(() => {});
   logger.info("Lab report deleted", { reportId });
 }

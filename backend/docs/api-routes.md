@@ -307,11 +307,18 @@ where `status` per row is `normal | low | high | unknown`.
 - **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
 - **Body (JSON)**: `rows` (array of `{ testName, value, unit?, referenceRange? }`, required), `patientId` (optional, re-links the report), `metadata` (optional)
 - Replaces the results with the reviewed rows, re-computes flags, marks the report `VERIFIED`.
-- **Success**: `200` `{ message, report }`
+- Also writes the rows the clinical registry can judge into the patient's clinical labs as a `LabReport` with `source: "OCR"`
+  (so flagging, trends, critical-lab alerts, lab interpretation and risk scoring see them). Units are converted only where the
+  conversion is exact (for example mmol/L to mg/dL for glucose); anything else stays on the scanned report and is listed in
+  `clinical.skipped` with the reason. Verifying the same report again replaces its clinical report instead of adding a second one.
+- **Success**: `200` `{ message, report, clinical }` where `clinical` is
+  `{ saved, skipped: [{ testName, reason }], reportId, alerts: { critical, failed, awaitingDoctor } | null }`
+  (`reportId` is `null` and `alerts` is `null` when nothing could be saved clinically)
 
 #### `DELETE /api/lab-reports/:id`
 
-- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`. Deletes the report, its results and the stored file.
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`. Deletes the report, its results, the stored file and the clinical report
+  it created (a mistaken upload must not leave values in the patient's record). Alerts already raised are kept.
 
 #### `GET /api/lab-reports/patient/:patientId`
 
