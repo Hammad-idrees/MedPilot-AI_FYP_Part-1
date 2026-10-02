@@ -5,13 +5,27 @@
 // font. Characters beyond Latin-1 use the bundled Noto fonts (assets/fonts, SIL OFL): Noto Naskh Arabic for Arabic
 // script (Urdu, Arabic, Persian, Pashto, Sindhi) and Noto Sans for Latin Extended, Greek and Cyrillic. Anything no
 // bundled font covers prints as "?". Lines that contain Arabic script are laid out by utils/pdfBidi.js (see there).
+//
+// Copy-paste and search of Arabic-script text: Noto Naskh draws a dotted letter as a base glyph plus a dot glyph, and several
+// letters (hah and khah, for one) share a base glyph, so the file's glyph-to-character map alone cannot tell them apart.
+// Each Arabic word is therefore tagged with ActualText holding its real letters. PDFium (Chrome, Edge) returns the right
+// letters for it; Acrobat should, as the PDF specification requires, but was not tried. MuPDF and Poppler (some Linux
+// viewers and command-line tools) apply it and then reverse the letters again, so extracted words come out backwards
+// there. Words are written in reading order, but PDFium returns them in screen order (left to right). The page itself
+// looks right in all of them.
 const path = require("path");
 const fontkit = require("fontkit");
 const PDFDocument = require("pdfkit");
-const { isArabicScript, hasArabic, splitRuns, baseIsRtl, wrapLogical, visualItems, ZERO_WIDTH_JOINERS } = require("./pdfBidi");
+const { isArabicScript, isArabicDigit, hasArabic, splitRuns, baseIsRtl, wrapLogical, visualItems, ZERO_WIDTH_JOINERS } = require("./pdfBidi");
 
 const MARGIN = 50;
 const MAX_CELL_CHARS = 120;
+// Line height of lines drawn by the bidi layout, as a multiple of the font size. Noto Naskh's own line box is 1.7 times
+// the size, which leaves visible gaps; its glyphs need about 1.15, so this keeps room for dots and tails without them.
+const BIDI_LINE_HEIGHT = 1.5;
+// Ascent of Helvetica, the font of all Latin text. Every piece on a bidi line is placed on the baseline Helvetica would
+// have, so a label in Helvetica and a value in Naskh share one baseline.
+const STANDARD_ASCENT = 0.718;
 const FOOTER_RESERVE = 120;
 
 const FONT_DIR = path.join(__dirname, "..", "assets", "fonts");
@@ -61,6 +75,15 @@ function glyphSource(key) {
   if (!coverage[key]) coverage[key] = fontkit.openSync(path.join(FONT_DIR, FONT_FILES[key]));
   return coverage[key];
 }
+const FONT_KEY = {
+  naskh: { regular: "Noto-Naskh", bold: "Noto-Naskh-Bold" },
+  sans: { regular: "Noto-Sans", bold: "Noto-Sans-Bold" },
+};
+function ascentOf(font, bold) {
+  if (font === "standard") return STANDARD_ASCENT;
+  const face = glyphSource(FONT_KEY[font][bold ? "bold" : "regular"]);
+  return face.ascent / face.unitsPerEm;
+}
 const naskhHas = (cp) => glyphSource("Noto-Naskh").hasGlyphForCodePoint(cp);
 const sansHas = (cp) => glyphSource("Noto-Sans").hasGlyphForCodePoint(cp);
 
@@ -80,9 +103,9 @@ const safe = (value) => {
 
 // Which face draws each run: the standard font for Latin-1, Noto Sans if the run needs more than that.
 function fontPlan(text) {
-  return splitRuns(text).map(({ text: run, arabic }) => ({
+  return splitRuns(text).map(({ text: run, arabic, digits }) => ({
     text: run,
-    font: arabic ? "naskh" : [...run].some((ch) => ch.codePointAt(0) > 0xff) ? "sans" : "standard",
+    font: arabic || digits ? "naskh" : [...run].some((ch) => ch.codePointAt(0) > 0xff) ? "sans" : "standard",
   }));
 }
 
@@ -103,34 +126,52 @@ function widthOfPlan(doc, text, { bold, size }) {
   }, 0);
 }
 
-// Lines containing Arabic script: wrapped in logical order, reordered per line, each word drawn at a computed position.
-// A right-to-left paragraph with a known width is right-aligned, as Urdu readers expect.
-function putBidi(doc, text, x, y, { bold, size, color, width, indent = 0 }) {
+// Draws one piece of a bidi line. Arabic words (and mirrored brackets) carry ActualText, so search and copy-paste give the
+// stored characters whatever glyphs the font used to draw them.
+function drawPiece(doc, item, baseline, { bold, size, color }) {
+  // fontkit reverses a string of Arabic-Indic digits as if they were letters (48 would print as 84), so they go one by one.
+  const isDigitRun = (segment) => segment.font === "naskh" && [...segment.text].every((ch) => isArabicDigit(ch.codePointAt(0)));
+  const segments = (item.arabic ? [{ text: item.text, font: "naskh" }] : fontPlan(item.text)).flatMap((segment) =>
+    isDigitRun(segment) ? [...segment.text].map((digit) => ({ text: digit, font: "naskh" })) : [segment],
+  );
+  const tagged = item.arabic || item.actual !== undefined;
+  if (tagged) doc.markContent("Span", { actual: item.actual ?? item.text });
+  let cursor = item.at;
+  for (const segment of segments) {
+    doc.font(faceName(segment.font, bold)).fontSize(size).fillColor(color ?? "#000000");
+    doc.text(segment.text, cursor, baseline - ascentOf(segment.font, bold) * size, { lineBreak: false });
+    cursor += doc.widthOfString(segment.text);
+  }
+  if (tagged) doc.endMarkedContent();
+}
+
+// Lines containing Arabic script: wrapped in logical order and reordered per line. Each piece is placed at its visual
+// position but written to the file in reading order. A right-to-left paragraph with a known width is right-aligned, as
+// Urdu readers expect, unless `startAligned` asks for it to begin at x (the value next to a label).
+function putBidi(doc, text, x, y, { bold, size, color, width, indent = 0, startAligned = false }) {
   const left = x ?? doc.x;
   const startX = left + indent;
   const startY = y ?? doc.y;
   const available = (width ?? doc.page.width - doc.page.margins.right - left) - indent;
-  const style = { bold, size };
+  const style = { bold, size, color };
   const rtl = baseIsRtl(text);
   const lines = wrapLogical(text, available, (s) => widthOfPlan(doc, s, style));
-
-  doc.font(faceName("naskh", bold)).fontSize(size);
-  const lineHeight = doc.currentLineHeight(true);
+  const lineHeight = size * BIDI_LINE_HEIGHT;
 
   lines.forEach((line, row) => {
     const items = visualItems(line, rtl).map((item) => ({ ...item, width: widthOfPlan(doc, item.text, style) }));
     const total = items.reduce((sum, item) => sum + item.width, 0);
-    let cursor = rtl && width !== undefined ? startX + available - total : startX;
-    for (const item of items) {
-      if (!item.space) {
-        // an Arabic word is one piece; a Latin run that needs two fonts (rare) is drawn piece by piece
-        for (const segment of item.arabic ? [{ text: item.text, font: "naskh" }] : fontPlan(item.text)) {
-          doc.font(faceName(segment.font, bold)).fontSize(size).fillColor(color ?? "#000000");
-          doc.text(segment.text, cursor, startY + row * lineHeight, { lineBreak: false });
-          cursor += doc.widthOfString(segment.text);
-        }
-      } else cursor += item.width;
-    }
+    let cursor = rtl && width !== undefined && !startAligned ? startX + available - total : startX;
+    const placed = items.map((item) => {
+      const at = cursor;
+      cursor += item.width;
+      return { ...item, at };
+    });
+    const baseline = startY + row * lineHeight + STANDARD_ASCENT * size;
+    placed
+      .filter((item) => !item.space)
+      .sort((a, b) => a.logical - b.logical)
+      .forEach((item) => drawPiece(doc, item, baseline, style));
   });
   doc.x = left;
   doc.y = startY + Math.max(lines.length, 1) * lineHeight;
@@ -138,12 +179,12 @@ function putBidi(doc, text, x, y, { bold, size, color, width, indent = 0 }) {
 
 /**
  * Draws text with the right font for each run. `x` and `y` may be omitted to continue from the cursor.
- * Options: bold, size, color, width, indent, align, and any pdfkit text option for text without Arabic script.
+ * Options: bold, size, color, width, indent, align, startAligned (right-to-left text begins at x instead of the right edge), and any pdfkit text option for text without Arabic script.
  */
-function put(doc, value, x, y, { bold = false, size = 10, color, continued = false, indent = 0, ...textOptions } = {}) {
+function put(doc, value, x, y, { bold = false, size = 10, color, continued = false, indent = 0, startAligned = false, ...textOptions } = {}) {
   const text = safe(value);
   if (hasArabic(text)) {
-    putBidi(doc, text, x, y, { bold, size, color, width: textOptions.width, indent });
+    putBidi(doc, text, x, y, { bold, size, color, width: textOptions.width, indent, startAligned });
     return;
   }
 
@@ -169,7 +210,7 @@ function putPair(doc, label, value, labelStyle, valueStyle, x = MARGIN) {
   put(doc, labelText, x, y, labelStyle);
   const labelWidth = widthOfPlan(doc, labelText, { bold: Boolean(labelStyle.bold), size: labelStyle.size ?? 10 });
   const labelBottom = doc.y;
-  put(doc, value, x + labelWidth, y, { ...valueStyle, width: doc.page.width - doc.page.margins.right - x - labelWidth });
+  put(doc, value, x + labelWidth, y, { ...valueStyle, width: doc.page.width - doc.page.margins.right - x - labelWidth, startAligned: true });
   doc.y = Math.max(doc.y, labelBottom);
   doc.x = x;
 }
@@ -178,8 +219,7 @@ function measure(doc, value, width, { bold = false, size = 10 } = {}) {
   const text = safe(value);
   if (hasArabic(text)) {
     const lines = wrapLogical(text, width, (s) => widthOfPlan(doc, s, { bold, size })).length;
-    doc.font(faceName("naskh", bold)).fontSize(size);
-    return Math.max(lines, 1) * doc.currentLineHeight(true);
+    return Math.max(lines, 1) * size * BIDI_LINE_HEIGHT;
   }
   doc.font(faceName(dominantFont(fontPlan(text)), bold)).fontSize(size);
   return doc.heightOfString(text, { width });

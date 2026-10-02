@@ -1,8 +1,9 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { safe, splitRuns, fontPlan, put, startDocument } = require("../utils/pdfLayout");
-const { pdfUnicodeLines } = require("./helpers/pdfUnicode");
+const { safe, splitRuns, fontPlan, put, drawDetails, startDocument } = require("../utils/pdfLayout");
+const { visualItems } = require("../utils/pdfBidi");
+const { pdfPieces } = require("./helpers/pdfUnicode");
 const { renderConsultationNotePdf } = require("../services/consultationNotePdfService");
 const { buildConsultationNote } = require("../utils/consultationNote");
 
@@ -185,54 +186,90 @@ describe("documents that use the fonts", () => {
   });
 });
 
-// The finished PDF is decoded back into characters in the order they are drawn from left to right. For right-to-left
-// text that is visual order, so a correctly ordered Urdu word reads backwards here.
+// The finished PDF is read back piece by piece. Each Arabic word is drawn on its own at the position the layout chose and
+// is tagged with ActualText holding its real letters. Pieces are written to the file in reading order, whatever their
+// position on the line, so a viewer that honours ActualText copies and searches the stored text.
 describe("order of text in the finished PDF", () => {
-  const reverse = (text) => [...text].reverse().join("");
-  const linesOf = async (draw) => {
+  const piecesOf = async (draw) => {
     const { doc, done } = startDocument("order", { compress: false });
     draw(doc);
     doc.end();
-    return pdfUnicodeLines(await done);
+    return pdfPieces(await done);
   };
+  const words = (pieces) => pieces.filter((piece) => piece.actual !== undefined);
+  const spelled = (pieces) => words(pieces).map((piece) => piece.actual);
+  const readLeftToRight = (pieces) => [...pieces].sort((a, b) => a.x - b.x).map((piece) => piece.actual ?? piece.text);
 
-  test("an Urdu word is drawn right to left", async () => {
-    const lines = await linesOf((doc) => put(doc, ALI, 50, 50, { size: 12 }));
-    expect(lines).toEqual([reverse(ALI)]);
+  test("an Urdu word is one piece tagged with its real letters", async () => {
+    const pieces = await piecesOf((doc) => put(doc, ALI, 50, 50, { size: 12 }));
+    expect(spelled(pieces)).toEqual([ALI]);
   });
 
-  test("Latin text and digits around Urdu keep their reading order, and each Urdu run is reversed on its own", async () => {
-    const lines = await linesOf((doc) => put(doc, `Mr ${ALI} 123 ${AHMAD} Khan`, 50, 50, { size: 12 }));
-    expect(lines).toEqual(["Mr ", reverse(ALI), " 123 ", reverse(AHMAD), " Khan"]);
+  test("Latin text and digits around Urdu keep their reading order on the line", async () => {
+    const pieces = await piecesOf((doc) => put(doc, `Mr ${ALI} 123 ${AHMAD} Khan`, 50, 50, { size: 12 }));
+    expect(readLeftToRight(pieces)).toEqual(["Mr ", ALI, " 123 ", AHMAD, " Khan"]);
   });
 
-  test("a space between two Urdu words stays inside one run, so the words swap places as they should", async () => {
-    const lines = await linesOf((doc) => put(doc, `${ALI} ${AHMAD}`, 50, 50, { size: 12 }));
-    expect(lines).toEqual([reverse(`${ALI} ${AHMAD}`)]);
+  test("two Urdu words swap places on the line but are written in reading order", async () => {
+    const pieces = await piecesOf((doc) => put(doc, `${ALI} ${AHMAD}`, 50, 50, { size: 12 }));
+    expect(spelled(pieces)).toEqual([ALI, AHMAD]);
+    expect(readLeftToRight(pieces)).toEqual([AHMAD, ALI]);
   });
 
-  test("every glyph maps back to a character (nothing is left as an unknown glyph)", async () => {
-    const lines = await linesOf((doc) => put(doc, `السلام علیکم خان ${AHMAD}، ${ALI}`, 50, 50, { size: 12 }));
-    expect(lines.join("")).not.toContain("�");
+  test("every Urdu word carries its real text, so search does not depend on the glyph map", async () => {
+    const text = `السلام علیکم خان ${AHMAD}، ${ALI}`;
+    const pieces = await piecesOf((doc) => put(doc, text, 50, 50, { size: 12 }));
+    expect(spelled(pieces).join(" ")).toBe(text);
   });
 
   test("a long Urdu paragraph that wraps over many lines loses and invents no letters", async () => {
     const paragraph = `${ALI} ${AHMAD} `.repeat(120).trim();
-    const lines = await linesOf((doc) => put(doc, paragraph, 50, 50, { size: 11, width: 300 }));
-    expect(lines.length).toBeGreaterThan(3);
-    const letters = (text) => [...text].filter((ch) => ch !== " ").sort().join("");
-    expect(letters(lines.join(""))).toBe(letters(paragraph));
+    const pieces = await piecesOf((doc) => put(doc, paragraph, 50, 50, { size: 11, width: 300 }));
+    expect(new Set(pieces.map((piece) => piece.y)).size).toBeGreaterThan(3);
+    expect(spelled(pieces).join(" ")).toBe(paragraph);
   });
 
-  test("bold and regular Urdu both decode, so bold labels with Urdu values are safe", async () => {
-    const lines = await linesOf((doc) => {
+  test("bold and regular Urdu are both tagged, so bold labels with Urdu values are safe", async () => {
+    const pieces = await piecesOf((doc) => {
       put(doc, ALI, 50, 50, { size: 12, bold: true });
       put(doc, AHMAD, 50, 80, { size: 12 });
     });
-    expect(lines).toEqual([reverse(ALI), reverse(AHMAD)]);
+    expect(spelled(pieces)).toEqual([ALI, AHMAD]);
   });
 
-  test("the consultation note carries the Urdu name, complaint and notes in correct order and with no unknown glyphs", async () => {
+  test("a right-to-left value starts next to its label, not at the right margin", async () => {
+    const pieces = await piecesOf((doc) => {
+      doc.y = 50;
+      drawDetails(doc, [["Patient", ALI]]);
+    });
+    const [label, value] = [pieces[0], words(pieces)[0]];
+    expect(label.text).toBe("Patient: ");
+    expect(value.x).toBeGreaterThan(label.x);
+    expect(value.x).toBeLessThan(label.x + 80);
+  });
+
+  test("a label in Helvetica and a value in Naskh share one baseline", async () => {
+    const pieces = await piecesOf((doc) => {
+      doc.y = 50;
+      drawDetails(doc, [["Patient", ALI]]);
+    });
+    // pdfkit writes the text matrix at the baseline, so one baseline means one y
+    expect(Math.abs(pieces[0].y - words(pieces)[0].y)).toBeLessThan(0.05);
+  });
+
+  test("digits in Arabic-Indic form are drawn in reading order, not reversed", async () => {
+    const pieces = await piecesOf((doc) => put(doc, "٤٨ ساعت", 50, 50, { size: 12 }));
+    const digits = pieces.filter((piece) => piece.actual === undefined && piece.text.trim() !== "");
+    // one piece per digit, and the 4 sits to the left of the 8
+    expect([...digits].sort((a, b) => a.x - b.x).map((piece) => piece.text).join("")).toBe("٤٨");
+  });
+
+  test("a bracket drawn mirrored in a right-to-left line is tagged with the character that was stored", async () => {
+    const pieces = await piecesOf((doc) => put(doc, `${ALI} (${AHMAD})`, 50, 50, { size: 12 }));
+    expect(spelled(pieces)).toEqual([ALI, "(", AHMAD, ")"]);
+  });
+
+  test("the consultation note carries the Urdu name, complaint and notes as tagged words", async () => {
     const generatedAt = new Date("2026-10-03T09:00:00Z");
     const note = buildConsultationNote({
       patient: { fullName: `${ALI} ${AHMAD}`, dateOfBirth: new Date("1985-05-01"), gender: "MALE", weight: 80 },
@@ -240,9 +277,45 @@ describe("order of text in the finished PDF", () => {
       diagnosis: { id: 1, createdAt: generatedAt, chiefComplaint: ALI, symptomsText: AHMAD, notes: `${ALI}، ${AHMAD}`, differentials: "[]" },
       generatedAt,
     });
-    const lines = pdfUnicodeLines(await renderConsultationNotePdf(note, { compress: false }));
-    expect(lines).toContain(reverse(`${ALI} ${AHMAD}`));
-    expect(lines).toContain(reverse(ALI));
-    expect(lines.join("")).not.toContain("�");
+    const pieces = pdfPieces(await renderConsultationNotePdf(note, { compress: false }));
+    const all = spelled(pieces);
+    expect(all.slice(0, 2)).toEqual([ALI, AHMAD]);
+    expect(all).toContain(ALI);
+    expect(all).toContain(`${ALI}،`);
+  });
+});
+
+describe("visualItems", () => {
+  const order = (line, rtl) => visualItems(line, rtl).map((item) => item.actual ?? item.text);
+
+  test("Urdu words in a right-to-left paragraph run right to left, with Latin text keeping its own order", () => {
+    expect(order(`${ALI} ${AHMAD} Khan`, true)).toEqual(["Khan", " ", AHMAD, " ", ALI].map((piece) => piece));
+  });
+
+  test("punctuation between an Urdu word and the Latin text after it goes with the Urdu side", () => {
+    // reading order: Urdu word, comma, space, Latin phrase. On the line the Latin phrase is leftmost.
+    expect(order(`${ALI}, cough and fever`, true)).toEqual(["cough and fever", " ", ",", ALI]);
+  });
+
+  test("the same text in a left-to-right paragraph keeps the punctuation with the Latin text", () => {
+    expect(order(`Mr ${ALI}, cough`, false)).toEqual(["Mr ", ALI, ", cough"]);
+  });
+
+  test("a bracketed Latin phrase in a right-to-left paragraph is mirrored and keeps its brackets around the phrase", () => {
+    const items = visualItems(`${ALI} (Ali Khan)`, true);
+    expect(items.map((item) => item.text)).toEqual(["(", "Ali Khan", ")", " ", ALI]);
+    // drawn as "(" on the left, but the stored characters are ")" there and "(" on the right
+    expect(items.filter((item) => item.actual).map((item) => item.actual)).toEqual([")", "("]);
+  });
+
+  test("Arabic-Indic digits stay a separate run, read left to right", () => {
+    expect(splitRuns(`${AHMAD} ٤٨ ${ALI}`).map((run) => run.text)).toEqual([AHMAD, " ", "٤٨", " ", ALI]);
+    expect(splitRuns("٤٨").map((run) => run.digits)).toEqual([true]);
+  });
+
+  test("every piece carries its position in reading order", () => {
+    const items = visualItems(`${ALI} ${AHMAD}, Khan (x)`, true);
+    const logical = items.map((item) => item.logical).sort((a, b) => a - b);
+    expect(logical).toEqual(logical.map((_, index) => index));
   });
 });

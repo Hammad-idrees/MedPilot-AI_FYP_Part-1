@@ -1,10 +1,13 @@
-// Reads the text of an uncompressed pdfkit document back as Unicode, in the order it is drawn on the line, including text
-// in embedded TrueType fonts (where the file holds glyph ids, not letters). Each embedded font carries a ToUnicode map
-// from glyph id to character, which is what a PDF viewer uses to copy text out.
+// Reads the text of an uncompressed pdfkit document back as Unicode, piece by piece in the order the pieces are written to
+// the file, including text in embedded TrueType fonts (where the file holds glyph ids, not letters). Each embedded font
+// carries a ToUnicode map from glyph id to character, which is what a PDF viewer uses to copy text out.
 //
-// For right-to-left text "drawn order" is visual order: the first glyph is the leftmost one, so a correctly ordered Arabic
-// word reads backwards here. That is exactly what the tests below rely on.
-function pdfUnicodeLines(buffer) {
+// A piece is { text, x, y, actual }: `text` is what the glyphs map to, in drawn order (the first glyph is the leftmost, so
+// a correctly shaped Arabic word reads backwards), `x` and `y` are where it starts, and `actual` is the ActualText of the
+// marked-content span around it (what a viewer copies instead of the glyph map), or undefined. Two Urdu letters that share
+// a glyph (hah and khah) share one entry in the glyph map, so `text` is only reliable for letters without that ambiguity;
+// `actual` always is.
+function pdfPieces(buffer) {
   const source = Buffer.from(buffer).toString("latin1");
 
   const objects = new Map();
@@ -43,22 +46,48 @@ function pdfUnicodeLines(buffer) {
     for (const [, name, ref] of dictionary[1].matchAll(/\/(F\d+) (\d+) 0 R/g)) fontByName.set(name, Number(ref));
   }
 
-  const lines = [];
+  const pieces = [];
   let current = null;
-  for (const token of source.matchAll(/\/(F\d+) [\d.]+ Tf|\[((?:<[0-9a-fA-F]*>|[-\d.\s])*)\]\s*TJ/g)) {
-    if (token[1]) {
-      current = fontByName.get(token[1]);
-      continue;
-    }
-    const map = toUnicode.get(current);
-    const pieces = [...token[2].matchAll(/<([0-9a-fA-F]*)>/g)].map(([, hex]) => hex);
-    if (map) {
-      lines.push(pieces.flatMap((hex) => hex.match(/.{4}/g) || []).map((gid) => map.get(parseInt(gid, 16)) ?? "�").join(""));
-    } else {
-      lines.push(pieces.map((hex) => Buffer.from(hex, "hex").toString("latin1")).join(""));
+  let position = { x: 0, y: 0 };
+  // inside a marked-content span with ActualText: one word, which pdfkit may write as several runs (marks and dots are
+  // positioned on their own), so the runs are joined into one piece that starts where the first run starts
+  let span = null;
+  const tokens = /\/ActualText \(((?:\\[\s\S]|[^\\)])*)\)|(-?[\d.]+) (-?[\d.]+) Tm|\/(F\d+) [\d.]+ Tf|\[((?:<[0-9a-fA-F]*>|[-\d.\s])*)\]\s*TJ|\bEMC\b/g;
+  for (const token of source.matchAll(tokens)) {
+    if (token[1] !== undefined) {
+      span = { actual: decodePdfString(token[1]), text: "", start: null };
+    } else if (token[2] !== undefined) {
+      position = { x: Number(token[2]), y: Number(token[3]) };
+      if (span && !span.start) span.start = position;
+    } else if (token[4]) {
+      current = fontByName.get(token[4]);
+    } else if (token[5] !== undefined) {
+      const map = toUnicode.get(current);
+      const hexes = [...token[5].matchAll(/<([0-9a-fA-F]*)>/g)].map(([, hex]) => hex);
+      const text = map
+        ? hexes.flatMap((hex) => hex.match(/.{4}/g) || []).map((gid) => map.get(parseInt(gid, 16)) ?? "�").join("")
+        : hexes.map((hex) => Buffer.from(hex, "hex").toString("latin1")).join("");
+      if (span) span.text += text;
+      else pieces.push({ text, x: position.x, y: position.y });
+    } else if (span) {
+      pieces.push({ text: span.text, x: span.start.x, y: span.start.y, actual: span.actual });
+      span = null;
     }
   }
-  return lines;
+  return pieces;
+}
+
+const pdfUnicodeLines = (buffer) => pdfPieces(buffer).map((piece) => piece.text);
+
+// A PDF text string with a byte order mark (FE FF) is UTF-16BE; one without is plain Latin text (pdfkit writes pure ASCII
+// that way). The literal escapes a few characters with a backslash.
+function decodePdfString(literal) {
+  const escapes = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" };
+  const bytes = Buffer.from(literal.replace(/\\([nrtbf()\\])/g, (_, ch) => escapes[ch] ?? ch), "latin1");
+  if (!(bytes[0] === 0xfe && bytes[1] === 0xff)) return bytes.toString("latin1");
+  let out = "";
+  for (let i = 2; i + 1 < bytes.length; i += 2) out += String.fromCharCode(bytes.readUInt16BE(i));
+  return out;
 }
 
 function decodeUtf16(hex) {
@@ -67,4 +96,4 @@ function decodeUtf16(hex) {
   return out;
 }
 
-module.exports = { pdfUnicodeLines };
+module.exports = { pdfUnicodeLines, pdfPieces };
