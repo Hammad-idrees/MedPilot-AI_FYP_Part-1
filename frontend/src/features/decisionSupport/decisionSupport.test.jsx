@@ -65,6 +65,13 @@ const plan = (over = {}) => ({
 
 beforeEach(() => vi.resetAllMocks());
 
+// The Calculator select exists before its options have loaded, so wait for the option before choosing it.
+async function chooseCalculator(id) {
+  const select = await screen.findByLabelText("Calculator");
+  await waitFor(() => expect(select.querySelector(`option[value="${id}"]`)).not.toBeNull());
+  fireEvent.change(select, { target: { value: id } });
+}
+
 describe("TreatmentPlanView", () => {
   test("shows the guideline, sources and the review banner", () => {
     render(<TreatmentPlanView plan={plan()} />);
@@ -376,7 +383,7 @@ describe("DoctorCalculatorsPage", () => {
   test("runs a calculator and shows the result with its notes and source", async () => {
     api.runCalculator.mockResolvedValue({ result: { id: "bmi", value: 22.9, unit: "kg/m2", category: "Normal weight", interpretation: "BMI 22.9 kg/m2: Normal weight.", notes: ["BMI does not distinguish muscle from fat."], basis: "WHO 2000" } });
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Calculator"), { target: { value: "bmi" } });
+    await chooseCalculator("bmi");
     fireEvent.change(screen.getByLabelText(/^Weight/), { target: { value: "70" } });
     fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: "175" } });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
@@ -391,7 +398,7 @@ describe("DoctorCalculatorsPage", () => {
   test("starts the form from the chosen patient's record", async () => {
     api.getCalculatorInputs.mockResolvedValue({ inputs: { weightKg: 82, heightCm: 178 }, hints: {}, note: "Values come from the latest records." });
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Calculator"), { target: { value: "bmi" } });
+    await chooseCalculator("bmi");
     fireEvent.change(screen.getByLabelText(/Start from a patient/), { target: { value: "5" } });
     expect(await screen.findByDisplayValue("82")).toBeInTheDocument();
     expect(screen.getByDisplayValue("178")).toBeInTheDocument();
@@ -402,7 +409,7 @@ describe("DoctorCalculatorsPage", () => {
   test("a failed record read still allows manual entry", async () => {
     api.getCalculatorInputs.mockRejectedValue(new Error("You can only access your assigned patients"));
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Calculator"), { target: { value: "bmi" } });
+    await chooseCalculator("bmi");
     fireEvent.change(screen.getByLabelText(/Start from a patient/), { target: { value: "5" } });
     expect(await screen.findByText(/You can only access your assigned patients/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Weight/)).toHaveValue(null);
@@ -412,7 +419,7 @@ describe("DoctorCalculatorsPage", () => {
     // the browser already stops out-of-range numbers (min/max), so the server message is for what gets past it
     api.runCalculator.mockRejectedValue(new Error("Height must be between 50 and 260 cm"));
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Calculator"), { target: { value: "bmi" } });
+    await chooseCalculator("bmi");
     fireEvent.change(screen.getByLabelText(/^Weight/), { target: { value: "70" } });
     fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: "175" } });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
@@ -429,7 +436,7 @@ describe("DoctorCalculatorsPage", () => {
       ],
     });
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Calculator"), { target: { value: "bmi" } });
+    await chooseCalculator("bmi");
     fireEvent.change(screen.getByLabelText(/^Weight/), { target: { value: "70" } });
     fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: "175" } });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
@@ -444,7 +451,7 @@ describe("DoctorCalculatorsPage", () => {
   test("clears an old result when the calculator changes", async () => {
     api.runCalculator.mockResolvedValue({ result: { id: "bmi", value: 22.9, unit: "kg/m2", category: "Normal weight", interpretation: "ok", notes: [], basis: "WHO" } });
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Calculator"), { target: { value: "bmi" } });
+    await chooseCalculator("bmi");
     fireEvent.change(screen.getByLabelText(/^Weight/), { target: { value: "70" } });
     fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: "175" } });
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
