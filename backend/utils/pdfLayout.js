@@ -90,11 +90,15 @@ const sansHas = (cp) => glyphSource("Noto-Sans").hasGlyphForCodePoint(cp);
 // Keeps what a bundled font can draw and replaces the rest with "?", so a page is never garbled or full of boxes.
 // Line breaks and tabs become spaces: a stored value must not be able to break the layout.
 const safe = (value) => {
-  const text = String(value ?? "").replace(/[\r\n\t]+/g, " ");
+  // A byte order mark (U+FEFF) is not text; it is dropped. Joiners only matter inside Arabic script, so in other text they
+  // are dropped too (a lone one would otherwise pull in a font for nothing).
+  const text = String(value ?? "").replace(/[\r\n\t]+/g, " ").replace(/﻿/g, "");
+  const keepJoiners = hasArabic(text);
   let out = "";
   for (const ch of text) {
     const cp = ch.codePointAt(0);
-    if (isLatin1(cp) || ZERO_WIDTH_JOINERS.has(cp)) out += ch;
+    if (ZERO_WIDTH_JOINERS.has(cp)) out += keepJoiners ? ch : "";
+    else if (isLatin1(cp)) out += ch;
     else if (isArabicScript(cp)) out += naskhHas(cp) ? ch : "?";
     else out += isSansScript(cp) && sansHas(cp) ? ch : "?";
   }
@@ -136,13 +140,16 @@ function drawPiece(doc, item, baseline, { bold, size, color }) {
   );
   const tagged = item.arabic || item.actual !== undefined;
   if (tagged) doc.markContent("Span", { actual: item.actual ?? item.text });
-  let cursor = item.at;
-  for (const segment of segments) {
-    doc.font(faceName(segment.font, bold)).fontSize(size).fillColor(color ?? "#000000");
-    doc.text(segment.text, cursor, baseline - ascentOf(segment.font, bold) * size, { lineBreak: false });
-    cursor += doc.widthOfString(segment.text);
+  try {
+    let cursor = item.at;
+    for (const segment of segments) {
+      doc.font(faceName(segment.font, bold)).fontSize(size).fillColor(color ?? "#000000");
+      doc.text(segment.text, cursor, baseline - ascentOf(segment.font, bold) * size, { lineBreak: false });
+      cursor += doc.widthOfString(segment.text);
+    }
+  } finally {
+    if (tagged) doc.endMarkedContent();
   }
-  if (tagged) doc.endMarkedContent();
 }
 
 // Lines containing Arabic script: wrapped in logical order and reordered per line. Each piece is placed at its visual
@@ -158,7 +165,14 @@ function putBidi(doc, text, x, y, { bold, size, color, width, indent = 0, startA
   const lines = wrapLogical(text, available, (s) => widthOfPlan(doc, s, style));
   const lineHeight = size * BIDI_LINE_HEIGHT;
 
-  lines.forEach((line, row) => {
+  // The lines are drawn at absolute positions, which pdfkit does not paginate, so a page is added here when the next line
+  // would cross the bottom margin (a long Urdu note would otherwise run off the page).
+  let top = startY;
+  lines.forEach((line) => {
+    if (top + lineHeight > doc.page.height - doc.page.margins.bottom) {
+      doc.addPage();
+      top = doc.page.margins.top;
+    }
     const items = visualItems(line, rtl).map((item) => ({ ...item, width: widthOfPlan(doc, item.text, style) }));
     const total = items.reduce((sum, item) => sum + item.width, 0);
     let cursor = rtl && width !== undefined && !startAligned ? startX + available - total : startX;
@@ -167,14 +181,15 @@ function putBidi(doc, text, x, y, { bold, size, color, width, indent = 0, startA
       cursor += item.width;
       return { ...item, at };
     });
-    const baseline = startY + row * lineHeight + STANDARD_ASCENT * size;
+    const baseline = top + STANDARD_ASCENT * size;
     placed
       .filter((item) => !item.space)
       .sort((a, b) => a.logical - b.logical)
       .forEach((item) => drawPiece(doc, item, baseline, style));
+    top += lineHeight;
   });
   doc.x = left;
-  doc.y = startY + Math.max(lines.length, 1) * lineHeight;
+  doc.y = lines.length === 0 ? startY + lineHeight : top;
 }
 
 /**

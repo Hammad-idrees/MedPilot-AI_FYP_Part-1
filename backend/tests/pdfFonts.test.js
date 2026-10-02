@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { safe, splitRuns, fontPlan, put, drawDetails, startDocument } = require("../utils/pdfLayout");
-const { visualItems } = require("../utils/pdfBidi");
+const { visualItems, wrapLogical } = require("../utils/pdfBidi");
 const { pdfPieces } = require("./helpers/pdfUnicode");
 const { renderConsultationNotePdf } = require("../services/consultationNotePdfService");
 const { buildConsultationNote } = require("../utils/consultationNote");
@@ -205,9 +205,66 @@ describe("order of text in the finished PDF", () => {
     expect(spelled(pieces)).toEqual([ALI]);
   });
 
-  test("Latin text and digits around Urdu keep their reading order on the line", async () => {
+  test("Latin text around Urdu keeps its place, and Urdu words with a number between them read right to left as one phrase", async () => {
     const pieces = await piecesOf((doc) => put(doc, `Mr ${ALI} 123 ${AHMAD} Khan`, 50, 50, { size: 12 }));
-    expect(readLeftToRight(pieces)).toEqual(["Mr ", ALI, " 123 ", AHMAD, " Khan"]);
+    // the Urdu phrase "Ali 123 Ahmad" is one right-to-left group: its first word is rightmost, the number stays in between
+    expect(readLeftToRight(pieces)).toEqual(["Mr ", AHMAD, "123", ALI, " Khan"]);
+  });
+
+  test("an English label before an Urdu phrase with a number: the whole phrase reads right to left", async () => {
+    const pieces = await piecesOf((doc) => put(doc, "Notes: ایک گولی دن میں 2 بار", 50, 50, { size: 12 }));
+    expect(readLeftToRight(pieces)).toEqual(["Notes: ", "بار", "2", "میں", "دن", "گولی", "ایک"]);
+  });
+
+  test("a number with a decimal point or a date stays in reading order inside Urdu text", async () => {
+    const dose = await piecesOf((doc) => put(doc, "دوا ۱.۲۵ ملی گرام", 50, 50, { size: 12 }));
+    expect(readLeftToRight(dose).join("")).toContain("۱.۲۵");
+    const date = await piecesOf((doc) => put(doc, "دوا 12/05/2024", 50, 50, { size: 12 }));
+    expect(readLeftToRight(date).join("")).toContain("12/05/2024");
+    const time = await piecesOf((doc) => put(doc, "دوا ۱۲:۳۰", 50, 50, { size: 12 }));
+    expect(readLeftToRight(time).join("")).toContain("۱۲:۳۰");
+  });
+
+  test("a byte order mark in front of Latin text is dropped and does not turn the paragraph right to left", async () => {
+    const withMark = await piecesOf((doc) => put(doc, "﻿Take (2 tablets) daily.", 50, 50, { size: 12, width: 400 }));
+    const plain = await piecesOf((doc) => put(doc, "Take (2 tablets) daily.", 50, 50, { size: 12, width: 400 }));
+    expect(withMark.map((p) => [p.text, p.x])).toEqual(plain.map((p) => [p.text, p.x]));
+    expect(safe("﻿ab")).toBe("ab");
+  });
+
+  test("a lone joiner in Latin text is dropped, so the document embeds no font for it", async () => {
+    expect(safe("A‍B")).toBe("AB");
+    expect(safe(`${ALI}‌${AHMAD}`)).toContain("‌");
+    const { doc, done } = startDocument("joiner", { compress: false });
+    put(doc, "A‍B", 50, 50, { size: 12 });
+    doc.end();
+    expect((await done).toString("latin1")).not.toMatch(/Noto/);
+  });
+
+  test("leading spaces at the start of a value are kept, and spaces that would begin a wrapped line are dropped", () => {
+    const widthOf = (text) => text.length;
+    expect(wrapLogical("   ab", 20, widthOf)).toEqual(["   ab"]);
+    expect(wrapLogical("aaaa bbbb cccc", 9, widthOf)).toEqual(["aaaa bbbb", "cccc"]);
+  });
+
+  test("a very long Urdu note paginates instead of running off the page", async () => {
+    const generatedAt = new Date("2026-10-03T09:00:00Z");
+    const long = `${ALI} ${AHMAD} `.repeat(400).trim();
+    const note = buildConsultationNote({
+      patient: { fullName: ALI, dateOfBirth: new Date("1985-05-01"), gender: "MALE", weight: 80 },
+      doctor: { fullName: "Sara Ahmed", hospital: "City Hospital" },
+      diagnosis: { id: 1, createdAt: generatedAt, chiefComplaint: ALI, differentials: "[]" },
+      visit: { visitDate: generatedAt, summary: long, plan: long },
+      generatedAt,
+    });
+    const buffer = await renderConsultationNotePdf(note, { compress: false });
+    const pages = (buffer.toString("latin1").match(/\/Type \/Page\b/g) || []).length;
+    expect(pages).toBeGreaterThanOrEqual(2);
+    // y is measured from the bottom edge: every line must sit inside the margins (50 to 792 on A4)
+    for (const piece of pdfPieces(buffer)) {
+      expect(piece.y).toBeGreaterThan(45);
+      expect(piece.y).toBeLessThan(800);
+    }
   });
 
   test("two Urdu words swap places on the line but are written in reading order", async () => {
