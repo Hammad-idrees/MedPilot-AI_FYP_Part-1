@@ -1,4 +1,4 @@
-export function ProcessingStatus({ status }) {
+export function ProcessingStatus({ status, message }) {
   if (status === "processing") {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-5 py-4 shadow-sm">
@@ -38,9 +38,12 @@ export function ProcessingStatus({ status }) {
         <svg className="h-5 w-5 shrink-0 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>
-        <p className="text-sm font-semibold text-red-700">
-          Processing failed — please re-upload or try a clearer scan.
-        </p>
+        <div>
+          <p className="text-sm font-semibold text-red-700">
+            Processing failed — please retry or try a clearer scan.
+          </p>
+          {message && <p className="mt-0.5 text-xs text-red-600">{message}</p>}
+        </div>
       </div>
     );
   }

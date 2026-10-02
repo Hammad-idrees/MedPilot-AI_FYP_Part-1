@@ -19,6 +19,7 @@ const researchRoutes = require("./routes/researchRoutes");
 const demoRoutes = require("./routes/demoRoutes");
 const alertRoutes = require("./routes/alertRoutes");
 const decisionSupportRoutes = require("./routes/decisionSupportRoutes");
+const labReportRoutes = require("./routes/labReportRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const { auditTrail } = require("./middleware/auditMiddleware");
 const { loginLimiter, refreshLimiter, aiLimiter, apiLimiter } = require("./middleware/rateLimiters");
@@ -73,6 +74,7 @@ app.use("/api/research", researchRoutes);
 app.use("/api/demo", demoRoutes);
 app.use("/api/doctor", alertRoutes);
 app.use("/api/decision-support", decisionSupportRoutes);
+app.use("/api/lab-reports", labReportRoutes);
 
 
 // Health check route

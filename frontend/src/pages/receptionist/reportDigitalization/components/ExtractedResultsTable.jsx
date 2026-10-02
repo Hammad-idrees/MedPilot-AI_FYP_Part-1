@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+const LOW_CONFIDENCE = 85;
+
 function StatusBadge({ status }) {
   if (status === "high") return (
     <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
@@ -13,10 +15,19 @@ function StatusBadge({ status }) {
       Low
     </span>
   );
-  return (
+  if (status === "normal") return (
     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
       Normal
+    </span>
+  );
+  return (
+    <span
+      title="No reference range available to compare against"
+      className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200"
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+      No range
     </span>
   );
 }
@@ -34,21 +45,28 @@ function EditableCell({ value, editing, onChange }) {
   );
 }
 
-export function ExtractedResultsTable({ rows, onUpdate, editMode }) {
+const FIELDS = ["testName", "value", "unit", "referenceRange"];
+
+export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, editMode }) {
   const [editingCell, setEditingCell] = useState(null);
 
-  if (!rows || rows.length === 0) return null;
+  if (!rows) return null;
 
-  const handleChange = (rowIdx, field, val) => {
-    onUpdate(rowIdx, field, val);
-  };
+  const needsReview = rows.filter((r) => r.confidence != null && r.confidence < LOW_CONFIDENCE).length;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div className="border-b border-slate-100 px-5 py-3 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Extracted Results</h2>
-          <p className="mt-0.5 text-xs text-slate-500">{rows.length} test result{rows.length > 1 ? "s" : ""} extracted</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {rows.length} test result{rows.length === 1 ? "" : "s"} extracted
+            {needsReview > 0 && (
+              <span className="ml-1.5 font-semibold text-amber-700">
+                · {needsReview} low-confidence {needsReview === 1 ? "value" : "values"} to verify
+              </span>
+            )}
+          </p>
         </div>
         {editMode && (
           <span className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-100">
@@ -61,98 +79,114 @@ export function ExtractedResultsTable({ rows, onUpdate, editMode }) {
         )}
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              <th className="px-4 py-2.5 w-8">#</th>
-              <th className="px-4 py-2.5">Test Name</th>
-              <th className="px-4 py-2.5">Value</th>
-              <th className="px-4 py-2.5">Unit</th>
-              <th className="px-4 py-2.5">Reference Range</th>
-              <th className="px-4 py-2.5">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-50">
-            {rows.map((row, idx) => {
-              const isAbnormal = row.status === "high" || row.status === "low";
-              const cellKey = (field) => `${idx}-${field}`;
-              const isEditing = (field) => editMode && editingCell === cellKey(field);
+      {rows.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-slate-500">
+          No test results were detected in this report.
+          {editMode ? " Add them manually below." : " Click Edit to add them manually."}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-2.5 w-8">#</th>
+                <th className="px-4 py-2.5">Test Name</th>
+                <th className="px-4 py-2.5">Value</th>
+                <th className="px-4 py-2.5">Unit</th>
+                <th className="px-4 py-2.5">Reference Range</th>
+                <th className="px-4 py-2.5">Status</th>
+                {editMode && <th className="px-2 py-2.5 w-8" />}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {rows.map((row, idx) => {
+                const isAbnormal = row.status === "high" || row.status === "low";
+                const lowConfidence = row.confidence != null && row.confidence < LOW_CONFIDENCE;
+                const cellKey = (field) => `${row.id}-${field}`;
 
-              return (
-                <tr
-                  key={row.id || idx}
-                  className={isAbnormal ? "bg-red-50/40 hover:bg-red-50/60" : "hover:bg-slate-50/70"}
-                >
-                  <td className="px-4 py-3 text-xs font-medium text-slate-400">{idx + 1}</td>
+                const rowClass = isAbnormal
+                  ? "bg-red-50/40 hover:bg-red-50/60"
+                  : lowConfidence
+                    ? "bg-amber-50/40 hover:bg-amber-50/60"
+                    : "hover:bg-slate-50/70";
 
-                  <td className="px-4 py-3 font-medium text-slate-900">
-                    {editMode ? (
-                      <div onClick={() => setEditingCell(cellKey("testName"))}>
-                        <EditableCell
-                          value={row.testName}
-                          editing={isEditing("testName")}
-                          onChange={(v) => handleChange(idx, "testName", v)}
-                        />
-                      </div>
-                    ) : (
-                      <span className="font-medium text-slate-900">{row.testName}</span>
+                return (
+                  <tr key={row.id || idx} className={rowClass}>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-400">{idx + 1}</td>
+
+                    {FIELDS.map((field) => (
+                      <td key={field} className="px-4 py-3 text-slate-500">
+                        {editMode ? (
+                          <div onClick={() => setEditingCell(cellKey(field))}>
+                            <EditableCell
+                              value={row[field]}
+                              editing={editingCell === cellKey(field)}
+                              onChange={(v) => onUpdate(idx, field, v)}
+                            />
+                          </div>
+                        ) : field === "testName" ? (
+                          <span className="flex items-center gap-2 font-medium text-slate-900">
+                            {row.testName}
+                            {lowConfidence && (
+                              <span
+                                title={`OCR confidence ${Math.round(row.confidence)}% — check this row against the original report`}
+                                className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 ring-1 ring-amber-200"
+                              >
+                                Verify
+                              </span>
+                            )}
+                          </span>
+                        ) : field === "value" ? (
+                          <span className={`font-semibold ${isAbnormal ? "text-red-700" : "text-slate-700"}`}>
+                            {row.value}
+                          </span>
+                        ) : (
+                          row[field] || "—"
+                        )}
+                      </td>
+                    ))}
+
+                    <td className="px-4 py-3">
+                      <StatusBadge status={row.status} />
+                    </td>
+
+                    {editMode && (
+                      <td className="px-2 py-3">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteRow(idx)}
+                          title="Remove row"
+                          className="rounded-md p-1 text-slate-300 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </td>
                     )}
-                  </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-                  <td className="px-4 py-3">
-                    {editMode ? (
-                      <div onClick={() => setEditingCell(cellKey("value"))}>
-                        <EditableCell
-                          value={row.value}
-                          editing={isEditing("value")}
-                          onChange={(v) => handleChange(idx, "value", v)}
-                        />
-                      </div>
-                    ) : (
-                      <span className={`font-semibold ${isAbnormal ? "text-red-700" : "text-slate-700"}`}>
-                        {row.value}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3 text-slate-500">
-                    {editMode ? (
-                      <div onClick={() => setEditingCell(cellKey("unit"))}>
-                        <EditableCell
-                          value={row.unit}
-                          editing={isEditing("unit")}
-                          onChange={(v) => handleChange(idx, "unit", v)}
-                        />
-                      </div>
-                    ) : (
-                      row.unit || "—"
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3 text-slate-500">
-                    {editMode ? (
-                      <div onClick={() => setEditingCell(cellKey("referenceRange"))}>
-                        <EditableCell
-                          value={row.referenceRange}
-                          editing={isEditing("referenceRange")}
-                          onChange={(v) => handleChange(idx, "referenceRange", v)}
-                        />
-                      </div>
-                    ) : (
-                      row.referenceRange || "—"
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    <StatusBadge status={row.status} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {editMode && (
+        <div className="border-t border-slate-100 px-5 py-3">
+          <button
+            type="button"
+            onClick={onAddRow}
+            className="flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Add row
+          </button>
+          <p className="mt-1 text-[11px] text-slate-400">Status flags are recalculated from the value and range when you save.</p>
+        </div>
+      )}
     </div>
   );
 }

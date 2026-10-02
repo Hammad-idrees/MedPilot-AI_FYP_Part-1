@@ -288,6 +288,41 @@ All endpoints below require:
 - **Success**: `200 OK`
   - `{ status, timestamp }`
 
+### Lab Reports (Report Digitalization & OCR)
+
+Requires the local OCR service (`ocr-service/`, see its README) at `OCR_SERVICE_URL` (default `http://localhost:8002`).
+Report response shape: `{ id, patientId, status, confidence, metadata: { reportType, labName, labDate, referringPhysician }, rows: [{ id, testCode, testName, value, numericValue, unit, referenceRange, refLow, refHigh, status, confidence }] }`
+where `status` per row is `normal | low | high | unknown`.
+
+#### `POST /api/lab-reports/extract`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
+- **Body (multipart)**: `file` (JPG/PNG/WEBP/PDF, max 15 MB), `patientId` (integer)
+- Runs OCR and stores the file plus a draft report with status `PENDING_REVIEW`.
+- **Success**: `201` `{ report }`
+- **Errors**: `400` bad file / unknown patient / unreadable image, `502` OCR service unreachable, `504` OCR timeout
+
+#### `PUT /api/lab-reports/:id`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
+- **Body (JSON)**: `rows` (array of `{ testName, value, unit?, referenceRange? }`, required), `patientId` (optional, re-links the report), `metadata` (optional)
+- Replaces the results with the reviewed rows, re-computes flags, marks the report `VERIFIED`.
+- **Success**: `200` `{ message, report }`
+
+#### `DELETE /api/lab-reports/:id`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`. Deletes the report, its results and the stored file.
+
+#### `GET /api/lab-reports/patient/:patientId`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (doctor: assigned patients only, and only `VERIFIED` reports)
+- **Query (optional)**: `status` = `PENDING_REVIEW | VERIFIED` (receptionist only)
+- **Success**: `200` `{ reports: [...] }`
+
+#### `GET /api/lab-reports/:id/file`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (same access rules). Streams the original uploaded file.
+
 ### Clinical Decision Support
 
 #### `GET /api/clinical-support/patients/:id/differential`

@@ -1,0 +1,49 @@
+# MedPilot OCR Service
+
+Local service for **Module 1: Report Digitalization & OCR**. It reads lab reports (JPG, PNG, WEBP, PDF)
+and returns structured results with abnormal flags. Everything runs locally on CPU — no Colab needed.
+
+- **Digital PDFs** are read from their embedded text layer (exact, 100% confidence).
+- **Scanned PDFs and images** go through PaddleOCR (PP-OCRv4, English).
+- A rule-based parser groups words into rows, extracts test / value / unit / reference range, maps
+  name variants to standard names (`test_catalog.py`), and flags values as `normal`, `low`, `high`
+  or `unknown` (no range available). If the report prints no range, a sex- and unit-matched adult
+  default from the catalog is used.
+
+## Setup (once)
+
+Requires **Python 3.10** (PaddlePaddle 2.6 does not support 3.13).
+
+```powershell
+cd ocr-service
+py -3.10 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+## Run
+
+```powershell
+cd ocr-service
+.venv\Scripts\python -m uvicorn app:app --host 127.0.0.1 --port 8002
+```
+
+The first start downloads the OCR models (~15 MB) to `%USERPROFILE%\.paddleocr`.
+The backend reaches it at `OCR_SERVICE_URL` (default `http://localhost:8002`).
+
+## Endpoints
+
+- `GET /health`
+- `POST /extract` — multipart `file`, optional `sex` (`MALE`/`FEMALE`). Returns
+  `{ metadata, confidence, rows, rawText, pages, source }`.
+- `POST /evaluate` — `{ rows, sex }`. Re-derives names, ranges and flags for reviewer-edited rows;
+  the backend calls this when a report is saved so flagging logic lives in one place.
+
+## Tuning (environment variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OCR_DET_LIMIT_SIDE` | `1600` | Max image side for text detection. Raise for very small print (slower). |
+| `OCR_PDF_DPI` | `220` | Render resolution for scanned PDF pages. |
+| `OCR_MAX_PDF_PAGES` | `5` | Pages read per PDF. |
+
+To support a new test or name variant, add it to `TESTS` in `test_catalog.py`.

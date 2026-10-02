@@ -2,7 +2,7 @@ import { authStorage, SESSION_EXPIRED_EVENT, TOKENS_UPDATED_EVENT } from "../fea
 
 const DEFAULT_BASE_URL = "http://localhost:5000/api";
 
-function getBaseUrl() {
+export function getBaseUrl() {
   return import.meta?.env?.VITE_API_BASE_URL || DEFAULT_BASE_URL;
 }
 
@@ -91,12 +91,14 @@ async function authedFetch(path, init, token) {
 }
 
 export async function httpRequest(path, { method = "GET", body, token } = {}) {
+  // FormData must go through untouched so fetch can set the multipart boundary itself.
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const res = await authedFetch(
     path,
     {
       method,
-      headers: { "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: isFormData ? {} : { "Content-Type": "application/json" },
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     },
     token,
   );

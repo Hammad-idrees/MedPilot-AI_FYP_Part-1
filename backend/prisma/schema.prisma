@@ -63,6 +63,7 @@ model User {
   diagnosisReports    DiagnosisReport[]    @relation("DoctorDiagnoses")
   prescriptionRecords PrescriptionRecord[] @relation("DoctorPrescriptions")
   xrayReports         XrayReport[]         @relation("DoctorXrays")
+  labDocumentsUploaded LabDocument[]       @relation("LabDocumentsUploadedBy")
 
   vitalsRecorded    Vitals[]         @relation("VitalsRecordedBy")
   labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
@@ -117,6 +118,8 @@ model Patient {
   diagnosisReports    DiagnosisReport[]    @relation("PatientDiagnoses")
   prescriptionRecords PrescriptionRecord[] @relation("PatientPrescriptions")
   xrayReports         XrayReport[]         @relation("PatientXrays")
+  labDocuments        LabDocument[]        @relation("PatientLabDocuments")
+  labDocumentResults  LabDocumentResult[]  @relation("PatientLabDocumentResults")
 
   vitals          Vitals[]
   labReports      LabReport[]
@@ -421,4 +424,71 @@ model FollowUp {
 
   @@index([assigneeId, status, dueDate])
   @@index([patientId])
+}
+
+enum LabDocumentStatus {
+  PENDING_REVIEW
+  VERIFIED
+}
+
+enum LabDocumentFlag {
+  NORMAL
+  LOW
+  HIGH
+  UNKNOWN
+}
+
+// One uploaded lab report document (the OCR intake; clinical lab values live in LabReport/LabResult).
+// OCR output stays PENDING_REVIEW until a receptionist verifies it; other modules must only consume
+// VERIFIED documents.
+model LabDocument {
+  id                 Int             @id @default(autoincrement())
+  patientId          Int
+  uploadedById       Int
+  originalFileName   String
+  storedFileName     String
+  mimeType           String
+  fileSize           Int
+  reportType         String?
+  labName            String?
+  reportDate         String?
+  referringPhysician String?
+  ocrConfidence      Float?
+  ocrSource          String?
+  rawText            String?
+  status             LabDocumentStatus @default(PENDING_REVIEW)
+  verifiedAt         DateTime?
+
+  patient    Patient     @relation("PatientLabDocuments", fields: [patientId], references: [id], onDelete: Cascade)
+  uploadedBy User        @relation("LabDocumentsUploadedBy", fields: [uploadedById], references: [id])
+  results    LabDocumentResult[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId, status])
+}
+
+model LabDocumentResult {
+  id             Int           @id @default(autoincrement())
+  labDocumentId    Int
+  patientId      Int
+  testCode       String?
+  testName       String
+  valueText      String
+  value          Float?
+  unit           String?
+  referenceRange String?
+  refLow         Float?
+  refHigh        Float?
+  flag           LabDocumentFlag @default(UNKNOWN)
+  confidence     Float?
+  sortOrder      Int           @default(0)
+
+  labDocument LabDocument @relation(fields: [labDocumentId], references: [id], onDelete: Cascade)
+  patient   Patient   @relation("PatientLabDocumentResults", fields: [patientId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, testCode])
 }

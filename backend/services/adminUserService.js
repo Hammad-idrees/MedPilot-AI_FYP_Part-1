@@ -159,6 +159,7 @@ async function deleteUser(userId) {
         select: {
           patientsAssigned: true,
           patientsCreated: true,
+          labDocumentsUploaded: true,
         },
       },
     },
@@ -178,6 +179,12 @@ async function deleteUser(userId) {
   if (user.role === "RECEPTIONIST" && user._count.patientsCreated > 0) {
     throw new ValidationError(
       "Cannot delete receptionist: this receptionist created patient records",
+    );
+  }
+
+  if (user.role === "RECEPTIONIST" && user._count.labDocumentsUploaded > 0) {
+    throw new ValidationError(
+      "Cannot delete receptionist: this receptionist uploaded lab reports",
     );
   }
 

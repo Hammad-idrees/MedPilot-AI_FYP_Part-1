@@ -5,9 +5,10 @@ import { usePatientRecords } from "../../../features/patientRecords/hooks/usePat
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { ClinicalDataPanel } from "./components/ClinicalDataPanel";
 import { LabInterpretationPanel } from "../../../features/decisionSupport/components/LabInterpretationPanel";
+import { LabReportCard } from "./components/LabReportCard";
 import {
   User, FileText, Pill, Activity,
-  ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine, HeartPulse,
+  ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine, HeartPulse, FlaskConical,
 } from "lucide-react";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -359,6 +360,7 @@ export function DoctorPatientProfilePage() {
 
   const TABS = [
     { id: "diagnoses",     label: "Diagnosis Reports", icon: <FileText size={14} />,  count: data?.diagnoses?.length },
+    { id: "labs",          label: "Lab Reports",       icon: <FlaskConical size={14} />, count: data?.labReports?.length },
     { id: "prescriptions", label: "Prescriptions",     icon: <Pill size={14} />,       count: data?.prescriptions?.length },
     { id: "xrays",         label: "X-ray Reports",     icon: <ScanLine size={14} />,   count: data?.xrayReports?.length },
     { id: "clinical",      label: "Vitals & Labs",     icon: <HeartPulse size={14} /> },
@@ -398,6 +400,7 @@ export function DoctorPatientProfilePage() {
             <div className="flex flex-wrap gap-2">
               {[
                 { icon: <FileText size={13} />, label: "Diagnoses" },
+                { icon: <FlaskConical size={13} />, label: "Lab Reports" },
                 { icon: <Pill size={13} />,     label: "Prescriptions" },
                 { icon: <ScanLine size={13} />, label: "X-ray Reports" },
               ].map(({ icon, label }) => (
@@ -494,14 +497,14 @@ export function DoctorPatientProfilePage() {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+                <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1">
                   {TABS.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setTab(t.id)}
                       className={[
-                        "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all",
+                        "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all",
                         tab === t.id
                           ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200"
                           : "text-slate-500 hover:text-slate-700",
@@ -530,6 +533,20 @@ export function DoctorPatientProfilePage() {
                     {data.diagnoses.length === 0
                       ? <EmptyHistory label="diagnosis reports" />
                       : data.diagnoses.map((r) => <DiagnosisReportCard key={r.id} report={r} />)}
+                  </div>
+                )}
+
+                {tab === "labs" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical size={15} className="text-teal-500" />
+                      <p className="text-sm font-bold text-slate-700">
+                        {(data.labReports || []).length} verified lab report{(data.labReports || []).length !== 1 ? "s" : ""}
+                      </p>
+                    </div>
+                    {(data.labReports || []).length === 0
+                      ? <EmptyHistory label="lab reports" />
+                      : data.labReports.map((r) => <LabReportCard key={r.id} report={r} />)}
                   </div>
                 )}
 

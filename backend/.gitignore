@@ -3,3 +3,6 @@ node_modules
 .env
 
 /generated/prisma
+
+# Uploaded patient documents (PHI) — never commit
+/uploads
