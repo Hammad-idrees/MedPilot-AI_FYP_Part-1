@@ -61,4 +61,6 @@ pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision &
 python -m pytest -q          # the real-model tests are skipped when PyTorch is not installed
 ```
 
-Measured on CPU in the container: about 2.4 s for a full analysis including Grad-CAM (the report's budget is 15 s).
+Measured on CPU in the container (limited to 2 CPUs): about 2 s for a full analysis including Grad-CAM (the report's budget is 15 s).
+PyTorch sizes its thread pool from the host's cores, not the container's CPU quota; on a 12-core host with `cpus: 2` that made one scan take 15 to 27 s.
+The service now sets the thread count from the quota (`cpu.max`); `XRAY_TORCH_THREADS` overrides it.
