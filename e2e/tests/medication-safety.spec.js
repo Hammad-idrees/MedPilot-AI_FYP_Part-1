@@ -1,8 +1,12 @@
 const { test, expect } = require("./fixtures");
 
-async function startPrescription(page, patientLabel, drug, dose) {
+async function startPrescription(page, patientName, drug, dose) {
   await page.goto("/doctor/medication-safety");
-  await page.locator("select").first().selectOption({ label: patientLabel });
+  // the option reads "Name — ID #n" and the id changes whenever the demo data is reseeded
+  const patients = page.getByRole("combobox", { name: "Patient" });
+  await expect(patients.locator("option", { hasText: patientName })).toHaveCount(1);
+  const label = (await patients.locator("option").allInnerTexts()).find((text) => text.startsWith(patientName));
+  await patients.selectOption({ label });
   await page.getByPlaceholder("Type drug name or disease…").fill(drug);
   await page.getByPlaceholder("e.g. 500mg").fill(dose);
   await page.getByRole("button", { name: "Add to Prescription" }).click();
@@ -13,7 +17,7 @@ const tokenOf = (page) => page.evaluate(() => localStorage.getItem("medpilot.tok
 test.describe("medication safety", () => {
   test("a drug the patient is allergic to is a critical flag, and nothing proceeds until a reason is written", async ({ as }) => {
     const page = await as("doctor");
-    await startPrescription(page, "Mariam Aslam — ID #9", "Amoxicillin", "500mg");
+    await startPrescription(page, "Mariam Aslam", "Amoxicillin", "500mg");
     await page.getByRole("button", { name: "Run Safety Check" }).click();
 
     await expect(page.getByText("1 Critical Flag — Review Required")).toBeVisible();
@@ -38,7 +42,7 @@ test.describe("medication safety", () => {
 
   test("the whole path: override, dosage review, approval, a saved prescription and a downloadable PDF", async ({ as }) => {
     const page = await as("doctor");
-    await startPrescription(page, "Mariam Aslam — ID #9", "Amoxicillin", "500mg");
+    await startPrescription(page, "Mariam Aslam", "Amoxicillin", "500mg");
     await page.getByRole("button", { name: "Run Safety Check" }).click();
     await page.getByRole("button", { name: "Override" }).click();
     await page.getByRole("textbox", { name: /State clinical reason/ }).fill("Tolerated amoxicillin before, allergy label doubtful");
@@ -71,7 +75,7 @@ test.describe("medication safety", () => {
 
   test("warfarin together with an anti-inflammatory is flagged as a drug interaction", async ({ as }) => {
     const page = await as("doctor");
-    await startPrescription(page, "Bilal Ahmed — ID #6", "Ibuprofen", "400mg");
+    await startPrescription(page, "Bilal Ahmed", "Ibuprofen", "400mg");
     await page.getByRole("button", { name: "Run Safety Check" }).click();
     const interactions = page.getByRole("heading", { name: /Drug–Drug Interactions/ });
     await expect(interactions).toBeVisible();
@@ -82,7 +86,7 @@ test.describe("medication safety", () => {
 
   test("a drug the knowledge base does not know raises no flag, and the page does not call that safe", async ({ as }) => {
     const page = await as("doctor");
-    await startPrescription(page, "Usman Tariq — ID #8", "Zzzfakedrugol", "10mg");
+    await startPrescription(page, "Usman Tariq", "Zzzfakedrugol", "10mg");
     await page.getByRole("button", { name: "Run Safety Check" }).click();
     await expect(page.getByRole("heading", { name: /Drug–Drug Interactions/ })).toBeVisible();
     // no flags, but also no green all-clear: the drug was never looked at
@@ -102,7 +106,7 @@ test.describe("medication safety", () => {
       if (r.url().includes("/medication-safety/label")) sent.push(r.url());
     });
 
-    await startPrescription(page, "Usman Tariq — ID #8", "Ivermectin", "12mg");
+    await startPrescription(page, "Usman Tariq", "Ivermectin", "12mg");
     await page.getByRole("button", { name: "Run Safety Check" }).click();
     await expect(page.getByText("Not Fully Checked")).toBeVisible();
     expect(sent).toHaveLength(0); // nothing is fetched until the doctor asks
@@ -126,7 +130,7 @@ test.describe("medication safety", () => {
     test.skip(!reachable, "openFDA is not reachable from this machine");
 
     const page = await as("doctor");
-    await startPrescription(page, "Usman Tariq — ID #8", "Zzzfakedrugol", "10mg");
+    await startPrescription(page, "Usman Tariq", "Zzzfakedrugol", "10mg");
     await page.getByRole("button", { name: "Run Safety Check" }).click();
     await page.getByRole("button", { name: "Look up the FDA label for zzzfakedrugol" }).click();
     await expect(page.getByTestId("label-lookup-zzzfakedrugol")).toContainText(/No FDA label was found.*not a finding of safety/, { timeout: 30_000 });

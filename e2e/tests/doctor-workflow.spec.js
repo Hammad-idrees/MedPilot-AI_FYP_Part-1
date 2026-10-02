@@ -7,7 +7,9 @@ test.describe("doctor: dashboard and patients", () => {
     await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Dr\. Sara/ })).toBeVisible();
     const rows = page.getByRole("row").filter({ hasText: /Demo Patient|Usman Tariq|Ayesha/ });
     await expect(rows.first()).toBeVisible();
-    await expect(page.getByText("13 total")).toBeVisible();
+    // the seed assigns 13 patients; other tests may add more
+    const total = await page.getByText(/^\d+ total$/).innerText();
+    expect(Number.parseInt(total, 10)).toBeGreaterThanOrEqual(13);
     await expect(page.getByRole("row", { name: /Mariam Aslam/ })).toBeVisible();
   });
 
@@ -37,17 +39,18 @@ test.describe("doctor: alerts and follow-ups", () => {
     const acknowledge = page.getByRole("button", { name: /^Acknowledge alert for/ });
     const label = await acknowledge.first().getAttribute("aria-label");
     const patient = label.replace("Acknowledge alert for ", "");
+    const waiting = await page.getByRole("button", { name: `Acknowledge alert for ${patient}` }).count();
     await acknowledge.first().click();
-    await expect(page.getByRole("button", { name: `Acknowledge alert for ${patient}` })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Acknowledge alert for ${patient}` })).toHaveCount(waiting - 1);
     // the alert is still there (acknowledged, not gone) and can be resolved
-    await expect(page.getByRole("button", { name: `Resolve alert for ${patient}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Resolve alert for ${patient}` }).first()).toBeVisible();
   });
 
   test("a follow-up can be created from an alert and appears under Follow-ups", async ({ as }) => {
     const page = await as("doctor");
     await page.goto("/doctor/alerts");
     const task = `Repeat random glucose and review insulin plan ${Date.now()}`;
-    await page.getByRole("button", { name: "Create follow-up for Usman Tariq" }).click();
+    await page.getByRole("button", { name: "Create follow-up for Usman Tariq" }).first().click();
     await page.getByLabel("What needs to happen").fill(task);
     await page.getByRole("button", { name: "Save follow-up" }).click();
     await expect(page.getByLabel("What needs to happen")).toBeHidden();
