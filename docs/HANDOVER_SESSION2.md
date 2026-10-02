@@ -9,6 +9,11 @@ The user asked, in order: (1) continue the remaining work in the handover, (2) r
 (3) **test thoroughly with unit tests and the Playwright CLI after running everything**, (4) **write a report of how everything was implemented**, and mid-way
 (5) use the openFDA drug-label lookup for medication safety (done). Items 3 and 4 are not finished: see section 4.
 
+> **Update (later on 2026-10-03):** sections 4.1 items 1 to 4 are done, see `docs/IMPLEMENTATION_REPORT.md` (numbers, defects found, what is unproven) and `e2e/README.md`.
+> Still open: 4.1 items 5 to 8 (TLS profile, from-scratch compose build, push and CI, independent review), 4.2 and the decisions in section 7.
+> New this round: Playwright specs for X-ray, risk assessment, roles/administration, responsive, accessibility; `e2e/load/sessions.js` (50 sessions); fixes for the Urdu duplicate check,
+> X-ray CPU threads (27 s to 3.4 s), risk service 500s (xgboost/shap), duplicate create-user form ids, and WCAG contrast/labels. After `seedDemo --reset` restart the backend and delete `e2e/.auth/`.
+
 ---
 
 ## 1. What was done this session (all committed)
