@@ -41,7 +41,7 @@ Measured on 2026-10-02 after the last commit, against a throwaway PostgreSQL 18 
 
 | Check | Result |
 |---|---|
-| Backend tests | 1019 pass in 44 suites (Jest; the integration suites use a real Postgres, and all 19 migrations apply cleanly to an empty database) |
+| Backend tests | 1043 pass in 46 suites (Jest; the integration suites use a real Postgres, and all 19 migrations apply cleanly to an empty database) |
 | Backend coverage | 90.9% statements, 80.9% branches, 94.2% functions, 91.9% lines; thresholds in `package.json` fail CI below 85/75/88/85 |
 | Schema drift | none: `prisma migrate diff` from the migrated database to `schema.prisma` is empty |
 | Python tests | 90 pass for the risk engine (they train models into a temporary folder), 12 for the OCR service (engine stubbed) |
@@ -52,9 +52,9 @@ Measured on 2026-10-02 after the last commit, against a throwaway PostgreSQL 18 
 | **Docker images built** | **No.** There is no Docker daemon on the machine used. The Dockerfiles (including the new OCR one) have never been built |
 | **TLS proxy profile** | **No.** Never started |
 | **CI run on GitHub** | **No** |
-| **UI walked through in a browser** | **No, for anything from phases 6-12.** Component tests render the pages with mocked services; nobody has clicked through them against the running stack |
+| UI walked through in a browser | **Partly, on 2026-10-02/03.** The real stack (Postgres, API, risk engine with its key, Vite) was driven through the UI as doctor, receptionist, administrator and student with the demo seed: alerts, guided interview into the diagnosis form, live PubMed search, risk assessment, what-if and follow-up creation against the real model service, consultation-note download (a real 4 KB PDF; its pages were not looked at, only its text is tested), patient registration with a height, admin edit page for every role, the audit log (no patient content in it) and the student's restricted view. It found and fixed four problems (see the commit). **Not covered:** token refresh after 15 minutes, logout, the calculators and guideline plans, the medication-safety screens, X-ray, the TLS profile, small screens, and real OCR |
 | **OCR end to end** | **No.** The backend flow is tested with the OCR service stubbed; PaddleOCR was not installed on the machine used, so real reports have not been read in this environment |
-| **PubMed** | The proxy is tested with a stubbed `fetch`; it has been called against the real service only by accident (an early test leaked a real request), never deliberately |
+| PubMed | Tested with a stubbed `fetch`, and called live once in the browser walk-through (relevant, current results) |
 
 ---
 
@@ -218,13 +218,12 @@ Sizes are rough: S under a day, M 2-4 days, L about a week or more. Items finish
 - **Build and start the Docker images**, including the `tls` and `ocr` profiles. Expect surprises: the OCR image has never been built and PaddlePaddle wheels are
   large; the frontend image is `nginx-unprivileged` on port 8080.
 - **Run CI on a pull request.** The workflow now also runs the OCR tests, validates the compose file, and treats lint as an error.
-- **Walk the new UI in a browser**: sign-in and token refresh after 15 minutes, the audit page, create/edit/delete for every role, alerts bell and page, follow-ups
-  (including the new buttons on saved diagnoses and risk results), calculators, guideline plans for a child, a pregnant woman and a penicillin-allergic patient, the lab panel,
-  literature search, the guided interview into the diagnosis form, the consultation-note download, the what-if panel, the OCR upload and verify screen with a real
-  scanned report.
+- **Finish the browser walk-through** (the first pass is described in section 1): token refresh after 15 minutes and logout, create and delete for every role, calculators,
+  guideline plans for a child, a pregnant woman and a penicillin-allergic patient, the medication-safety and X-ray screens, the lab entry form, the new buttons on a saved
+  diagnosis, the OCR upload and verify screen with a real scanned report, and the pages at phone width (the doctor navigation already wraps onto three rows at 1024 px).
 - **End-to-end test** (Playwright): login, patient, vitals/labs, alert appears, diagnosis, treatment plan, medication check, prescription PDF, risk assessment, OCR
   upload. Not started; the demo seed (`npm run db:seed-demo`) provides the data it needs.
-- **Real PubMed**: try a few searches against the live service and check the 3 requests a second spacing with and without an API key.
+- **PubMed spacing**: the live service answered correctly in the walk-through; the 3 requests a second spacing with and without an API key is only tested with a fake clock.
 
 ### 4.3 Report and process
 
