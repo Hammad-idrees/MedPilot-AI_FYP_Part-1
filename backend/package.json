@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "db:seed-demo": "node scripts/seedDemo.js"
   },
   "keywords": [],
   "author": "",
