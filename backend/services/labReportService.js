@@ -21,6 +21,11 @@ function ocrBaseUrl() {
   return (process.env.OCR_SERVICE_URL || "http://localhost:8002").replace(/\/$/, "");
 }
 
+// Shared secret the OCR service expects (its OCR_API_KEY). Read per call and never logged or returned.
+function ocrKeyHeader() {
+  return process.env.OCR_SERVICE_API_KEY ? { "X-OCR-Key": process.env.OCR_SERVICE_API_KEY } : {};
+}
+
 function ocrTimeoutMs() {
   const n = Number(process.env.OCR_TIMEOUT_MS);
   return Number.isFinite(n) && n > 0 ? n : 180_000;
@@ -30,7 +35,7 @@ async function callOcr(endpoint, init) {
   const url = `${ocrBaseUrl()}${endpoint}`;
   let response;
   try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(ocrTimeoutMs()) });
+    response = await fetch(url, { ...init, headers: { ...init.headers, ...ocrKeyHeader() }, signal: AbortSignal.timeout(ocrTimeoutMs()) });
   } catch (error) {
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
       throw new AppError("OCR service timed out while reading the report. Try a smaller or clearer file.", 504);

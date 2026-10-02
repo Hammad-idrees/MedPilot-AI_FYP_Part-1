@@ -30,6 +30,15 @@ cd ocr-service
 The first start downloads the OCR models (~15 MB) to `%USERPROFILE%\.paddleocr`.
 The backend reaches it at `OCR_SERVICE_URL` (default `http://localhost:8002`).
 
+With Docker: `docker compose --profile ocr up --build` (needs `OCR_API_KEY` in `.env`; the models live in the `ocr-models` volume).
+
+**Authentication.** Set `OCR_API_KEY` for the service and the same value as `OCR_SERVICE_API_KEY` in `backend/.env`. With a key set,
+`POST /extract` and `POST /evaluate` need the header `X-OCR-Key` (constant-time comparison, `401` otherwise) and `GET /health` stays open for health
+checks. With no key the service is open and logs a warning at start-up: only acceptable on a developer's machine. These endpoints take patient lab
+reports, so never expose the service without a key.
+
+Tests: `python -m pytest -q` (they replace the OCR engine with a stub, so no models are needed).
+
 ## Endpoints
 
 - `GET /health`

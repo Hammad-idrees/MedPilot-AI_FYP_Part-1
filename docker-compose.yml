@@ -42,6 +42,9 @@ services:
       AI_ENGINE_URL: ${AI_ENGINE_URL:-}
       RISK_ENGINE_URL: http://ai-engine:8000
       RISK_ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
+      # lab report OCR: start it with `docker compose --profile ocr up` (needs OCR_API_KEY)
+      OCR_SERVICE_URL: http://ocr-service:8002
+      OCR_SERVICE_API_KEY: ${OCR_API_KEY:-}
       XRAY_AI_URL: ${XRAY_AI_URL:-}
     ports:
       - "127.0.0.1:5000:5000"
@@ -68,6 +71,24 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
+  # Lab report OCR (profile "ocr"): optional because the first start downloads the OCR models and the image is large.
+  ocr-service:
+    build: ./ocr-service
+    profiles: ["ocr"]
+    environment:
+      # compose checks every service even when its profile is off, so the key cannot be marked required here: the container refuses to start without it
+      OCR_API_KEY: ${OCR_API_KEY:-}
+    volumes:
+      - ocr-models:/home/app/.paddleocr
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    ports:
+      - "127.0.0.1:8002:8002"
+
   # Optional TLS terminator in front of the frontend (profile "tls")
   tls-proxy:
     image: nginxinc/nginx-unprivileged:1.27-alpine
@@ -83,3 +104,4 @@ services:
 
 volumes:
   db-data:
+  ocr-models:

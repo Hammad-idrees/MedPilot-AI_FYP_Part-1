@@ -58,6 +58,20 @@ jobs:
       # The tests train fresh models into a temporary folder, so no model files are needed in the repo.
       - run: python -m pytest -q
 
+  ocr-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ocr-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # The OCR engine itself (PaddlePaddle) is not installed: the tests replace it with a stub.
+      - run: pip install fastapi==0.115.5 httpx pytest python-multipart numpy "opencv-python-headless" pymupdf
+      - run: python -m pytest -q
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -86,9 +100,11 @@ jobs:
       BLIND_INDEX_KEY: placeholder
       SYSTEM_ADMIN_PASSWORD: placeholder
       ENGINE_API_KEY: placeholder
+      OCR_API_KEY: placeholder
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
+      - run: docker compose --profile ocr config -q
       - name: Required secrets are required
         run: |
           if env -u ENGINE_API_KEY docker compose config -q 2>/dev/null; then

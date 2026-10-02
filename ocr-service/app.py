@@ -7,9 +7,10 @@ from typing import List, Optional
 import cv2
 import numpy as np
 import pymupdf
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from auth import require_service_key
 from lab_parser import evaluate_row, parse_report
 from test_catalog import canonical_name, match_test
 
@@ -45,6 +46,8 @@ def get_ocr():
 async def lifespan(_app):
     # Load (and on first run, download) models at startup instead of on the first upload.
     get_ocr()
+    if not os.environ.get("OCR_API_KEY"):
+        logger.warning("OCR_API_KEY is not set: /extract and /evaluate are open. Set it before exposing this service beyond localhost.")
     yield
 
 
@@ -110,7 +113,7 @@ def health():
     return {"status": "ok", "engine": "paddleocr", "engineLoaded": _ocr is not None}
 
 
-@app.post("/extract")
+@app.post("/extract", dependencies=[Depends(require_service_key)])
 async def extract(file: UploadFile = File(...), sex: Optional[str] = Form(None)):
     data = await file.read()
     if not data:
@@ -147,7 +150,7 @@ class EvaluateRequest(BaseModel):
     sex: Optional[str] = None
 
 
-@app.post("/evaluate")
+@app.post("/evaluate", dependencies=[Depends(require_service_key)])
 def evaluate(req: EvaluateRequest):
     """Re-derive codes, ranges and flags for reviewer-edited rows (single source of truth for flagging)."""
     sex = _normalize_sex(req.sex)

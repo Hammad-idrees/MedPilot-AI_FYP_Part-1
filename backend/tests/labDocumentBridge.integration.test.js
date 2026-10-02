@@ -172,6 +172,31 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
     expect(verified.body.report.status).toBe("VERIFIED");
   });
 
+  test("sends the shared key to the OCR service on both calls when one is configured", async () => {
+    process.env.OCR_SERVICE_API_KEY = "ocr-shared-secret";
+    try {
+      await uploadAndVerify();
+      const calls = global.fetch.mock.calls;
+      expect(calls.length).toBe(2);
+      for (const [, init] of calls) expect(init.headers["X-OCR-Key"]).toBe("ocr-shared-secret");
+    } finally {
+      delete process.env.OCR_SERVICE_API_KEY;
+    }
+  });
+
+  test("sends no key header when none is configured, and never puts the key in a response", async () => {
+    const { verified } = await uploadAndVerify();
+    for (const [, init] of global.fetch.mock.calls) expect(init.headers || {}).not.toHaveProperty("X-OCR-Key");
+    process.env.OCR_SERVICE_API_KEY = "ocr-shared-secret";
+    try {
+      const again = await uploadAndVerify();
+      expect(JSON.stringify(again.verified.body)).not.toContain("ocr-shared-secret");
+      expect(JSON.stringify(verified.body)).not.toContain("ocr-shared-secret");
+    } finally {
+      delete process.env.OCR_SERVICE_API_KEY;
+    }
+  });
+
   test("deleting a mistaken upload also removes the clinical results it created", async () => {
     const { documentId, verified } = await uploadAndVerify();
     const del = await request.delete(`/api/lab-reports/${documentId}`).set(auth("reception"));
