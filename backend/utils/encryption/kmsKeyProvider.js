@@ -20,7 +20,9 @@ const APP_CONTEXT = "medpilot";
 const ATTEMPTS = 3;
 const BACKOFF_MS = 400;
 
-const contextFor = (purpose) => ({ app: APP_CONTEXT, purpose });
+// KMS_DEPLOYMENT (for example "prod" or "staging") is added to the context when set, so blobs wrapped for one deployment
+// do not open in another even if both use the same KMS key. It must be the same when wrapping and when starting.
+const contextFor = (purpose, deployment) => ({ app: APP_CONTEXT, purpose, ...(deployment ? { deployment } : {}) });
 const dataKeyPurpose = (id) => `data-key:${id}`;
 const BLIND_PURPOSE = "blind-index";
 
@@ -45,15 +47,27 @@ function describeFailure(error) {
   if (name === "DisabledException" || name === "KMSInvalidStateException") return "the KMS key is disabled or being deleted";
   if (name === "NotFoundException") return "the KMS key was not found";
   if (name === "CredentialsProviderError") return "no AWS credentials are available";
+  if (["UnrecognizedClientException", "ExpiredTokenException", "InvalidSignatureException"].includes(name)) return "AWS did not accept the credentials (wrong, expired or revoked)";
   return "KMS could not be reached";
 }
 
-const isPermanent = (error) =>
-  ["AccessDeniedException", "IncorrectKeyException", "InvalidCiphertextException", "DisabledException", "KMSInvalidStateException", "NotFoundException"].includes(
-    error?.name,
-  );
+// Failures that retrying cannot fix. Anything else (timeouts, throttling, connection errors) is retried briefly.
+const PERMANENT = [
+  "AccessDeniedException",
+  "IncorrectKeyException",
+  "InvalidCiphertextException",
+  "DisabledException",
+  "KMSInvalidStateException",
+  "NotFoundException",
+  "InvalidKeyUsageException",
+  "UnrecognizedClientException",
+  "ExpiredTokenException",
+  "InvalidSignatureException",
+  "InvalidGrantTokenException",
+];
+const isPermanent = (error) => PERMANENT.includes(error?.name);
 
-async function decryptBlob(client, blobBase64, purpose, keyId, label, { sleepFn = sleep } = {}) {
+async function decryptBlob(client, blobBase64, purpose, keyId, label, { sleepFn = sleep, deployment } = {}) {
   const blob = Buffer.from(String(blobBase64 || "").trim(), "base64");
   if (blob.length === 0) throw new Error(`${label} is empty or not base64`);
   const { DecryptCommand } = commands();
@@ -62,7 +76,7 @@ async function decryptBlob(client, blobBase64, purpose, keyId, label, { sleepFn 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     try {
       const result = await client.send(
-        new DecryptCommand({ CiphertextBlob: blob, EncryptionContext: contextFor(purpose), ...(keyId ? { KeyId: keyId } : {}) }),
+        new DecryptCommand({ CiphertextBlob: blob, EncryptionContext: contextFor(purpose, deployment), ...(keyId ? { KeyId: keyId } : {}) }),
       );
       const key = Buffer.from(result.Plaintext || []);
       if (key.length !== KEY_BYTES) throw Object.assign(new Error("wrong length"), { name: "WrongKeyLength" });
@@ -119,11 +133,12 @@ async function createKmsKeyProvider({ env = process.env, client, sleepFn } = {})
 
   const kms = client || defaultClient(env);
   const keyId = env.KMS_KEY_ID || undefined;
+  const deployment = env.KMS_DEPLOYMENT || undefined;
   const keys = new Map();
   for (const [id, blob] of parseWrapped(env.DATA_ENCRYPTION_KEYS_WRAPPED)) {
-    keys.set(id, await decryptBlob(kms, blob, dataKeyPurpose(id), keyId, `data key "${id}"`, { sleepFn }));
+    keys.set(id, await decryptBlob(kms, blob, dataKeyPurpose(id), keyId, `data key "${id}"`, { sleepFn, deployment }));
   }
-  const blindKey = await decryptBlob(kms, env.BLIND_INDEX_KEY_WRAPPED, BLIND_PURPOSE, keyId, "the blind-index key", { sleepFn });
+  const blindKey = await decryptBlob(kms, env.BLIND_INDEX_KEY_WRAPPED, BLIND_PURPOSE, keyId, "the blind-index key", { sleepFn, deployment });
 
   const ids = [...keys.keys()];
   const currentId = env.DATA_ENCRYPTION_KEY_ID || ids[ids.length - 1];
@@ -144,17 +159,17 @@ async function createKmsKeyProvider({ env = process.env, client, sleepFn } = {})
 // ── wrapping (used by scripts/kmsWrapKeys.js) ─────────────────────────────────────────────────────
 
 /** Creates a fresh 32-byte key inside KMS and returns only its ciphertext: the plaintext never needs to be seen. */
-async function generateWrappedKey(client, keyId, purpose) {
+async function generateWrappedKey(client, keyId, purpose, deployment = process.env.KMS_DEPLOYMENT) {
   const { GenerateDataKeyCommand } = commands();
-  const result = await client.send(new GenerateDataKeyCommand({ KeyId: keyId, KeySpec: "AES_256", EncryptionContext: contextFor(purpose) }));
+  const result = await client.send(new GenerateDataKeyCommand({ KeyId: keyId, KeySpec: "AES_256", EncryptionContext: contextFor(purpose, deployment) }));
   result.Plaintext?.fill?.(0);
   return Buffer.from(result.CiphertextBlob).toString("base64");
 }
 
 /** Wraps a key that already exists (migrating from the environment provider without re-encrypting any data). */
-async function wrapExistingKey(client, keyId, rawKey, purpose) {
+async function wrapExistingKey(client, keyId, rawKey, purpose, deployment = process.env.KMS_DEPLOYMENT) {
   const { EncryptCommand } = commands();
-  const result = await client.send(new EncryptCommand({ KeyId: keyId, Plaintext: rawKey, EncryptionContext: contextFor(purpose) }));
+  const result = await client.send(new EncryptCommand({ KeyId: keyId, Plaintext: rawKey, EncryptionContext: contextFor(purpose, deployment) }));
   return Buffer.from(result.CiphertextBlob).toString("base64");
 }
 

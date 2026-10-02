@@ -51,6 +51,11 @@ What protects patient data, where it lives in the code, and what it does not cov
   - **If KMS is unreachable, refuses or the key is disabled, the server does not start** (report UC-18, alternate flow A2): it never runs without keys.
     Already running, it keeps working from memory, so revoking the KMS key takes effect at the next restart. Rotating a data key works as before
     (add `v2`, `--rotate`), with `kmsWrapKeys.js --generate --ids v2` producing the new blob.
+  - **Hardening settings:** pin `KMS_KEY_ID` to the key's **ARN**, not an alias (whoever can update an alias can repoint it). Set `KMS_DEPLOYMENT`
+    (for example `prod`) on the server and when running `kmsWrapKeys.js`: it is added to the encryption context, so blobs wrapped for staging do
+    not open in production even if both share a KMS key. Prefer an instance or task role to the static `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`
+    that compose can pass. In production, KMS settings present while `KEY_PROVIDER` is not `aws-kms` stop the start-up (a half-finished migration
+    would otherwise run on the plaintext keys), and asking for a key before `initKeyProvider()` has run throws instead of falling back.
   - **Not covered:** the keys are plaintext in the Node process's memory once loaded, like any application-level encryption. Checked against moto
     (an AWS emulator) and the unit tests; not against a live AWS account.
 - **Existing data:** `node scripts/encryptExistingData.js --dry-run`, then without the flag. Back up first and try it on a copy. It is idempotent

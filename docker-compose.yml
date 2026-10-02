@@ -105,8 +105,20 @@ services:
     build: ./xray-service
     profiles: ["xray"]
     environment:
-      # compose checks every service even when its profile is off, so the key cannot be marked required here: the container refuses to start without it
+      # compose checks every service even when its profile is off, so the key cannot be marked required here: the application itself
+      # refuses to start without a key of at least 32 characters
       XRAY_API_KEY: ${XRAY_API_KEY:-}
+    # an image-processing service: nothing writable but a scratch folder, no extra privileges, bounded resources
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 256
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
       interval: 15s

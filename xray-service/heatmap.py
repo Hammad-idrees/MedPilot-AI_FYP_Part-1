@@ -20,7 +20,9 @@ from PIL import Image, ImageOps
 # The findings the project report names (Objective 5) come first when scores tie; the rest follow in model order.
 REPORT_FINDINGS = ("Pneumonia", "Nodule", "Cardiomegaly", "Effusion")
 
-MAX_PIXELS = 40_000_000  # refuses decompression bombs before they are decoded
+MAX_PIXELS = 25_000_000  # chest films are 4 to 16 megapixels; anything bigger is refused before it is decoded
+FORMATS = ["PNG", "JPEG", "TIFF", "WEBP", "BMP"]
+MAX_CANDIDATES = 3  # findings tried when the best one has no map (each costs a forward and a backward pass)
 MIN_SIDE = 64
 INPUT_SIZE = 224
 DISCLAIMER = (
@@ -37,16 +39,22 @@ def load_image(data: bytes) -> Image.Image:
     """Decodes an upload into an 8-bit greyscale image, or raises ImageRejected."""
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     try:
-        with Image.open(io.BytesIO(data)) as probe:
+        with Image.open(io.BytesIO(data), formats=FORMATS) as probe:
             probe.verify()
-        image = Image.open(io.BytesIO(data))
+        image = Image.open(io.BytesIO(data), formats=FORMATS)
+        # the size is known from the header: refuse an oversized image before any pixel is decoded
+        # (Pillow itself only warns up to twice MAX_IMAGE_PIXELS)
+        if image.size[0] * image.size[1] > MAX_PIXELS:
+            raise ImageRejected("The image is too large")
+        if min(image.size) < MIN_SIDE:
+            raise ImageRejected(f"The image is too small ({image.size[0]}x{image.size[1]}); the shortest side must be at least {MIN_SIDE} pixels")
         image.load()
+    except ImageRejected:
+        raise
+    except Image.DecompressionBombError as error:
+        raise ImageRejected("The image is too large") from error
     except (OSError, ValueError, Image.DecompressionBombError, SyntaxError) as error:
         raise ImageRejected("The file is not a readable image") from error
-    if min(image.size) < MIN_SIDE:
-        raise ImageRejected(f"The image is too small ({image.size[0]}x{image.size[1]}); the shortest side must be at least {MIN_SIDE} pixels")
-    if image.size[0] * image.size[1] > MAX_PIXELS:
-        raise ImageRejected("The image is too large")
     image = ImageOps.exif_transpose(image)
     if image.mode in ("I;16", "I;16B", "I;16L"):
         array = np.asarray(image, dtype=np.float32)
@@ -142,7 +150,7 @@ def screen(
     else:
         # The highest-scoring finding first. If nothing in the image raised its score the map is blank, which tells the
         # doctor nothing, so the next finding that does have a map is explained instead.
-        candidates = sorted(scores, key=lambda name: (-round(scores[name], 6), pick_rank(name)))
+        candidates = sorted(scores, key=lambda name: (-round(scores[name], 6), pick_rank(name)))[:MAX_CANDIDATES]
     first_map = None
     for name in candidates:
         cam = normalise_cam(np.asarray(cam_for(x, index_of[name]), dtype=np.float32))

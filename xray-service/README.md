@@ -41,6 +41,19 @@ service is open and logs a warning, which is only acceptable on a developer's ma
 The backend (`services/xrayHeatmapService.js`) checks every field of the answer before it reaches a browser and shows the scores as percentages.
 If either this service or MedGemma is down the doctor still gets the other, with a plain warning.
 
+## Hardening
+
+- The key and the declared upload size are checked **before** the body is parsed; no key means no upload is read. The service refuses to start without a key of at least 32
+  characters (`XRAY_ALLOW_NO_KEY=1` on a developer's machine only). No interactive API docs are served.
+- Images: PNG, JPEG, TIFF, WEBP or BMP only, at most 25 megapixels (checked from the header, before any pixel is decoded), shortest side at least 64 px, 15 MB. EXIF
+  orientation is applied and metadata is dropped; the overlay is re-encoded.
+- The network runs on a worker thread, one scan at a time, with at most 3 waiting (then `503`), so `/health` is never stalled and a pile-up cannot build.
+- **Weights are unpickled by PyTorch**, which can run code, so the Dockerfile downloads the file, **checks its SHA-256**, and only then loads it; a different file fails the
+  build. The base image is pinned by digest and the Python packages by exact version. A hashed lock file (`pip-compile --generate-hashes`) would be the next step.
+- Compose: read-only filesystem with a scratch `/tmp`, all capabilities dropped, `no-new-privileges`, 3 GB / 2 CPUs / 256 processes, port on `127.0.0.1` only.
+- **No TLS between the backend and this service**: the image and the key travel in plain HTTP. That is acceptable on one host's compose network; if the service moves to another host,
+  put it behind HTTPS (the TLS proxy profile shows how) before pointing `XRAY_HEATMAP_URL` at it.
+
 ## Tests
 
 ```bash

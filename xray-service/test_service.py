@@ -27,9 +27,11 @@ class FakeModel:
 def client(monkeypatch):
     monkeypatch.delenv("XRAY_API_KEY", raising=False)
     service.app.state.model = FakeModel()
+    service.app.state.allow_missing_key = True
     with TestClient(service.app) as test_client:
         yield test_client
     service.app.state.model = None
+    service.app.state.allow_missing_key = False
 
 
 def image_file(size=(320, 320), fmt="PNG"):
@@ -114,3 +116,72 @@ def test_a_header_with_unusual_characters_is_refused_not_a_server_error(client, 
     monkeypatch.setenv("XRAY_API_KEY", "secret")
     response = post(client, image_file(), headers={"X-Xray-Key": "caf\xc3\xa9".encode("latin-1")})
     assert response.status_code == 401
+
+
+def test_the_service_will_not_start_with_a_missing_or_weak_key(monkeypatch):
+    service.app.state.model = FakeModel()
+    service.app.state.allow_missing_key = False
+    for value in (None, "", " " * 40, "short"):
+        if value is None:
+            monkeypatch.delenv("XRAY_API_KEY", raising=False)
+        else:
+            monkeypatch.setenv("XRAY_API_KEY", value)
+        with pytest.raises(RuntimeError, match="XRAY_API_KEY"):
+            with TestClient(service.app):
+                pass
+    monkeypatch.setenv("XRAY_API_KEY", "k" * 32)
+    with TestClient(service.app) as ok:
+        assert ok.get("/health").status_code == 200
+    monkeypatch.delenv("XRAY_API_KEY", raising=False)
+    monkeypatch.setenv("XRAY_ALLOW_NO_KEY", "1")
+    with TestClient(service.app) as dev:
+        assert dev.get("/health").status_code == 200
+    service.app.state.model = None
+
+
+def test_the_key_is_checked_before_the_upload_is_read(client, monkeypatch):
+    monkeypatch.setenv("XRAY_API_KEY", "secret")
+    seen = {"read": False}
+    original = service.read_upload
+
+    async def spy(file):
+        seen["read"] = True
+        return await original(file)
+
+    monkeypatch.setattr(service, "read_upload", spy)
+    assert post(client, image_file()).status_code == 401
+    assert seen["read"] is False
+
+
+def test_a_declared_oversize_is_refused_without_reading_the_body(client, monkeypatch):
+    monkeypatch.setattr(service, "MAX_UPLOAD_BYTES", 1024)
+    monkeypatch.setattr(service, "MULTIPART_OVERHEAD", 0)
+    seen = {"read": False}
+    original = service.read_upload
+
+    async def spy(file):
+        seen["read"] = True
+        return await original(file)
+
+    monkeypatch.setattr(service, "read_upload", spy)
+    assert post(client, b"0" * 8192).status_code == 413
+    assert seen["read"] is False
+
+
+def test_a_request_without_a_declared_length_is_refused(client):
+    response = client.post("/heatmap", content=iter([b"abc"]), headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert response.status_code == 411
+
+
+def test_the_interactive_docs_are_not_served(client):
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+
+
+def test_a_pile_up_is_refused_instead_of_queued_without_limit(client, monkeypatch):
+    monkeypatch.setattr(service, "MAX_WAITING", 0)
+    assert post(client, image_file()).status_code == 503
+
+
+def test_an_overlong_finding_is_a_422(client):
+    assert post(client, image_file(), data={"finding": "x" * 200}).status_code == 422

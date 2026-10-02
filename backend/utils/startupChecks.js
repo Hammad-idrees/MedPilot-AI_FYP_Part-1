@@ -16,6 +16,10 @@ function findConfigProblems(env = process.env) {
   const problems = [];
 
   const keyProvider = env.KEY_PROVIDER || "env";
+  // KMS settings present but KMS not selected: a half-finished migration that would run on the plaintext keys. Refused in production.
+  if (keyProvider === "env" && env.NODE_ENV === "production" && (env.DATA_ENCRYPTION_KEYS_WRAPPED || env.BLIND_INDEX_KEY_WRAPPED || env.KMS_KEY_ID)) {
+    problems.push("KMS settings are present but KEY_PROVIDER is not aws-kms: set KEY_PROVIDER=aws-kms and remove the plaintext keys, or remove the KMS settings");
+  }
   if (keyProvider === "aws-kms") {
     problems.push(...findKmsConfigProblems(env));
   } else if (keyProvider !== "env") {

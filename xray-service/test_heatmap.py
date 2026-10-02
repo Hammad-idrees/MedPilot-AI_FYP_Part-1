@@ -170,3 +170,37 @@ class TestBlankMaps:
         result = hm.screen(Image.new("L", (300, 300), 50), ["Mass", "Effusion", "Nodule"], self.forward, cam, requested="Mass")
         assert result.target == "Mass"
         assert result.blank is True
+
+
+class TestImageLimits:
+    def test_an_oversized_image_is_refused_before_any_pixel_is_decoded(self, monkeypatch):
+        data = png_bytes(size=(300, 300))  # built before the spy, which would otherwise count the encoder's own load
+        monkeypatch.setattr(hm, "MAX_PIXELS", 80_000)  # 90 000 pixels: over the limit, under Pillow's own 2x bomb threshold
+        decoded = {"called": False}
+        original = Image.Image.load
+
+        def spy(self, *a, **k):
+            decoded["called"] = True
+            return original(self, *a, **k)
+
+        monkeypatch.setattr(Image.Image, "load", spy)
+        with pytest.raises(hm.ImageRejected, match="too large"):
+            hm.load_image(data)
+        assert decoded["called"] is False
+
+    def test_formats_outside_the_list_are_refused(self):
+        out = io.BytesIO()
+        Image.new("RGB", (200, 200), (1, 2, 3)).save(out, format="GIF")
+        with pytest.raises(hm.ImageRejected, match="not a readable image"):
+            hm.load_image(out.getvalue())
+
+    def test_the_blank_map_fallback_tries_at_most_three_findings(self):
+        calls = []
+
+        def cam(x, index):
+            calls.append(index)
+            return np.zeros((7, 7), dtype=np.float32)
+
+        names = [f"F{i}" for i in range(18)]
+        hm.screen(Image.new("L", (300, 300), 50), names, lambda x: (np.linspace(0.1, 0.9, 18).astype(np.float32), np.zeros(18)), cam)
+        assert len(calls) == hm.MAX_CANDIDATES == 3

@@ -268,3 +268,67 @@ describe("wrapping (scripts/kmsWrapKeys.js)", () => {
     expect(provider.blindIndexKey().equals(raw.blind)).toBe(true);
   });
 });
+
+describe("fail-closed behaviour (security review)", () => {
+  const kms = fakeKms();
+  const realEnv = { ...process.env };
+  afterEach(() => {
+    for (const key of ["KEY_PROVIDER", "KMS_DEPLOYMENT"]) {
+      if (realEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = realEnv[key];
+    }
+  });
+
+  test("with KMS selected, asking for a key before the keys are loaded is an error, never another key", () => {
+    process.env.KEY_PROVIDER = "aws-kms";
+    setKeyProvider(null);
+    const { getKeyProvider } = require("../utils/encryption/keyProvider");
+    expect(() => getKeyProvider()).toThrow(/not initialised/);
+  });
+
+  test("KMS settings left in place while KEY_PROVIDER is not aws-kms are refused in production (a half-finished migration)", () => {
+    const half = { NODE_ENV: "production", ...envFor(kms), KEY_PROVIDER: undefined, DATA_ENCRYPTION_KEYS: `v1:${raw.v1.toString("base64")}`, BLIND_INDEX_KEY: raw.blind.toString("base64") };
+    expect(findConfigProblems(half).join(" ")).toMatch(/KMS settings are present but KEY_PROVIDER is not aws-kms/);
+    const emptyProvider = { ...half, KEY_PROVIDER: "" };
+    expect(findConfigProblems(emptyProvider).join(" ")).toMatch(/KMS settings are present but KEY_PROVIDER is not aws-kms/);
+  });
+
+  test("plain environment keys with no KMS settings are still fine in production", () => {
+    const plain = {
+      NODE_ENV: "production",
+      DATA_ENCRYPTION_KEYS: `v1:${raw.v1.toString("base64")}`,
+      BLIND_INDEX_KEY: raw.blind.toString("base64"),
+      JWT_SECRET: "j".repeat(40),
+      CLIENT_URL: "https://app.example",
+      DATABASE_URL: "postgresql://app:strong-password@db:5432/medpilot",
+    };
+    expect(findConfigProblems(plain)).toEqual([]);
+  });
+
+  test("a blob wrapped for one deployment does not open in another that uses the same KMS key", async () => {
+    process.env.KMS_DEPLOYMENT = "prod";
+    const prodBlob = await wrapExistingKey(kms, "alias/medpilot", raw.v1, dataKeyPurpose("v1"));
+    const blind = await wrapExistingKey(kms, "alias/medpilot", raw.blind, BLIND_PURPOSE);
+    const env = (extra) => ({ KEY_PROVIDER: "aws-kms", KMS_KEY_ID: "alias/medpilot", DATA_ENCRYPTION_KEYS_WRAPPED: `v1:${prodBlob}`, BLIND_INDEX_KEY_WRAPPED: blind, ...extra });
+
+    const prod = await createKmsKeyProvider({ env: env({ KMS_DEPLOYMENT: "prod" }), client: kms, sleepFn: noSleep });
+    expect(prod.getKey("v1").equals(raw.v1)).toBe(true);
+    await expect(createKmsKeyProvider({ env: env({ KMS_DEPLOYMENT: "staging" }), client: kms, sleepFn: noSleep })).rejects.toThrow(/could not open the key blob/);
+    await expect(createKmsKeyProvider({ env: env({}), client: kms, sleepFn: noSleep })).rejects.toThrow(/could not open the key blob/);
+  });
+
+  test.each(["UnrecognizedClientException", "ExpiredTokenException", "InvalidKeyUsageException"])("%s is permanent: not retried, and not described as unreachable", async (name) => {
+    const failing = fakeKms({ failures: [awsError(name), awsError(name), awsError(name)] });
+    await expect(createKmsKeyProvider({ env: envFor(failing), client: failing, sleepFn: noSleep })).rejects.toThrow(/Cannot unwrap/);
+    expect(failing.calls).toHaveLength(1);
+    await createKmsKeyProvider({ env: envFor(fakeKms()), client: fakeKms(), sleepFn: noSleep }); // sanity: the fake itself still works
+  });
+
+  test("the server loads the keys before it starts listening", () => {
+    const source = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+    const init = source.indexOf("await initKeyProvider()");
+    expect(init).toBeGreaterThan(-1);
+    expect(init).toBeLessThan(source.indexOf("app.listen"));
+    expect(init).toBeGreaterThan(source.indexOf("assertSafeConfig()"));
+  });
+});

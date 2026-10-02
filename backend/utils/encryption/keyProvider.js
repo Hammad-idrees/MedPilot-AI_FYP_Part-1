@@ -68,7 +68,14 @@ function createEnvKeyProvider(env = process.env) {
 let provider = null;
 
 function getKeyProvider() {
-  if (!provider) provider = createEnvKeyProvider();
+  if (!provider) {
+    // With KMS selected the keys only exist after initKeyProvider() has unwrapped them. Falling back to the environment
+    // provider here would silently use other keys (in a test run, the built-in test key), so it is an error instead.
+    if (process.env.KEY_PROVIDER === "aws-kms") {
+      throw new Error("The encryption key provider is not initialised: await initKeyProvider() before the first encrypted read or write");
+    }
+    provider = createEnvKeyProvider();
+  }
   return provider;
 }
 

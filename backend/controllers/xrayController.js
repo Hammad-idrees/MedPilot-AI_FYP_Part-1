@@ -105,7 +105,8 @@ const analyze = async (req, res, next) => {
 
     const warnings = [];
     // Only messages this controller wrote deliberately (they carry a status) are shown; a raw network error is not.
-    const reasonText = (error) => (error?.status ? error.message : "the service could not be reached");
+    // and only a short, single-line piece of them
+    const reasonText = (error) => (error?.status ? String(error.message).replace(/s+/g, " ").slice(0, 200) : "the service could not be reached");
     if (useWritten && written.status === "rejected") warnings.push(`Written findings are unavailable: ${reasonText(written.reason)}`);
     if (useHeatmap && heat.status === "rejected") {
       logger.warn("xray: heat map failed", { reason: heat.reason?.message });
