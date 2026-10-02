@@ -76,6 +76,16 @@ const items = [
     ),
   },
   {
+    to: "/doctor/interview",
+    label: "Interview",
+    active: "bg-rose-50 text-rose-800",
+    icon: (
+      <svg className="h-4 w-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h8M8 14h5m-9 6l3-3h11a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" />
+      </svg>
+    ),
+  },
+  {
     to: "/doctor/calculators",
     label: "Calculators",
     active: "bg-sky-50 text-sky-800",

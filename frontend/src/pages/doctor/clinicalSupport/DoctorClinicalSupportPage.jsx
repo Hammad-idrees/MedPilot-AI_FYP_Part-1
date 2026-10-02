@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Alert } from "../../../components/ui/Alert";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
@@ -21,13 +22,16 @@ export function DoctorClinicalSupportPage() {
   const { support, isLoading: running, error, runDiagnosis, reset } = useRunClinicalDiagnosis();
   const { save: saveDiag, saving: savingDiag, saved: savedDiag, error: saveError, reset: resetSave } = useSaveDiagnosis();
 
+  // The guided interview hands over what it collected through router state.
+  const prefill = useLocation().state?.interview;
+
   const [patientId, setPatientId] = useState("");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
-  const [chiefComplaint, setChiefComplaint] = useState("");
-  const [symptomsText, setSymptomsText] = useState("");
+  const [chiefComplaint, setChiefComplaint] = useState(prefill?.chiefComplaint ?? "");
+  const [symptomsText, setSymptomsText] = useState(prefill?.symptomsText ?? "");
   const [vitals, setVitals] = useState("");
-  const [additionalNotes, setAdditionalNotes] = useState("");
+  const [additionalNotes, setAdditionalNotes] = useState(prefill?.additionalNotes ?? "");
 
   const patientOptions = useMemo(
     () =>

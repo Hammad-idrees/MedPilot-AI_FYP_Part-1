@@ -2,7 +2,13 @@ const express = require("express");
 const validateRequest = require("../middleware/validationMiddleware");
 const { requireAuth, requireRoles } = require("../middleware/authMiddleware");
 const controller = require("../controllers/decisionSupportController");
-const { treatmentPlanValidator, patientScopedValidator, runCalculatorValidator } = require("../validators/decisionSupportValidators");
+const {
+  treatmentPlanValidator,
+  patientScopedValidator,
+  runCalculatorValidator,
+  interviewSummaryValidator,
+  interviewIdValidator,
+} = require("../validators/decisionSupportValidators");
 
 const router = express.Router();
 
@@ -13,6 +19,10 @@ router.use(requireAuth, requireRoles(["DOCTOR"]));
 router.get("/calculators", controller.listCalculators);
 router.post("/calculators/:id", runCalculatorValidator, validateRequest, controller.runCalculator);
 router.get("/patients/:patientId/calculator-inputs", patientScopedValidator, validateRequest, controller.calculatorInputs);
+
+router.get("/interviews", controller.listInterviews);
+router.get("/interviews/:id", interviewIdValidator, validateRequest, controller.getInterview);
+router.post("/interviews/:id/summary", interviewSummaryValidator, validateRequest, controller.summarizeInterview);
 
 router.get("/guidelines", controller.listGuidelines);
 router.post("/patients/:patientId/treatment-plan", treatmentPlanValidator, validateRequest, controller.treatmentPlan);

@@ -88,6 +88,14 @@ clinically reviewed**; every response carries `reviewStatus` saying so.
   `400` names the field that is missing or out of range (`Height must be between 50 and 260 cm`).
 - `GET /api/decision-support/patients/:patientId/calculator-inputs` returns `{ inputs, provenance, hints, note }`: values from the record (age, sex, weight, height, BP, creatinine,
   cholesterol, HDL, BUN) with where each came from, and `hints` (diabetes, hypertension, heart failure, stroke/TIA, vascular disease) read from the free-text conditions for the doctor to confirm. No name is returned.
+- `GET /api/decision-support/interviews` returns `{ interviews: [{ id, complaint, summary, questionCount }] }`: the guided clinical interview, one question tree per complaint
+  (`chest-pain`, `shortness-of-breath`, `fever`, `abdominal-pain`, `headache`, `diabetes-symptoms`, `urinary-symptoms`, `back-pain`).
+- `GET /api/decision-support/interviews/:id` returns `{ interview: { id, complaint, summary, sources, durationQuestion, questions: [{ id, text, type: yesno|choice|multi|number, options, unit, min, max, showIf }], reviewStatus } }`.
+  The red-flag rules stay on the server.
+- `POST /api/decision-support/interviews/:id/summary` body `{ answers: { <questionId>: "yes"|"no"|"<option>"|["<option>"]|<number> } }` (every question may be skipped) returns
+  `{ summary: { chiefComplaint, symptoms[], symptomsText, notes, redFlags: [{ id, level: emergency|urgent, message }], hasEmergency, answered, totalQuestions, reviewStatus } }`.
+  `chiefComplaint`, `symptomsText` and `notes` are in the shape the diagnosis form takes. Answers are checked against their question (`400` names it); answers to questions
+  that were not shown are ignored. Red flags are prompts to follow the emergency pathway, not a diagnosis. Answers are never written to the audit log.
 - `GET /api/decision-support/guidelines` returns `{ guidelines: [{ id, name, category, summary }], reviewStatus }`.
 - `POST /api/decision-support/patients/:patientId/treatment-plan` body `{ conditionId }` or `{ diagnosis }` (2-200 characters), plus optional `isPregnant` (boolean) and
   `hepaticStatus` (`Normal`, `Mild impairment`, `Moderate impairment`, `Severe impairment`), which are passed to the safety check. Returns `{ plan }`:

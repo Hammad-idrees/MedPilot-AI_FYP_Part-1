@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Button } from "../../../../components/ui/Button";
 import { Input } from "../../../../components/ui/Input";
 import { Select } from "../../../../components/ui/Select";
@@ -52,7 +53,11 @@ export function PatientPresentationForm({
           Patient &amp; Presentation
         </h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          Fill in all required fields then run the model.
+          Fill in all required fields then run the model, or{" "}
+          <Link to="/doctor/interview" className="font-semibold text-blue-700 hover:underline">
+            take a guided history
+          </Link>{" "}
+          to fill them in.
         </p>
       </div>
       <form className="space-y-5 px-6 py-5" onSubmit={onSubmit}>

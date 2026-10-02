@@ -1,6 +1,7 @@
 const { body, param } = require("express-validator");
 const { GUIDELINES } = require("../data/treatmentGuidelines");
 const { CALCULATORS } = require("../utils/calculators");
+const { TREES } = require("../data/interviewTrees");
 
 const MAX_INT = 2147483647;
 const HEPATIC_STATUSES = ["Normal", "Mild impairment", "Moderate impairment", "Severe impairment"];
@@ -33,4 +34,16 @@ const treatmentPlanValidator = [
 const patientScopedValidator = [patientIdParam];
 const runCalculatorValidator = [calculatorIdParam, calculatorBody];
 
-module.exports = { treatmentPlanValidator, patientScopedValidator, runCalculatorValidator };
+const interviewIdParam = param("id").isIn(TREES.map((t) => t.id)).withMessage("Unknown interview");
+
+// Each answer is checked against its question by utils/interview.js; here it only has to be a plain object.
+const interviewSummaryValidator = [
+  interviewIdParam,
+  body("answers").custom((value) => value !== null && typeof value === "object" && !Array.isArray(value)).withMessage("answers must be an object"),
+];
+
+const interviewIdValidator = [interviewIdParam];
+
+module.exports = {
+  interviewSummaryValidator,
+  interviewIdValidator, treatmentPlanValidator, patientScopedValidator, runCalculatorValidator };

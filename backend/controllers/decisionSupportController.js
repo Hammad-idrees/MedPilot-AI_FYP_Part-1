@@ -1,5 +1,6 @@
 const decisionSupportService = require("../services/decisionSupportService");
 const { describeCalculators, runCalculator } = require("../utils/calculators");
+const { describeInterviews, describeInterview, summarizeInterview } = require("../utils/interview");
 
 const wrap = (fn) => async (req, res, next) => {
   try {
@@ -12,6 +13,9 @@ const wrap = (fn) => async (req, res, next) => {
 const patientId = (req) => Number(req.params.patientId);
 
 module.exports = {
+  listInterviews: wrap(async () => ({ interviews: describeInterviews() })),
+  getInterview: wrap(async (req) => ({ interview: describeInterview(req.params.id) })),
+  summarizeInterview: wrap(async (req) => ({ summary: summarizeInterview(req.params.id, req.body.answers) })),
   listCalculators: wrap(async () => ({ calculators: describeCalculators() })),
   runCalculator: wrap(async (req) => ({ result: runCalculator(req.params.id, req.body.inputs) })),
   calculatorInputs: wrap((req) => decisionSupportService.calculatorInputs(req.user.id, patientId(req))),
