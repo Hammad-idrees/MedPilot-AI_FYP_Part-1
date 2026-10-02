@@ -24,6 +24,15 @@ describe("nameSimilarity", () => {
   test("returns 0 for an empty name", () => {
     expect(nameSimilarity("", "Sara")).toBe(0);
   });
+
+  test("compares Urdu names by their letters instead of dropping them", () => {
+    expect(nameSimilarity("فاطمہ بی بی", "بی بی فاطمہ")).toBe(1);
+    expect(nameSimilarity("فاطمہ بی بی", "محمد علی خان")).toBeLessThan(0.4);
+  });
+
+  test("a Latin tag on two different Urdu names does not make them the same person", () => {
+    expect(nameSimilarity("فاطمہ بی بی T1", "عائشہ نور T2")).toBeLessThan(0.5);
+  });
 });
 
 describe("duplicateReason", () => {
@@ -40,6 +49,12 @@ describe("duplicateReason", () => {
   test("does not flag twins-style matches: same DOB, different name", () => {
     const incoming = { ...existing, fullName: "Hamza Raza", phoneNumber: "0322-9999999" };
     expect(duplicateReason(incoming, existing)).toBeNull();
+  });
+
+  test("flags the same Urdu name and date of birth, but not a different Urdu name", () => {
+    const urdu = { ...existing, fullName: "فاطمہ بی بی" };
+    expect(duplicateReason({ ...urdu, phoneNumber: "0311-0000000" }, urdu)).toBe("Same name and date of birth");
+    expect(duplicateReason({ ...urdu, fullName: "عائشہ نور", phoneNumber: "0311-0000000" }, urdu)).toBeNull();
   });
 
   test("does not flag a shared family phone with a different name", () => {

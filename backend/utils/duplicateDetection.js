@@ -1,7 +1,10 @@
+// Keeps letters of every script (Urdu names are common here) and drops digits and punctuation;
+// stripping everything outside a-z made every Urdu name empty or reduced to its Latin fragment.
 const normalizeName = (name) =>
   String(name || "")
+    .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^a-z\s]/g, " ")
+    .replace(/[^\p{L}\p{M}\s]/gu, " ")
     .split(/\s+/)
     .filter(Boolean)
     .sort()
