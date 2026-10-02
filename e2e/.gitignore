@@ -4,3 +4,4 @@ test-results/
 playwright-report/
 results.json
 explore.tmp.mjs
+*.tmp.mjs
