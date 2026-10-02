@@ -215,3 +215,55 @@ describe("Step 3: dosage review", () => {
     expect(screen.getByText("No reference data available")).toBeInTheDocument();
   });
 });
+
+describe("Step 2: drugs the knowledge base does not know", () => {
+  const withUnrecognised = (names, extra = {}) => {
+    const result = makeResult(extra);
+    return { ...result, unrecognised: names, summary: { ...result.summary, unrecognised: names, safe: result.summary.total === 0 && names.length === 0 } };
+  };
+  const show = (result) =>
+    render(
+      <Step2_SafetyCheck
+        prescription={[{ id: "1", drugName: "Zzzfakedrugol", dose: "10 mg" }]}
+        existingMeds={[]}
+        safety={{ result, isLoading: false, error: null }}
+        overrides={{}}
+        onRun={vi.fn()}
+        onOverride={vi.fn()}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+
+  test("an unknown drug with no flags is not called safe, and is named as not checked", () => {
+    show(withUnrecognised(["zzzfakedrugol"]));
+    expect(screen.getByText("Not Fully Checked")).toBeInTheDocument();
+    expect(screen.queryByText("No Safety Issues Found")).toBeNull();
+    expect(screen.queryByText(/appears safe/)).toBeNull();
+    expect(screen.getByTestId("unrecognised-drugs")).toHaveTextContent("Not checked: zzzfakedrugol");
+    expect(screen.getByTestId("unrecognised-drugs")).toHaveTextContent(/no interaction, allergy, contraindication or dose check was possible/);
+  });
+
+  test("several unknown drugs are all listed, in the plural", () => {
+    show(withUnrecognised(["alpha", "beta"]));
+    expect(screen.getByTestId("unrecognised-drugs")).toHaveTextContent("Not checked: alpha, beta");
+    expect(screen.getByTestId("unrecognised-drugs")).toHaveTextContent("These drugs are not in the safety knowledge base");
+  });
+
+  test("known drugs with no flags still get the green all-clear", () => {
+    show(withUnrecognised([]));
+    expect(screen.getByText("No Safety Issues Found")).toBeInTheDocument();
+    expect(screen.queryByTestId("unrecognised-drugs")).toBeNull();
+  });
+
+  test("an unknown drug next to a critical flag keeps the critical banner and still lists the unchecked drug", () => {
+    show(withUnrecognised(["zzzfakedrugol"], { interactions: [critical] }));
+    expect(screen.getByText(/1 Critical Flag/)).toBeInTheDocument();
+    expect(screen.getByTestId("unrecognised-drugs")).toBeInTheDocument();
+  });
+
+  test("an older response without the field behaves as before", () => {
+    show(makeResult());
+    expect(screen.getByText("No Safety Issues Found")).toBeInTheDocument();
+  });
+});

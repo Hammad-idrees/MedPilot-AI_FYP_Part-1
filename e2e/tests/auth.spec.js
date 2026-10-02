@@ -1,16 +1,10 @@
-const { test, expect } = require("@playwright/test");
-const fs = require("node:fs");
-const path = require("node:path");
+const { test, expect } = require("./fixtures");
 const { ROLES, credentialsFor } = require("./roles");
 
-const landing = () => JSON.parse(fs.readFileSync(path.join(__dirname, "..", ".auth", "landing.json"), "utf8"));
-const stateFor = (role) => path.join(__dirname, "..", ".auth", `${role}.json`);
-
 test.describe("sign-in", () => {
-  test("every role lands on its own home page after signing in", async () => {
-    const seen = landing();
+  test("every role lands on its own home page after signing in", async ({ landingOf }) => {
     for (const [role, spec] of Object.entries(ROLES)) {
-      expect(seen[role], `${role} landing page`).toMatch(spec.home);
+      expect(await landingOf(role), `${role} landing page`).toMatch(spec.home);
     }
   });
 
@@ -50,9 +44,8 @@ test.describe("sign-in", () => {
 });
 
 test.describe("sessions", () => {
-  test.use({ storageState: stateFor("doctor") });
-
-  test("an expired access token is renewed silently and the page keeps working", async ({ page }) => {
+  test("an expired access token is renewed silently and the page keeps working", async ({ freshLogin }) => {
+    const page = await freshLogin("doctor");
     await page.goto("/dashboard/doctor");
     await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Dr\./ })).toBeVisible();
 
@@ -79,8 +72,7 @@ test.describe("sessions", () => {
     await expect(page).not.toHaveURL(/\/login/);
   });
 
-  test("signing out ends the session: the old refresh token no longer works", async ({ page, request }) => {
-    // a separate sign-in so the shared session of the other tests is untouched
+  test("signing out ends the session: the old tokens no longer work", async ({ request }) => {
     const { email, password } = credentialsFor("doctor");
     const login = await request.post("/api/auth/login", { data: { email, password } });
     expect(login.ok()).toBeTruthy();
@@ -103,7 +95,8 @@ test.describe("sessions", () => {
     }
   });
 
-  test("the logout button in the interface returns to the login page and clears the session", async ({ page }) => {
+  test("the logout button in the interface returns to the login page and clears the session", async ({ freshLogin }) => {
+    const page = await freshLogin("doctor");
     await page.goto("/dashboard/doctor");
     await page.getByRole("group").filter({ hasText: "Dr. Sara Ahmed" }).click();
     await page.getByRole("button", { name: /log ?out|sign ?out/i }).click();
@@ -122,16 +115,14 @@ test.describe("who may open what", () => {
   ];
 
   for (const { role, forbidden } of cases) {
-    test.describe(role, () => {
-      test.use({ storageState: stateFor(role) });
-      test(`${role} is turned away from pages that belong to other roles`, async ({ page }) => {
-        for (const route of forbidden) {
-          await page.goto(route);
-          await page.waitForLoadState("networkidle");
-          const url = new URL(page.url());
-          expect(url.pathname, `${role} opening ${route} ended up on ${url.pathname}`).not.toBe(route);
-        }
-      });
+    test(`${role} is turned away from pages that belong to other roles`, async ({ as }) => {
+      const page = await as(role);
+      for (const route of forbidden) {
+        await page.goto(route);
+        await page.waitForLoadState("networkidle");
+        const url = new URL(page.url());
+        expect(url.pathname, `${role} opening ${route} ended up on ${url.pathname}`).not.toBe(route);
+      }
     });
   }
 });

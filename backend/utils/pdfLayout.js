@@ -370,15 +370,26 @@ function drawSafetySection(doc, review) {
   const { summary, flags = [] } = review;
   doc.moveDown(1);
   put(doc, "Safety review", MARGIN, doc.y, { bold: true, size: 11, color: "#0f172a" });
+  const unrecognised = Array.isArray(summary.unrecognised) ? summary.unrecognised.filter((name) => typeof name === "string") : [];
   put(
     doc,
     summary.total === 0
-      ? "No interaction, allergy, contraindication, duplication or dosing flags were raised."
+      ? unrecognised.length > 0
+        ? "No flags were raised for the drugs the safety knowledge base covers."
+        : "No interaction, allergy, contraindication, duplication or dosing flags were raised."
       : `${summary.critical} critical, ${summary.warning} warning, ${summary.info} informational flag(s) were raised.`,
     MARGIN,
     doc.y,
     { size: 9, color: "#334155" },
   );
+  if (unrecognised.length > 0) {
+    // not "safe": these drugs were not checked at all
+    put(doc, `Not checked (not in the safety knowledge base): ${unrecognised.join(", ")}. No interaction, allergy, contraindication or dose check was possible for them.`, MARGIN, doc.y, {
+      size: 9,
+      color: "#b45309",
+      width: doc.page.width - MARGIN * 2,
+    });
+  }
 
   flags
     .filter((f) => f.severity !== "info")

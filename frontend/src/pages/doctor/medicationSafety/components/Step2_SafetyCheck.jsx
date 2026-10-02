@@ -175,6 +175,10 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
   }
 
   const { summary } = results;
+  // drugs no check could look at: "no flags" for them is not "safe"
+  const unrecognised = Array.isArray(summary.unrecognised) ? summary.unrecognised : Array.isArray(results.unrecognised) ? results.unrecognised : [];
+  const notChecked = unrecognised.length > 0;
+  const needsReview = summary.total > 0 || notChecked;
 
   return (
     <div className="space-y-5">
@@ -182,18 +186,18 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
       <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${
         summary.critical > 0
           ? "border-red-200 bg-red-50/70"
-          : summary.total > 0
+          : needsReview
           ? "border-amber-200 bg-amber-50/60"
           : "border-emerald-200 bg-emerald-50/60"
       }`}>
         <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow ${
-          summary.critical > 0 ? "bg-red-500" : summary.total > 0 ? "bg-amber-500" : "bg-emerald-500"
+          summary.critical > 0 ? "bg-red-500" : needsReview ? "bg-amber-500" : "bg-emerald-500"
         }`}>
           {summary.critical > 0 ? (
             <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
             </svg>
-          ) : summary.total > 0 ? (
+          ) : needsReview ? (
             <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -205,21 +209,25 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
         </div>
         <div className="flex-1">
           <p className={`font-extrabold text-base ${
-            summary.critical > 0 ? "text-red-800" : summary.total > 0 ? "text-amber-800" : "text-emerald-800"
+            summary.critical > 0 ? "text-red-800" : needsReview ? "text-amber-800" : "text-emerald-800"
           }`}>
             {summary.critical > 0
               ? `${summary.critical} Critical Flag${summary.critical > 1 ? "s" : ""} — Review Required`
               : summary.total > 0
               ? `${summary.total} Warning${summary.total > 1 ? "s" : ""} — Review Recommended`
+              : notChecked
+              ? "Not Fully Checked"
               : "No Safety Issues Found"}
           </p>
           <p className={`text-sm ${
-            summary.critical > 0 ? "text-red-700" : summary.total > 0 ? "text-amber-700" : "text-emerald-700"
+            summary.critical > 0 ? "text-red-700" : needsReview ? "text-amber-700" : "text-emerald-700"
           }`}>
             {summary.critical > 0
               ? "All critical flags must be acknowledged with a clinical reason before proceeding."
               : summary.total > 0
               ? "Review the warnings below and acknowledge if clinically appropriate."
+              : notChecked
+              ? "Some drugs are not in the safety knowledge base, so no check was possible for them. No flag for them does not mean they are safe."
               : "The prescription appears safe based on available data."}
           </p>
         </div>
@@ -247,6 +255,13 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
       </div>
 
       <RenalNote renal={results.renal} />
+
+      {notChecked && (
+        <p role="note" data-testid="unrecognised-drugs" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          Not checked: {unrecognised.join(", ")}. {unrecognised.length === 1 ? "This drug is" : "These drugs are"} not in the safety knowledge base, so no
+          interaction, allergy, contraindication or dose check was possible. Check {unrecognised.length === 1 ? "it" : "them"} in another reference before prescribing.
+        </p>
+      )}
 
       {/* Check sections */}
       <Section

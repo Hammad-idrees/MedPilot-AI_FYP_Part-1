@@ -376,3 +376,39 @@ describe("visualItems", () => {
     expect(logical).toEqual(logical.map((_, index) => index));
   });
 });
+
+describe("prescription safety section", () => {
+  const { drawSafetySection } = require("../utils/pdfLayout");
+  const draw = async (review) => {
+    const { doc, done } = startDocument("safety", { compress: false });
+    drawSafetySection(doc, review);
+    doc.end();
+    return require("./helpers/pdfText").pdfText(await done);
+  };
+  const clean = { total: 0, critical: 0, warning: 0, info: 0 };
+
+  test("a prescription of known drugs with no flags says so plainly", async () => {
+    const pdf = await draw({ summary: { ...clean, unrecognised: [] }, flags: [] });
+    expect(pdf).toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
+    expect(pdf).not.toContain("Not checked");
+  });
+
+  test("a drug that was not in the knowledge base is listed as not checked, and the page does not claim a clean check", async () => {
+    const pdf = await draw({ summary: { ...clean, unrecognised: ["zzzfakedrugol"] }, flags: [] });
+    expect(pdf).toContain("No flags were raised for the drugs the safety knowledge base covers.");
+    expect(pdf).toContain("Not checked (not in the safety knowledge base):");
+    expect(pdf).toContain("zzzfakedrugol");
+    expect(pdf).not.toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
+  });
+
+  test("a record saved before this field existed prints as before", async () => {
+    const pdf = await draw({ summary: clean, flags: [] });
+    expect(pdf).toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
+  });
+
+  test("a damaged unrecognised list cannot break the document", async () => {
+    const pdf = await draw({ summary: { ...clean, unrecognised: [42, null, { x: 1 }, "ok"] }, flags: [] });
+    expect(pdf).toContain("Not checked (not in the safety knowledge base): ok");
+    expect(pdf).not.toMatch(/42|null|object/);
+  });
+});

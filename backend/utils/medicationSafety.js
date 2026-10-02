@@ -1,4 +1,4 @@
-const { ALLERGY_CLASSES, CONTRAINDICATIONS, DRUG_CLASSES } = require("../data/drugDatabase");
+const { ALLERGY_CLASSES, CONTRAINDICATIONS, DRUG_CLASSES, DOSE_GUIDE } = require("../data/drugDatabase");
 const { ALL_INTERACTIONS } = require("../data/interactions");
 const { containsPhrase, mentionsAffirmatively, tokenize, drugLabel } = require("./drugMatching");
 const { evaluateDosing } = require("./dosing");
@@ -15,6 +15,34 @@ const DUPLICATE_CLASSES = DRUG_CLASSES.filter((group) => !group.name.includes("R
 const MANUAL_GFR_TOLERANCE = 1.25;
 
 const labels = (drugs) => drugs.map(drugLabel).filter(Boolean);
+
+// Every drug or class name any of the checks can recognise. A prescribed drug that matches none of them was not checked at all,
+// and the result must say so: "no flag" for a drug the knowledge base has never heard of is not "safe".
+let knownTerms = null;
+function knownDrugTerms() {
+  if (!knownTerms) {
+    const terms = new Set();
+    for (const { a, b } of ALL_INTERACTIONS) terms.add(a).add(b);
+    for (const [allergen, members] of Object.entries(ALLERGY_CLASSES)) {
+      terms.add(allergen.replace(/_/g, " "));
+      members.forEach((member) => terms.add(member));
+    }
+    CONTRAINDICATIONS.forEach(({ drug }) => terms.add(drug));
+    DRUG_CLASSES.forEach(({ name, drugs }) => {
+      terms.add(name.toLowerCase());
+      drugs.forEach((drug) => terms.add(drug));
+    });
+    Object.keys(DOSE_GUIDE).forEach((drug) => terms.add(drug));
+    knownTerms = [...terms];
+  }
+  return knownTerms;
+}
+
+/** The prescribed drugs that none of the safety rules or dose limits know about. */
+function unrecognisedDrugs(drugs) {
+  const terms = knownDrugTerms();
+  return labels(drugs).filter((name) => !terms.some((term) => containsPhrase(name, term)));
+}
 const hasDrug = (names, term) => names.some((name) => containsPhrase(name, term));
 
 // Interactions involving at least one drug that is being newly prescribed.
@@ -146,6 +174,7 @@ function runSafetyCheck({ prescription, existingMeds = [], patient = {}, renal =
   dosing.flags.push(...checkRenalInput(renal));
 
   const allFlags = [...interactions, ...allergyFlags, ...contraindications, ...duplicates, ...dosing.flags];
+  const unrecognised = unrecognisedDrugs(prescription);
 
   return {
     interactions,
@@ -155,12 +184,15 @@ function runSafetyCheck({ prescription, existingMeds = [], patient = {}, renal =
     doseFlags: dosing.flags,
     dosing: dosing.rows,
     renal,
+    unrecognised,
     summary: {
       total: allFlags.length,
       critical: count(allFlags, "critical"),
       warning: count(allFlags, "warning"),
       info: count(allFlags, "info"),
-      safe: allFlags.length === 0,
+      unrecognised,
+      // no flags AND every drug was one the knowledge base could check
+      safe: allFlags.length === 0 && unrecognised.length === 0,
     },
     flags: allFlags.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)),
   };
@@ -171,5 +203,6 @@ module.exports = {
   checkAllergies,
   checkContraindications,
   checkDuplicateTherapy,
+  unrecognisedDrugs,
   runSafetyCheck,
 };

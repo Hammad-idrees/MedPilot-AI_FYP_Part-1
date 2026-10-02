@@ -11,7 +11,6 @@ module.exports = defineConfig({
   workers: 1,
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }], ["json", { outputFile: "results.json" }]],
-  globalSetup: require.resolve("./global-setup.js"),
   use: {
     baseURL: process.env.E2E_BASE_URL || "http://localhost:5173",
     trace: "retain-on-failure",

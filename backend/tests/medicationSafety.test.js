@@ -280,7 +280,7 @@ describe("duplicate therapy", () => {
 describe("runSafetyCheck", () => {
   test("a clean prescription is safe", () => {
     const result = runSafetyCheck({ prescription: [rx("Paracetamol", "500 mg")], patient: { allergies: "", chronicDiseases: "" } });
-    expect(result.summary).toEqual({ total: 0, critical: 0, warning: 0, info: 0, safe: true });
+    expect(result.summary).toEqual({ total: 0, critical: 0, warning: 0, info: 0, unrecognised: [], safe: true });
   });
 
   test("counts flags by severity and lists the most severe first", () => {
@@ -485,5 +485,46 @@ describe("knowledge base with class-wide rules", () => {
       expect(name).toBe(name.toLowerCase());
       expect(max).toBeGreaterThan(0);
     });
+  });
+});
+
+describe("drugs the knowledge base does not know (no flag is not 'safe')", () => {
+  const { unrecognisedDrugs } = require("../utils/medicationSafety");
+
+  test("a made-up drug is reported as not checked and the result is not marked safe", () => {
+    const result = runSafetyCheck({ prescription: [rx("Zzzfakedrugol", "10mg")], patient: {}, renal: {} });
+    expect(result.flags).toEqual([]);
+    expect(result.unrecognised).toEqual(["zzzfakedrugol"]);
+    expect(result.summary.unrecognised).toEqual(["zzzfakedrugol"]);
+    expect(result.summary.safe).toBe(false);
+  });
+
+  test("a drug the rules cover is not reported, and a clean result stays safe", () => {
+    const result = runSafetyCheck({ prescription: [rx("Amlodipine", "5mg")], patient: {}, renal: {} });
+    expect(result.unrecognised).toEqual([]);
+    expect(result.summary.safe).toBe(true);
+  });
+
+  test("a mix reports only the unknown one, and a brand name is recognised through its alias", () => {
+    expect(unrecognisedDrugs([rx("Panadol"), rx("Madeupmycin"), rx("Brufen")])).toEqual(["madeupmycin"]);
+  });
+
+  test("anything the knowledge base mentions anywhere counts as known: dose table, class list, allergy class, interaction pair, contraindication", () => {
+    const names = [
+      ...Object.keys(DOSE_GUIDE),
+      ...DRUG_CLASSES.flatMap((group) => group.drugs),
+      ...ALL_INTERACTIONS.flatMap((pair) => [pair.a, pair.b]),
+    ];
+    expect(unrecognisedDrugs(names.map((name) => rx(name)))).toEqual([]);
+  });
+
+  test("a flagged unknown drug neighbour does not hide the unknown drug", () => {
+    const result = runSafetyCheck({ prescription: [rx("Warfarin", "5mg"), rx("Ibuprofen", "400mg"), rx("Zzzfakedrugol")], existingMeds: [], patient: {}, renal: {} });
+    expect(result.summary.critical).toBeGreaterThan(0);
+    expect(result.unrecognised).toEqual(["zzzfakedrugol"]);
+  });
+
+  test("an empty or nameless entry is ignored rather than reported", () => {
+    expect(unrecognisedDrugs([{ drugName: "" }, {}, rx("  ")])).toEqual([]);
   });
 });
