@@ -1,50 +1,60 @@
 # MedPilot AI: handover
 
-Written 2026-10-01 for whoever continues the project towards FYP Mid-II. It covers what exists, how to run it, and
-everything that is still to do, in enough detail to start each item without asking the previous author. It replaces the
-first handover (phases 0-4); the phase numbers below continue that numbering.
+Written 2026-10-01 and brought up to date on 2026-10-02 (after merging the OCR work and finishing most of the earlier to-do list) for whoever continues the
+project towards FYP Mid-II. It covers what exists, how to run it, and what is still to do, in enough detail to start each item without asking the previous
+author. It replaces the first handover (phases 0-4); the phase numbers below continue that numbering.
 
-Reference document: *FYP Mid-I Report* (8 modules, use cases UC-01 to UC-18). OCR (Module 1) was deliberately left out
-of the work so far; it is listed in section 4 so nothing is lost.
+Reference document: *FYP Mid-I Report* (8 modules, use cases UC-01 to UC-18). All 8 modules now have working code; what is unproven is listed in section 1.
 
 ---
 
 ## 1. Where things stand
 
-Everything below is committed on branch `feat/phase0-phase2-foundations-labs` (based on `main`). It has **not** been
-pushed after the last commit, **never been built under Docker**, and **never run in CI**. First actions: push, open or
-update the PR, build the images (section 2), get CI green.
+Everything below is committed on branch `feat/phase0-phase2-foundations-labs`, which also contains the OCR work from `origin/latest/fyp2`
+(merged on 2026-10-02; the conflicting lab models were reconciled, see 6.2). Nothing from the commits after the merge has been pushed. The
+branch has **never been built under Docker** and **never run in CI**. First actions: push, open or update the PR, build the images (section 2),
+get CI green.
 
 ### Done
 
 | Phase | Area | Report module | What exists |
 |---|---|---|---|
 | 0-1 | Foundations | - | Dockerfiles and `docker-compose.yml`, GitHub Actions CI, `.env.example` files, README, test setups (Jest+Supertest, Vitest, pytest) |
-| 2 | Patient data | 2 | Vitals, lab entry with automatic flagging (age/sex-specific ranges) and trends, visit summaries, abnormal-results banner, duplicate-patient detection |
+| 2 | Patient data | 2 | Vitals, lab entry with automatic flagging (age/sex-specific ranges) and trends, visit summaries, abnormal-results banner, duplicate-patient detection, **patient height (BMI without typing)** |
 | 3 | Medication safety | 5 | Server-side interaction/allergy/contraindication/duplicate checks, renal and hepatic dosing, daily-maximum checks, save gate needing a written reason for critical flags, prescription PDF |
-| 4 | Predictive analytics | 4 | Three trained models (diabetes, heart, kidney) with explanations, guideline statuses, suggested next steps, assessment history, risk-ranked list |
-| 6 | Security and data protection | 8 | Audit log and viewer; AES-256-GCM field encryption; login lockout; rate limits; sessions with rotating refresh tokens; new roles (`LAB_ADMIN`, `RESEARCHER`, `STUDENT`); de-identified export; startup checks; TLS proxy profile; non-root containers. Design: `backend/docs/security.md` |
-| 7 | Alerts and follow-ups | 7 | Critical-lab, drug-conflict, high-risk and overdue-follow-up alerts to the assigned doctor; in-app bell and alerts page; follow-ups created from alerts or by hand; hourly overdue job |
-| 8 | Clinical decision support | 3 | Six clinical calculators; 10 curated treatment guidelines whose regimens run through the prescription safety check; 29 lab-pattern rules suggesting follow-up tests; diagnosis explainability and data minimisation for the external AI |
+| 4 | Predictive analytics | 4 | Three trained models (diabetes, heart, kidney) with explanations, guideline statuses, suggested next steps, assessment history, risk-ranked list, **what-if scenarios, per-patient throttle and cap** |
+| 6 | Security and data protection | 8 | Audit log and viewer (**with optional retention**); AES-256-GCM field encryption; login lockout; rate limits; sessions with rotating refresh tokens; roles (`LAB_ADMIN`, `RESEARCHER`, `STUDENT`, **now manageable in the admin edit and delete pages**); de-identified export; startup checks; TLS proxy profile; non-root containers; **shared-secret authentication for the risk-model and OCR services**. Design: `backend/docs/security.md` |
+| 7 | Alerts and follow-ups | 7 | Critical-lab, drug-conflict, high-risk and overdue-follow-up alerts; in-app bell and page; follow-ups from alerts, **saved diagnoses, risk results** or by hand; hourly overdue job that respects the hospital time zone |
+| 8 | Clinical decision support | 3 | Six clinical calculators; 10 curated treatment guidelines whose regimens run through the prescription safety check; 29 lab-pattern rules; diagnosis explainability and data minimisation for the external AI |
+| 9 | Advanced tools | 6 | **PubMed literature search** (page and a link on each differential), **guided clinical interview** (8 complaints, server-side red flags, fills the diagnosis form), **consultation-note PDF** |
+| 11 | Report digitalisation / OCR | 1 | Receptionist upload, PaddleOCR service, review and verify screen. **Verified results are saved as clinical `LabReport`s (`source: OCR`)**, so flagging, trends, alerts and risk scoring see them. Dockerfile and compose `ocr` profile |
+| 12 (part) | Hardening | - | Demo seed script, frontend lint cleared and blocking in CI, jest coverage thresholds, validation on the diagnosis and X-ray saves, defensive parsing of stored JSON, test-suite robustness |
 | before this work | Diagnosis and X-ray | 3, 6 | AI differential diagnosis (external LLM) and X-ray analysis (external MedGemma), patient management, role dashboards |
 
-Every phase had an independent code review, and phases 6 and 8 also a security or clinical-content review. Their valid
-findings are fixed. What was accepted or left is in section 6.
+Every phase up to 8 had an independent code review, and phases 6 and 8 also a security or clinical-content review. **Work added after the OCR merge
+(9, 10, 11 bridge, the hardening items) was developed test-first and checked by the full automated suites, but has not had an independent review.**
+What was accepted or left is in section 6.
 
 ### Verification status (what has and has not been proven)
 
-| Check | Result when the work stopped |
+Measured on 2026-10-02 after the last commit, against a throwaway PostgreSQL 18 on Windows:
+
+| Check | Result |
 |---|---|
-| Backend tests | 663 pass (Jest; the integration suites use a real Postgres) |
-| Python tests | 77 pass (they train models into a temporary folder; not re-run since phase 4) |
-| Frontend tests | 135 pass (Vitest) |
-| Frontend build | pass. Lint is clean on everything written in phases 6-8; about 26 older errors remain (6.4) |
-| Server smoke test | the real server process refused to start without keys, refused placeholder secrets in production, and served a login. Done once, in phase 6 |
-| **Docker images built** | **No.** The daemon was not running. `docker compose config` was valid in phase 1; the compose file changed a lot in phase 6 and has not been validated |
+| Backend tests | 1019 pass in 44 suites (Jest; the integration suites use a real Postgres, and all 19 migrations apply cleanly to an empty database) |
+| Backend coverage | 90.9% statements, 80.9% branches, 94.2% functions, 91.9% lines; thresholds in `package.json` fail CI below 85/75/88/85 |
+| Schema drift | none: `prisma migrate diff` from the migrated database to `schema.prisma` is empty |
+| Python tests | 90 pass for the risk engine (they train models into a temporary folder), 12 for the OCR service (engine stubbed) |
+| Frontend tests | 225 pass (Vitest), 14 consecutive full runs clean after the timeouts were raised (see 8) |
+| Frontend lint | 0 problems, and the CI step is blocking |
+| Frontend build | pass |
+| Compose file | parses with placeholder values, with and without the `ocr` profile; required secrets are required |
+| **Docker images built** | **No.** There is no Docker daemon on the machine used. The Dockerfiles (including the new OCR one) have never been built |
 | **TLS proxy profile** | **No.** Never started |
 | **CI run on GitHub** | **No** |
-| UI walked through in a browser | phases 2-4 only. **Nothing from phases 6-8 has been opened in a browser** (login refresh, audit page, alerts, calculators, guidelines, lab panel) |
-| Backend coverage | new code is well covered; whole-backend figure not re-measured since phase 4 (was about 65%, target 80%) |
+| **UI walked through in a browser** | **No, for anything from phases 6-12.** Component tests render the pages with mocked services; nobody has clicked through them against the running stack |
+| **OCR end to end** | **No.** The backend flow is tested with the OCR service stubbed; PaddleOCR was not installed on the machine used, so real reports have not been read in this environment |
+| **PubMed** | The proxy is tested with a stubbed `fetch`; it has been called against the real service only by accident (an early test leaked a real request), never deliberately |
 
 ---
 
@@ -76,7 +86,23 @@ cd frontend   && cp .env.example .env && npm install && npm run dev             
 ```
 
 Set `RISK_ENGINE_URL=http://localhost:8000` in `backend/.env`. On first start the API creates the system admin from
-`SYSTEM_ADMIN_*`, seeds the lab reference ranges, purges expired sessions and checks overdue follow-ups.
+`SYSTEM_ADMIN_*`, seeds the lab reference ranges, purges expired sessions (and, if `AUDIT_RETENTION_DAYS` is set, old audit rows) and checks overdue follow-ups.
+
+**Shared secrets between services (new).** The risk-model service and the OCR service refuse requests without a key. Generate one for each
+(`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) and set it on both sides: `ENGINE_API_KEY` (service) = `RISK_ENGINE_API_KEY` (API),
+`OCR_API_KEY` (service) = `OCR_SERVICE_API_KEY` (API). With Docker Compose put `ENGINE_API_KEY` (required) and `OCR_API_KEY` (only for the `ocr` profile) in `.env`.
+Without a key a service is open and logs a warning: acceptable only on a developer's machine.
+
+**Lab report OCR (new).** `cd ocr-service`, Python 3.10, `pip install -r requirements.txt`, `uvicorn app:app --port 8002`, or `docker compose --profile ocr up --build`
+(details in `ocr-service/README.md`). The API reaches it at `OCR_SERVICE_URL`.
+
+**Demo data (new).** `cd backend && npm run db:seed-demo` creates one account per working role and 14 fictional patients with vitals, flagged labs, a visit, a
+diagnosis, prescriptions and follow-ups (including a critical result that waits for a doctor and an overdue follow-up). It prints a random password once, or uses
+`DEMO_PASSWORD`. `-- --reset` rebuilds it, `-- --remove` deletes only what it created, and it refuses `NODE_ENV=production` without `--allow-production`.
+
+**Optional settings (new).** `APP_UTC_OFFSET_MINUTES=300` makes follow-ups turn overdue at Pakistan's local midnight (default UTC); `AUDIT_RETENTION_DAYS` (30 to 36500)
+deletes older audit rows daily; `NCBI_EMAIL` and `NCBI_API_KEY` raise PubMed's request limit; `RISK_ASSESS_MIN_INTERVAL_MS` and `RISK_ASSESS_MAX_STORED` tune the
+assessment throttle and cap.
 Existing data from before encryption existed: `node backend/scripts/encryptExistingData.js --dry-run`, then without the flag
 (back up first; details in `backend/docs/security.md`).
 
@@ -85,7 +111,8 @@ Existing data from before encryption existed: `node backend/scripts/encryptExist
 ```bash
 cd backend   && TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/medpilot_test npm test
 cd ai-engine && python -m pytest -q
-cd frontend  && npm test
+cd ocr-service && python -m pytest -q       # the OCR engine is stubbed; needs fastapi, httpx, pytest, numpy, opencv-python-headless
+cd frontend  && npm test && npm run lint
 ```
 
 - The backend integration tests **truncate tables** and refuse to run unless the database name contains `test`. Create that
@@ -93,6 +120,9 @@ cd frontend  && npm test
   the encryption, audit, session, role, alert and decision-support behaviour.
 - On Windows, a scoop Postgres has no running service. A throwaway instance on another port works:
   `initdb -D <dir> -U postgres --auth=trust`, then `pg_ctl -D <dir> -o "-p 5544" start`, then `createdb`. Stop it with `pg_ctl stop`.
+  **Do not start it from a shell tool that waits for its children** (Git Bash under an agent, for example): `pg_ctl start` keeps the shell attached, and when
+  that shell is killed Postgres crashes into a recovery loop it cannot leave. Start `postgres.exe -D <dir> -p 5544` from a detached process instead
+  (`Start-Process` in PowerShell); if it is already wedged, stop the `postgres` processes and start it again, it replays its log and keeps the data.
 - Backend tests run with `--runInBand` (they share one database). The first Vitest run is slow.
 - After any change to `schema.prisma`: create a migration **and** run `npx prisma generate`. `prisma migrate dev` refuses to run
   non-interactively and is wary of the drops in this schema's history, so migrations here were generated with
@@ -112,14 +142,17 @@ backend/   Express 5 + Prisma 5 + Postgres          docs: backend/docs/api-route
   middleware/                                        authMiddleware (sessions, roles), auditMiddleware, rateLimiters, validation, errors
   utils/                                             pure logic: labFlagging, guidelines, medicationSafety, dosing, drugMatching, renalFunction,
                                                      riskReport, engineResponse, duplicateDetection, calculators, treatmentPlan, labInterpretation,
-                                                     diagnosisExplainability, deidentify, auditEntry, startupChecks, authConfig
+                                                     diagnosisExplainability, deidentify, auditEntry, startupChecks, authConfig, pubmed, interview,
+                                                     consultationNote, pdfLayout, ocrLabMapping, localDay
   utils/encryption/                                  keyProvider, fieldCrypto, encryptedFields (what is encrypted), prismaEncryption (the client extension)
   data/                                              knowledge bases: referenceRanges, drugDatabase, renalRules, interactions, interventions,
-                                                     treatmentGuidelines, labPatterns
+                                                     treatmentGuidelines, labPatterns, interviewTrees, demoData
   scripts/encryptExistingData.js                     migration and key rotation for encrypted columns
-  prisma/schema.prisma, prisma/migrations/           18 models
+  scripts/seedDemo.js, database/seedDemo.js          demo accounts and fictional patients (npm run db:seed-demo)
+  prisma/schema.prisma, prisma/migrations/           20 models
   tests/                                             unit tests + *.integration.test.js (need TEST_DATABASE_URL); helpers/session.js signs test users in
 ai-engine/ FastAPI risk service (+ a stub /predict for the external diagnosis model)       docs: ai-engine/README.md
+ocr-service/ FastAPI + PaddleOCR lab-report reader, rule-based parser and catalogue                docs: ocr-service/README.md
 frontend/  React 19 + Vite + Tailwind 4 + Recharts
   src/features/<name>/   services + hooks + components per feature (auth, alerts, auditLog, decisionSupport, demo, research, ...)
   src/pages/doctor|receptionist|admin|auth|research|demo/
@@ -142,6 +175,11 @@ Feature to where to look:
 | Alerts and follow-ups | `alertService.js`, `followUpService.js`, `alertRoutes.js` | `features/alerts/*`, `pages/doctor/alerts` |
 | Calculators, guidelines, lab patterns | `decisionSupport*`, `utils/{calculators,treatmentPlan,labInterpretation}.js`, `data/{treatmentGuidelines,labPatterns}.js` | `features/decisionSupport/*`, `pages/doctor/decisionSupport/*` |
 | Diagnosis explainability | `clinicalDecisionSupportService.js`, `utils/diagnosisExplainability.js` | `ExplainabilityPanel` in the diagnosis results |
+| Literature search | `literatureService.js`, `utils/pubmed.js`, `literatureRoutes.js` | `features/literature`, `pages/doctor/literature`, a link in `DiagnosisCard` |
+| Guided interview | `data/interviewTrees.js`, `utils/interview.js`, the `/interviews` routes in `decisionSupportRoutes.js` | `features/interview`, `pages/doctor/interview`; fills the diagnosis form |
+| Consultation note PDF | `consultationNoteService.js`, `utils/consultationNote.js`, `consultationNotePdfService.js`, `utils/pdfLayout.js` (shared with the prescription PDF) | `ConsultationNoteButton` in the Vitals & Labs tab |
+| OCR of lab reports | `labReportService.js` (talks to `ocr-service/`), `utils/ocrLabMapping.js` (scan to clinical lab report), `LabDocument` models | `pages/receptionist/reportDigitalization/*`, `features/labReports` |
+| What-if scenarios | `riskAssessmentService.whatIf` | `WhatIfPanel` in the risk results |
 
 ### Conventions worth keeping
 
@@ -161,93 +199,70 @@ Feature to where to look:
 
 ## 4. Work still to do
 
-Sizes are rough: S under a day, M 2-4 days, L about a week or more. Order matters: see section 5.
+Sizes are rough: S under a day, M 2-4 days, L about a week or more. Items finished since the first version of this document were removed;
+`git log` has the detail.
 
-### 4.1 Advanced tools (Module 6, phase 9) - L
+### 4.1 Needs a decision or an input before it can be done
 
-1. **Literature search (UC-13), S/M.** Backend proxy to PubMed E-utilities with a fixed timeout and a small cache, a search page, and a "search this
-   diagnosis" button next to each differential. No key is needed at low volume; respect NCBI's 3 requests a second. Send only the doctor's search
-   text, never patient data. Put it behind the same per-user rate limit as the AI routes.
-2. **Guided clinical interview (UC-12), M.** A step-by-step question flow that turns answers into structured symptoms and fills the diagnosis form.
-   Rule-based question trees per complaint are recommended first (predictable, testable). The diagnosis form's `symptoms`, `vitals` and
-   `additionalNotes` fields are what to fill.
-3. **Consultation-note PDF, M.** Built from the visit, diagnosis and prescription. Reuse `services/prescriptionPdfService.js` (pdfkit, cell truncation,
-   shape-checked stored JSON). Stored diagnosis and prescription JSON is decrypted by the Prisma extension, so read it normally.
-4. **Non-Latin text in PDFs, S.** Standard PDF fonts print Urdu and other non-Latin names as `?`. Bundle a Unicode font (Noto) and shape
-   right-to-left text before calling the PDFs done; relevant for Pakistani patients. Applies to the prescription PDF already.
-5. **X-ray overlay, L, optional.** Today the external MedGemma returns text. Add a Grad-CAM heat-map in `ai-engine` using a chest X-ray classifier
-   (for example `torchxrayvision`) and overlay it in `frontend/.../xrayAnalysis/components/XrayViewer.jsx`. Heavy dependencies (PyTorch): check image
-   size and CPU time first; keep MedGemma for the written findings; label the output research-grade.
+1. **Non-Latin text in PDFs, S.** Standard PDF fonts print Urdu and other non-Latin names as `?`, in the prescription and the consultation note. The fix is to bundle a
+   Unicode font (Noto Sans / Noto Naskh Arabic) and shape right-to-left text. It was not done because it means adding a font file (a download, and a licence
+   to record); `utils/pdfLayout.js` is the single place to change (`safe()` and the font calls). pdfkit does not reorder right-to-left text by itself.
+2. **X-ray heat-map overlay, L, optional.** Grad-CAM in `ai-engine` with a chest X-ray classifier (for example `torchxrayvision`), overlaid in
+   `frontend/.../xrayAnalysis/components/XrayViewer.jsx`. PyTorch is a heavy dependency: check image size and CPU time first; keep MedGemma for the written findings;
+   label the output research-grade.
+3. **Clinical review, the largest open item for any claim of clinical use** (see 6.3). It now also covers `data/interviewTrees.js` (8 complaints and their
+   red-flag rules).
 
-### 4.2 Predictive analytics follow-ups (Module 4, phase 10) - S/M
+### 4.2 Verification that could not be done here
 
-- **Treatment outcome comparison** (in the report, not built). A "what if" panel that re-runs the model with modified inputs (BMI down, BP controlled)
-  through `POST /predict/risk` and shows the change in score. Label it illustrative, not a prediction of treatment effect.
-- **Height is not stored on patients.** Consider `Patient.heightCm` (forms, validators, migration, and the calculators' prefill) so BMI needs no typing.
-- **Cap or prune assessments per patient** and add a per-patient throttle.
-- **Model improvements if time allows:** a hypertension and dyslipidaemia model needs a dataset (NHANES). Calibration on local data is the most valuable thing.
-- **Authentication on the ai-engine** (shared-secret header) before it is exposed beyond localhost; pin dependency versions with hashes; hash-check model files.
-- **Follow-up buttons on risk and diagnosis results.** The follow-up API already accepts `sourceType` `risk` and `diagnosis`; the UI only offers "create from alert"
-  and a standalone form (`features/alerts/components/FollowUpForm.jsx` is reusable).
+- **Build and start the Docker images**, including the `tls` and `ocr` profiles. Expect surprises: the OCR image has never been built and PaddlePaddle wheels are
+  large; the frontend image is `nginx-unprivileged` on port 8080.
+- **Run CI on a pull request.** The workflow now also runs the OCR tests, validates the compose file, and treats lint as an error.
+- **Walk the new UI in a browser**: sign-in and token refresh after 15 minutes, the audit page, create/edit/delete for every role, alerts bell and page, follow-ups
+  (including the new buttons on saved diagnoses and risk results), calculators, guideline plans for a child, a pregnant woman and a penicillin-allergic patient, the lab panel,
+  literature search, the guided interview into the diagnosis form, the consultation-note download, the what-if panel, the OCR upload and verify screen with a real
+  scanned report.
+- **End-to-end test** (Playwright): login, patient, vitals/labs, alert appears, diagnosis, treatment plan, medication check, prescription PDF, risk assessment, OCR
+  upload. Not started; the demo seed (`npm run db:seed-demo`) provides the data it needs.
+- **Real PubMed**: try a few searches against the live service and check the 3 requests a second spacing with and without an API key.
 
-### 4.3 Report digitalisation / OCR (Module 1, UC-01, UC-02, phase 11) - L, excluded so far
+### 4.3 Report and process
 
-Not started, by decision. `pages/receptionist/reportDigitalization/ReceptionistOcrPage.jsx` is a **fake**: it waits 2.2 s and shows
-`buildDemoOcrResult()`; there is no backend route and no OCR engine. The data model is ready: write results as a `LabReport` with `source: "OCR"` and they
-flow into flagging, trends, alerts, lab interpretation and risk scoring automatically. Needed: an OCR engine (Tesseract or a cloud OCR), a parser from
-extracted text to (test, value, unit, reference range), a confirmation screen before saving, and mapping of test names to `testCode`
-(`data/referenceRanges.js`). Until it is built, hide the page or label it "demo". Receptionists can also enter labs only through the API today
-(there is no screen); the OCR confirmation screen could be that screen.
-
-### 4.4 Hardening, demo and report (phase 12) - M
-
-- **Build and start the Docker images once** (also the `tls` profile), fix what breaks, confirm CI passes on a pull request. The compose file now requires
-  `POSTGRES_PASSWORD`, `JWT_SECRET`, `DATA_ENCRYPTION_KEYS`, `BLIND_INDEX_KEY` and `SYSTEM_ADMIN_PASSWORD`; the frontend image is `nginx-unprivileged`
-  on port 8080 and proxies `/api`. CI's backend job sets `JWT_SECRET` only, which is enough because Jest runs with `NODE_ENV=test` and a built-in test key.
-- **Demo seed script** creating a user per role (including `LAB_ADMIN`, `RESEARCHER`, `STUDENT`), patients with realistic labs and a full demo path, and at least
-  one fictional patient with `isDemo = true` for the student role. The researcher export refuses to run below 10 patients (`RESEARCH_MIN_COHORT`), so the
-  seed needs at least that many. (During development this was done with throw-away scripts that were not kept.)
-- **Walk the new UI in a browser:** token refresh after 15 minutes, logout, the audit page, create-user cards for the new roles, alerts bell and page,
-  follow-ups, calculators (with and without a patient), guideline plans for a child, a pregnant woman and a penicillin-allergic patient, lab panel.
-- **End-to-end test** (Playwright): login, patient, vitals/labs, alert appears, diagnosis, treatment plan, medication check, prescription PDF, risk assessment.
-- **Raise backend coverage to 80%:** older code has few tests: `authService` create/update paths, `patientService`, admin user and stats routes,
-  `patientRecordService` (diagnosis and X-ray saves), `xrayController`, `clinicalDecisionSupportService` outside the diagnosis route.
-- **Fix frontend lint** (6.4), then make the CI lint step blocking (it is `continue-on-error`).
-- **Report updates for Mid-II:** the ER diagram must show the new tables (`Vitals`, `LabReport`, `LabResult`, `ReferenceRange`, `Visit`, `RiskAssessment`,
-  `AuditLog`, `Session`, `LoginFailure`, `Alert`, `FollowUp`, plus `PrescriptionRecord.safetyReview` and the `Patient` hash and `isDemo` columns); update the
-  sequence diagrams for sign-in with refresh, prescription safety, alerts, predictive assessment and treatment plans; describe the model cards and their
-  limits (6.1) and the security design honestly (what is and is not protected).
+- **Report updates for Mid-II:** the ER diagram must show the new tables (`Vitals`, `LabReport`, `LabResult`, `ReferenceRange`, `Visit`, `RiskAssessment`, `AuditLog`,
+  `Session`, `LoginFailure`, `Alert`, `FollowUp`, **`LabDocument`, `LabDocumentResult`**, plus `PrescriptionRecord.safetyReview` and the `Patient` hash, `isDemo` and
+  **`heightCm`** columns, and `LabDocument.clinicalReportId` linking a scan to its clinical report); update the sequence diagrams for sign-in with refresh, prescription safety,
+  alerts, predictive assessment, treatment plans and **OCR verification into the clinical record**; describe the model cards and their limits (6.1) and the security design
+  honestly (what is and is not protected).
 - **Dependency and secret review** before any demo on a shared network (`npm audit` reports advisories that were not triaged).
+- **Decide who reviews the pull request.** The work after the OCR merge has had no independent review.
 
-### 4.5 Left over from phases 6-8 (small, pick up when convenient)
+### 4.4 Smaller follow-ups
 
-- **Alert delivery:** in-app polling only. No email, push or server-sent events. A receptionist who enters a critical result gets `alerts.awaitingDoctor` or
-  `alerts.failed` in the API response (`createLabReport`) but there is no screen for it; consider a banner in the lab entry UI. There is no periodic job that
-  re-checks critical results that never got an alert (only the response reports a failure).
-- **Audit log:** nothing deletes old rows (decide a retention period and add a job). It lives in the same database as the data, so an administrator of that
-  database can edit it: ship it to write-once storage if that matters.
-- **Roles:** the admin create-user page creates the three new roles, but the admin edit and delete pages still list doctors and receptionists only.
-  `/api/admin/patients` (a read-only patient list for the system admin) returns name, CNIC and phone: decide if the admin should see that.
-- **Treatment guidelines:** content for 10 conditions only; the matcher is deliberately strict. Adding a condition means a data entry plus its aliases,
-  excludes and `appliesTo`, and the "all regimens are clear for a clean adult" test will tell you if the drug database disagrees with the guideline.
-- **Calculators:** the cardiovascular risk equations are not validated for Pakistani patients (the result says so). A South Asian-specific score
-  (QRISK or a WHO regional chart) would be better and needs sourced coefficients.
-- **Accessibility:** the calculator result live region mounts with its content, the explainability summary has no disclosure marker, and the new
-  navigation icons lack `aria-hidden`.
-- **Time zones:** follow-up due dates and "overdue" use UTC days. In Pakistan (UTC+5) a task becomes overdue at 05:00 local the next day.
+- **OCR results the registry does not know** (vitamin D, thyroid hormones other than TSH, and so on) stay on the scanned report only and do not raise alerts or feed risk scoring.
+  Adding a test means a reference range in `data/referenceRanges.js` and a mapping in `utils/ocrLabMapping.js` (its consistency test will check the unit).
+- **OCR files and text are stored unencrypted on disk and in `LabDocument.rawText`.** The clinical values that matter are in the encrypted-at-rest tables only as far as the existing
+  rules cover them (lab values are numeric and deliberately not encrypted, 6.4); the uploaded file under `backend/uploads/lab-reports/` and the OCR text are not. Decide whether
+  that is acceptable or encrypt them (`utils/encryption`).
+- **Model improvements if time allows:** a hypertension and dyslipidaemia model needs a dataset (NHANES). Calibration on local data is the most valuable thing.
+- **Pin the ai-engine and OCR dependencies with hashes** and hash-check model files.
+- **Alert delivery:** in-app polling only. No email, push or server-sent events. There is no periodic job that re-checks critical results that never got an alert (only the
+  response reports a failure; the OCR screen now shows it).
+- **Audit log:** it lives in the same database as the data, so an administrator of that database can edit it: ship it to write-once storage if that matters.
+- **`/api/admin/patients`** (a read-only patient list for the system admin) returns name, CNIC and phone: decide if the admin should see that.
+- **Treatment guidelines:** content for 10 conditions only; the matcher is deliberately strict. Adding a condition means a data entry plus its aliases, excludes and
+  `appliesTo`, and the "all regimens are clear for a clean adult" test will tell you if the drug database disagrees with the guideline.
+- **Calculators:** the cardiovascular risk equations are not validated for Pakistani patients (the result says so). A South Asian-specific score (QRISK or a WHO regional chart) would be better.
+- **Ownership failures on the record saves are reported as 400**, not 403, and patient records of unassigned patients answer with a 4xx that reveals the id exists (6.4).
 
 ---
 
-## 5. Suggested order and split
+## 5. Suggested order
 
 1. **Push, open or update the PR, build the Docker images, get CI green.** It will surface things; half a day.
-2. **Phase 9 advanced tools** (4.1): literature search and the PDF work first, the interview next, X-ray overlay last and only if time allows.
-3. **Phase 10** (4.2) is small and independent; the follow-up buttons can be done with phase 9.
-4. **OCR (4.3)** only if the supervisor still requires Module 1 for Mid-II; it is independent of everything above.
-5. **Phase 12** (4.4) during the last week, with the demo seed script and browser walk-through started early because they find bugs.
-
-A split that matches the earlier plan: one person on hardening, coverage and the report (4.4, 4.5); one on ML and AI-backed features (X-ray overlay, interview,
-4.2, OCR); one on clinical features (literature search, PDFs, getting clinical content reviewed).
+2. **Browser walk-through and a first end-to-end test** (4.2), started early because they find bugs. Use the demo seed.
+3. **Decide the open questions in 7**, above all clinical review and whether OCR files need encryption.
+4. **Unicode fonts** (4.1) once a font is chosen, then the report updates (4.3).
+5. **X-ray overlay** last and only if time allows.
 
 ---
 
@@ -264,8 +279,14 @@ A split that matches the earlier plan: one person on hardening, coverage and the
   reasons are in each model card (`GET /risk/cards`, `ai-engine/README.md`). Do not re-add them without re-checking the direction of their effect.
 - Everything shown next to a score (guideline status, dates, "assumed typical" lists, caveats) exists on purpose. Keep it.
 
-### 6.2 Earlier team work not merged into this branch
+### 6.2 Merged OCR work and earlier team work not merged
 
+**OCR (merged 2026-10-02).** `origin/latest/fyp2` (Hammad Idrees) added an OCR upload flow whose `LabReport` and `LabResult` models collided with the clinical ones on this
+branch. They were kept apart: the clinical models keep their names (alerts, flagging and risk read them), and the OCR intake models were renamed `LabDocument` and
+`LabDocumentResult` (his migration `20261001153955_add_lab_reports` was rewritten to create them, so **anyone who had applied the original needs `prisma migrate reset`**). His
+`/api/lab-reports` routes and response shapes are unchanged. Verifying a document now also writes the convertible rows as a clinical `LabReport` with `source: "OCR"`.
+
+**Not merged.**
 Remote branches `origin/feature/explainable-diagnosis` and `origin/fyp-new-module` contain a rule-based explainable-diagnosis module
 (`Medpilotai/backend/modules/explainable/{engine,rules,agent}.js`, by Abdullah) in an older folder layout. It was not integrated. The real diagnosis and
 X-ray AI code (Colab notebooks) is **not in any branch**; `ai-engine/README.md` documents the contract the backend expects (`AI_ENGINE_URL`,
@@ -294,14 +315,16 @@ X-ray AI code (Colab notebooks) is **not in any branch**; `ai-engine/README.md` 
 - Medication override reasons need only 5 characters; this is a prompt, not a real control.
 - 404 vs 403 on unassigned patients reveals which ids exist (alerts and follow-ups use 404 for foreign ids, which does not).
 - Prescription PDF: the original prescriber keeps access after a patient is reassigned; non-Latin text prints as `?`.
-- The patient-records `GET` parses stored JSON without a guard; corrupt legacy rows would return 500.
+- Ownership failures on the diagnosis, X-ray and prescription saves answer `400` (a `ValidationError`), not `403`, and a missing patient is a `400` too.
 - A reassigned patient's follow-ups and open alerts move to the new doctor; **acknowledged** alerts keep their acknowledgement.
+- The uploaded OCR file (`backend/uploads/lab-reports/`) and `LabDocument.rawText` are not encrypted; the OCR and risk services are protected by a shared secret, not by TLS between containers.
+- The audit retention job is off unless `AUDIT_RETENTION_DAYS` is set; any retention period is a policy decision nobody has made.
 - Docker Compose database traffic inside the network is unencrypted; the Postgres port is not published.
 
 ### 6.5 Code cleanliness
 
-- About 26 frontend ESLint errors predate this work (mostly `react-hooks/set-state-in-effect`, unused `motion` imports, components created during render in
-  `pages/receptionist/dashboard` and `pages/doctor/medicationSafety`, `AuthContext` exporting a hook next to a component). CI lint is non-blocking for this reason.
+- The frontend lint backlog is cleared and CI treats lint as an error. Two of the fixes are configuration rather than code: `<motion.div>` and `({ icon: Icon })` count as uses of their imports,
+  and `AuthContext.jsx` may export its provider and hook together.
 - `features/medicationSafety/hooks/usePatientMedications` calls an endpoint that does not exist (the page does not use it); delete or implement.
 - `pages/doctor/predictiveAnalytics/components/PaStepIndicator.jsx` is unused.
 - `docs/README-ARCHITECTURE.md` is older and does not describe the newer pages.
@@ -312,14 +335,17 @@ X-ray AI code (Colab notebooks) is **not in any branch**; `ai-engine/README.md` 
 ## 7. Decisions still open (need an owner)
 
 1. **Branch strategy.** Phases 6-8 went in as one commit on top of the earlier work. Is one pull request acceptable, or should the history be split by phase? (The migration names group naturally.)
-2. Is OCR (Module 1) required for Mid-II? It is the largest untouched module in the report.
+2. ~~Is OCR (Module 1) required for Mid-II?~~ It is built and connected to the clinical record; what is missing is a real end-to-end run (4.2).
 3. **What counts as "explainable AI" for the diagnosis model.** Phase 8 chose: show exactly what the external model was given and not given, plus the model's own evidence for and against. SHAP does not apply to an LLM. Confirm with the supervisor.
 4. **Who reviews the clinical content** (drug interactions, renal rules, guideline plans, lab patterns, calculators) before the demo? This is more content than before and the most important open item for any claim of clinical use.
 5. **Encryption keys.** Phase 6 used keys from environment variables behind a `keyProvider` interface; AWS KMS would be a new provider, not a rewrite. Is that acceptable for the demo, and where will the keys be backed up?
 6. Can the Colab AI services stay online for the demo, and who owns restarting the tunnels (free ngrok URLs change on restart)?
 7. **Alerts for patients with no assigned doctor** wait with no recipient until someone is assigned. Should an administrator or receptionist see them meanwhile?
-8. **Retention** for the audit log and for expired sessions (sessions are purged daily; the audit log is kept forever).
-9. **Research export threshold** (`RESEARCH_MIN_COHORT`, default 10) and what the researcher role should be allowed to see beyond the current de-identified dataset.
+8. **Retention** for the audit log (`AUDIT_RETENTION_DAYS`, off by default) and for expired sessions (purged daily). Who decides the period?
+H. **Should OCR uploads and OCR text be encrypted at rest?** The clinical lab values are not field-encrypted by design; the scanned file and its raw text contain the patient's name and
+    identifiers as printed by the laboratory (4.4).
+11. **Which time zone is the hospital in?** Set `APP_UTC_OFFSET_MINUTES` (300 for Pakistan). It decides when a follow-up is overdue.
+12. **Which clinician signs off the guided-interview questions and red flags** (`data/interviewTrees.js`)? They are curated teaching content like the guidelines.
 
 ## 8. Environment gotchas
 
@@ -330,4 +356,7 @@ X-ray AI code (Colab notebooks) is **not in any branch**; `ai-engine/README.md` 
 - Datasets are fetched from OpenML by `ai-engine/training/fetch_data.py`; the CSVs are committed, so training works offline.
 - Old `.env` files from before phase 6 lack the new variables: copy the new keys from `backend/.env.example`.
 - Existing access tokens from before phase 6 are refused (they have no session id): everyone signs in again after the upgrade.
+- New variables since phase 6: `ENGINE_API_KEY` / `RISK_ENGINE_API_KEY`, `OCR_API_KEY` / `OCR_SERVICE_API_KEY`, `OCR_SERVICE_URL`, `NCBI_*`, `AUDIT_RETENTION_DAYS`, `APP_UTC_OFFSET_MINUTES`; copy them from the `.env.example` files.
+- Docker Compose checks every service's variables even when its profile is off, so a variable cannot be marked required for an optional profile (that is why the OCR container, not compose, refuses to start without its key).
+- The frontend test suite renders heavy pages in parallel; vitest and Testing Library timeouts were raised (30 s and 10 s) after intermittent failures. If a test fails once and passes alone, suspect load before logic.
 - On Windows, Git Bash mangles backslashes and long heredocs in inline Python; put scripts in files. Line endings: the repo is checked out with CRLF in the working tree, so editing tools that match multi-line text should normalise first.
