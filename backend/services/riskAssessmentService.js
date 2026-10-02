@@ -3,7 +3,7 @@ const logger = require("../utils/logger");
 const { AppError, ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
 const { ageInYears } = require("../utils/labFlagging");
 const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids } = require("../utils/guidelines");
-const { buildConditions, topCategory } = require("../utils/riskReport");
+const { buildConditions, topCategory, probabilityCategory } = require("../utils/riskReport");
 const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineResponse");
 const { buildInputs } = require("./riskInputService");
 const alertService = require("./alertService");
@@ -140,6 +140,51 @@ async function scoreWithEngine(features) {
   return clean ? { available: true, data: clean } : { available: false, reason: "The risk engine returned an unexpected response" };
 }
 
+const WHAT_IF_DISCLAIMER =
+  "Illustrative only. This re-scores the same model with the values you changed, to show how sensitive the score is to them. " +
+  "It is not a forecast and not a prediction of what a treatment would do for this patient.";
+
+// Compares the patient's record as it is with the same record after the doctor's changes. Nothing is saved and
+// no alert is raised: it is a look at how the model reacts, never a result for the patient's record.
+async function whatIf(doctorUserId, patientId, changes) {
+  const patient = await loadAssignedPatient(doctorUserId, patientId);
+  const [base, scenario] = await Promise.all([buildInputs(patient), buildInputs(patient, changes)]);
+
+  const unchanged = Object.keys(changes).filter((key) => (key === "heightCm" ? base.heightCm === scenario.heightCm : base.features[key] === scenario.features[key]));
+  const [before, after] = await Promise.all([scoreWithEngine(base.features), scoreWithEngine(scenario.features)]);
+
+  const unavailable = !before.available ? before : !after.available ? after : null;
+  if (unavailable) {
+    return { available: false, reason: unavailable.reason, changes, unchanged, conditions: [], illustrative: true, disclaimer: WHAT_IF_DISCLAIMER };
+  }
+
+  const afterByCondition = new Map(after.data.results.filter((r) => r.status === "ok").map((r) => [r.condition, r]));
+  const conditions = before.data.results
+    .filter((r) => r.status === "ok" && afterByCondition.has(r.condition))
+    .map((r) => {
+      const next = afterByCondition.get(r.condition);
+      return {
+        key: r.condition,
+        label: r.label,
+        before: r.probability,
+        after: next.probability,
+        delta: Math.round((next.probability - r.probability) * 1e6) / 1e6,
+        beforeCategory: probabilityCategory(r.probability),
+        afterCategory: probabilityCategory(next.probability),
+      };
+    });
+
+  return {
+    available: true,
+    modelVersion: after.data.modelVersion,
+    changes,
+    unchanged,
+    conditions,
+    illustrative: true,
+    disclaimer: WHAT_IF_DISCLAIMER,
+  };
+}
+
 async function assess(doctorUserId, patientId, overrides = {}) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
   await enforceThrottle(patient.id);
@@ -256,4 +301,5 @@ async function modelCards() {
   return cards ? { available: true, cards } : { available: false, reason: "The risk engine returned an unexpected response", cards: {} };
 }
 
-module.exports = { getInputs, assess, history, cohort, modelCards };
+module.exports = {
+  whatIf, getInputs, assess, history, cohort, modelCards };

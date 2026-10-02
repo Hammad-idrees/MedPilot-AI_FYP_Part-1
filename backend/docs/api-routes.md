@@ -570,6 +570,18 @@ results only and `mlError` says why. The service's response is checked field by 
   - `interventions` are suggested next steps for the category; they are prompts, not orders.
   - Scores are written as `>99%` or `<1%` in text, never 0% or 100%. The assessment is stored for the history.
 
+#### `POST /api/predictive/patients/:patientId/what-if`
+
+- **Body**: `changes`, an object of at least one value to change, using the same names and limits as `overrides` above (`bmi`, `systolicBp`,
+  `diastolicBp`, `glucose`, `totalCholesterol`, `creatinine`, `urea`, `sodium`, `potassium`, `hemoglobin`, `exerciseAngina`, `heightCm`).
+  `null`, non-numbers, unknown names and out-of-range values are `400`. Age and sex always come from the patient.
+- Scores the patient's record as it is and again with the changes (two calls to the model service, behind the AI rate limit), and returns the
+  difference. **Nothing is saved and no alert is raised.** Models only: guideline statuses are not re-run.
+- **Success**: `200` `{ available, modelVersion, changes, unchanged, conditions: [{ key, label, before, after, delta, beforeCategory, afterCategory }], illustrative: true, disclaimer }`.
+  `unchanged` lists changes that did not alter anything the model sees (for example a value equal to the record). When the model service cannot be
+  used, `available` is `false` with a `reason` and no conditions: that is never presented as "no change".
+- The disclaimer states the result is illustrative, not a forecast and not a prediction of a treatment's effect.
+
 #### `GET /api/predictive/patients/:patientId/history`
 
 - **Success**: `200` — `{ assessments: [{ id, createdAt, topCategory, modelVersion, mlAvailable, conditions: [{ key, label, category, probability }] }] }`, newest first, at most 20.

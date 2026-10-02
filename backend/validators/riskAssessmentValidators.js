@@ -24,9 +24,8 @@ const YES_NO = ["exerciseAngina"];
 
 const patientIdParam = param("patientId").isInt({ min: 1, max: MAX_INT }).withMessage("patientId must be a positive integer");
 
-const overridesRule = body("overrides")
-  .optional({ values: "null" })
-  .custom((value) => {
+const overrideObject = (chain) =>
+  chain.custom((value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("overrides must be an object");
     const unknown = Object.keys(value).filter((key) => !OVERRIDABLE.includes(key));
     if (unknown.length) throw new Error(`These values cannot be overridden: ${unknown.join(", ")}`);
@@ -42,7 +41,17 @@ const overridesRule = body("overrides")
     return true;
   });
 
+const overridesRule = overrideObject(body("overrides").optional({ values: "null" }));
+
+// A scenario must change something, and every change must be a real number: null (meaning "use the record") is no change.
+const changesRule = overrideObject(body("changes")).custom((value) => {
+  if (Object.keys(value).length === 0) throw new Error("changes must name at least one value to change");
+  if (Object.values(value).some((v) => v === null)) throw new Error("changes cannot be null");
+  return true;
+});
+
 const patientScopedValidator = [patientIdParam];
 const assessValidator = [patientIdParam, overridesRule];
+const whatIfValidator = [patientIdParam, changesRule];
 
-module.exports = { patientScopedValidator, assessValidator, OVERRIDABLE };
+module.exports = { patientScopedValidator, assessValidator, whatIfValidator, OVERRIDABLE };

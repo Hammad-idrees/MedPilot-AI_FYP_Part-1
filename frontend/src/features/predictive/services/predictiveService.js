@@ -12,3 +12,6 @@ export const runAssessment = (token, patientId, overrides) =>
 export const fetchHistory = (token, patientId) => httpRequest(`${base}/patients/${patientId}/history`, { token });
 
 export const fetchModelCards = (token) => httpRequest(`${base}/models`, { token });
+
+export const runWhatIf = (token, patientId, changes) =>
+  httpRequest(`${base}/patients/${patientId}/what-if`, { method: "POST", token, body: { changes } });
