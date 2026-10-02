@@ -172,6 +172,37 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
     expect(verified.body.report.status).toBe("VERIFIED");
   });
 
+  test("when the OCR service is down staff are told to contact the administrator, without the internal address", async () => {
+    process.env.OCR_SERVICE_URL = "http://ocr-internal.example:8002";
+    global.fetch = jest.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    try {
+      const res = await request
+        .post("/api/lab-reports/extract")
+        .set(auth("reception"))
+        .field("patientId", String(ids.patient))
+        .attach("file", Buffer.from("%PDF-1.4 fake"), { filename: "cbc.pdf", contentType: "application/pdf" });
+      expect(res.status).toBe(502);
+      expect(res.body.message).toMatch(/administrator/i);
+      expect(res.body.message).not.toMatch(/http|ocr-internal|8002|localhost/i);
+    } finally {
+      delete process.env.OCR_SERVICE_URL;
+    }
+  });
+
+  test("an OCR service that refuses the key is reported as a set-up problem, not as the service's own words", async () => {
+    global.fetch = jest.fn(async () => ({ ok: false, status: 401, json: async () => ({ detail: "Missing or invalid OCR service key" }) }));
+    const res = await request
+      .post("/api/lab-reports/extract")
+      .set(auth("reception"))
+      .field("patientId", String(ids.patient))
+      .attach("file", Buffer.from("%PDF-1.4 fake"), { filename: "cbc.pdf", contentType: "application/pdf" });
+    expect(res.status).toBe(502);
+    expect(res.body.message).toMatch(/administrator/i);
+    expect(res.body.message).not.toMatch(/key/i);
+  });
+
   test("sends the shared key to the OCR service on both calls when one is configured", async () => {
     process.env.OCR_SERVICE_API_KEY = "ocr-shared-secret";
     try {

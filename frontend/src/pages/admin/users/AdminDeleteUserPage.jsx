@@ -83,7 +83,7 @@ export function AdminDeleteUserPage() {
               </div>
               <div className="mt-1 text-xl font-bold text-(--text)">Delete user</div>
               <div className="mt-2 max-w-2xl text-sm text-(--muted)">
-                Remove doctor or receptionist accounts. This action is sensitive
+                Remove staff and student accounts. This action is sensitive
                 and may be blocked if user records are still referenced.
               </div>
             </div>

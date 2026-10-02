@@ -131,6 +131,27 @@ describeDb("patient height feeds BMI and the calculators (integration)", () => {
       }
     });
 
+    test("says where the height came from, so the screen can show it", async () => {
+      const recorded = await assignedPatient({ heightCm: 180, weight: 81 });
+      expect((await inputs(recorded)).provenance.heightCm).toMatchObject({ source: "patient" });
+
+      const none = await assignedPatient({ weight: 81 });
+      expect((await inputs(none)).provenance.heightCm).toBeUndefined();
+    });
+
+    test("an older patient whose height was only ever typed is labelled as entered by a doctor", async () => {
+      const id = await assignedPatient({ weight: 81 });
+      process.env.RISK_ASSESS_MIN_INTERVAL_MS = "0";
+      try {
+        await request.post(`/api/predictive/patients/${id}/assess`).set(auth("doctor")).send({ overrides: { heightCm: 170 } });
+      } finally {
+        delete process.env.RISK_ASSESS_MIN_INTERVAL_MS;
+      }
+      const after = await inputs(id);
+      expect(after.heightCm).toBe(170);
+      expect(after.provenance.heightCm).toMatchObject({ source: "clinician" });
+    });
+
     test("without any height there is no BMI, and no invented one", async () => {
       const id = await assignedPatient({ weight: 81 });
       const result = await inputs(id);

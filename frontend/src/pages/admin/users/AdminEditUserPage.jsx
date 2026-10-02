@@ -258,7 +258,7 @@ export function AdminEditUserPage() {
                 Edit user details
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
-                Select a doctor or receptionist and update their information.
+                Select an account and update its information.
               </p>
             </div>
             <div className="flex gap-2">

@@ -5,7 +5,7 @@ const { seedReferenceRanges } = require("./database/seedReferenceRanges");
 const { purgeStaleSessions } = require("./services/sessionService");
 const { raiseOverdueFollowUps } = require("./services/followUpService");
 const { purgeExpiredAuditLogs } = require("./services/auditLogService");
-require("dotenv").config();
+require("./utils/loadEnv").loadEnv();
 const { assertSafeConfig } = require("./utils/startupChecks");
 
 const PORT = process.env.PORT || 5000;

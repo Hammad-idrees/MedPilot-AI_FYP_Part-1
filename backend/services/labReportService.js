@@ -40,14 +40,17 @@ async function callOcr(endpoint, init) {
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
       throw new AppError("OCR service timed out while reading the report. Try a smaller or clearer file.", 504);
     }
-    throw new AppError(
-      `OCR service is not reachable at ${ocrBaseUrl()}. Start it from the ocr-service folder (see ocr-service/README.md).`,
-      502,
-    );
+    // The address stays in the server log: staff only need to know whom to ask, not where the service lives.
+    logger.warn("ocr: service not reachable", { url, message: error?.message });
+    throw new AppError("The OCR service is not available right now. Ask your administrator to start it, then try again.", 502);
   }
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
+    if (response.status === 401) {
+      logger.error("ocr: the service refused this server's key (check OCR_SERVICE_API_KEY and OCR_API_KEY)", { url });
+      throw new AppError("The OCR service is not set up correctly. Ask your administrator to check its configuration.", 502);
+    }
     const detail = typeof data?.detail === "string" ? data.detail : `OCR service returned ${response.status}`;
     if (response.status === 400 || response.status === 413) throw new ValidationError(detail);
     logger.warn("ocr: upstream error", { url, status: response.status, data });

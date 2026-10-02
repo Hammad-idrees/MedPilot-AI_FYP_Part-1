@@ -10,7 +10,7 @@
  * BACK UP THE DATABASE FIRST, and try it on a copy before production. Keep the old key in
  * DATA_ENCRYPTION_KEYS until a --rotate run has finished.
  */
-require("dotenv").config();
+require("../utils/loadEnv").loadEnv();
 const { basePrisma } = require("../utils/prisma");
 const { ENCRYPTED_FIELDS, BLIND_INDEXES } = require("../utils/encryption/encryptedFields");
 const { encryptString, decryptString, isEncrypted, keyIdOf, blindIndex } = require("../utils/encryption/fieldCrypto");

@@ -10,7 +10,7 @@
  * Refuses to run when NODE_ENV=production unless --allow-production is given (a throwaway demo deployment only).
  * Needs the same environment as the API: DATABASE_URL, DATA_ENCRYPTION_KEYS and BLIND_INDEX_KEY.
  */
-require("dotenv").config();
+require("../utils/loadEnv").loadEnv();
 const crypto = require("crypto");
 const prisma = require("../utils/prisma");
 const { seedDemo, removeDemoData } = require("../database/seedDemo");

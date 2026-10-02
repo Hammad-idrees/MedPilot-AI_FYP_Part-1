@@ -16,7 +16,6 @@ const { tokenFor } = require("./helpers/session");
 
 const mlOk = (condition, probability) => ({
   condition,
-  label: condition,
   status: "ok",
   probability,
   prevalence: 0.3,
@@ -108,6 +107,15 @@ describeDb("what-if risk scenarios (integration)", () => {
     expect(diabetes.delta).toBeCloseTo(-0.4, 5);
     expect(diabetes).toMatchObject({ beforeCategory: "high", afterCategory: "medium" });
     expect(engineCalls).toHaveLength(2);
+  });
+
+  test("names each condition from the condition table, as the assessment does (the engine sends no label)", async () => {
+    const res = await whatIf({ glucose: 100 });
+    expect(res.body.conditions.map((c) => [c.key, c.label])).toEqual([
+      ["diabetes", "Type 2 diabetes"],
+      ["heart", "Heart disease"],
+      ["kidney", "Chronic kidney disease"],
+    ]);
   });
 
   test("conditions the changes do not move show a zero difference", async () => {

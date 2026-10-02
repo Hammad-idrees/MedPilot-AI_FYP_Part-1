@@ -110,6 +110,9 @@ async function buildInputs(patient, overrides = {}) {
   const weight = vitals.weight?.value ?? patient.weight ?? null;
   // Typed for this assessment, else the patient's record, else the last height a doctor typed (older patients).
   const heightCm = overrides.heightCm ?? patient.heightCm ?? savedHeight;
+  if (heightCm != null) {
+    provenance.heightCm = { source: overrides.heightCm != null ? "clinician" : patient.heightCm != null ? "patient" : "clinician", date: null };
+  }
   if (weight && heightCm) set("bmi", Math.round((weight / (heightCm / 100) ** 2) * 10) / 10, "derived");
 
   Object.entries(overrides).forEach(([name, value]) => {

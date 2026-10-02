@@ -3,7 +3,7 @@ const logger = require("../utils/logger");
 const { AppError, ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
 const { ageInYears } = require("../utils/labFlagging");
 const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids } = require("../utils/guidelines");
-const { buildConditions, topCategory, probabilityCategory } = require("../utils/riskReport");
+const { CONDITIONS, buildConditions, topCategory, probabilityCategory } = require("../utils/riskReport");
 const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineResponse");
 const { buildInputs } = require("./riskInputService");
 const alertService = require("./alertService");
@@ -165,7 +165,7 @@ async function whatIf(doctorUserId, patientId, changes) {
       const next = afterByCondition.get(r.condition);
       return {
         key: r.condition,
-        label: r.label,
+        label: CONDITIONS.find((c) => c.ml === r.condition)?.label ?? r.condition,
         before: r.probability,
         after: next.probability,
         delta: Math.round((next.probability - r.probability) * 1e6) / 1e6,
