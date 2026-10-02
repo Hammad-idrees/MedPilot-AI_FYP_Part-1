@@ -1,9 +1,13 @@
 const { test, expect } = require("./fixtures");
 const path = require("node:path");
+const { pdfSource, actualText } = require("./pdf");
 
 const fixture = (name) => path.join(__dirname, "..", "fixtures", name);
 // a CNIC and phone that differ on every run, so reruns never collide with earlier patients
 const stamp = () => String(Date.now()).slice(-12).padStart(12, "0");
+// the duplicate check compares letters only, so a per-run tag has to be made of letters
+const letterTag = () => stamp().slice(-6).replace(/\d/g, (d) => "abcdefghij"[d]);
+const unique = (base) => `${base} ${letterTag()}`;
 const identity = () => {
   const s = stamp();
   return { cnic: `${s.slice(0, 5)}-${s.slice(5, 12)}-${s.slice(11, 12)}`, phone: `03${s.slice(2, 11)}` };
@@ -36,18 +40,18 @@ test.describe("receptionist: registering patients", () => {
   test("a patient is registered with a height, and a second patient with the same CNIC is refused", async ({ as }) => {
     const page = await as("receptionist");
     const ids = identity();
-    await registerPatient(page, { name: "Hira Test Registrant", ...ids });
+    await registerPatient(page, { name: unique("Hira Registrant"), ...ids });
     await expect(page.getByText(/created|success|saved/i).first()).toBeVisible({ timeout: 20_000 });
 
     // the same CNIC typed without dashes is still the same person
-    await registerPatient(page, { name: "Hira Duplicate Attempt", ...ids, cnic: ids.cnic.replaceAll("-", "") });
+    await registerPatient(page, { name: unique("Hira Duplicate"), ...ids, cnic: ids.cnic.replaceAll("-", "") });
     await expect(page.getByText(/already|duplicate|exists|same CNIC/i).first()).toBeVisible({ timeout: 20_000 });
   });
 
   test("an obviously invalid CNIC or phone number is rejected before anything is saved", async ({ as }) => {
     const page = await as("receptionist");
     const ids = identity();
-    await registerPatient(page, { name: "Bad Numbers Test", ...ids, cnic: "123", phone: "abc" });
+    await registerPatient(page, { name: unique("Bad Numbers"), ...ids, cnic: "123", phone: "abc" });
     await expect(page.getByText(/invalid|valid|must|digits|format/i).first()).toBeVisible({ timeout: 15_000 });
   });
 });
@@ -55,7 +59,7 @@ test.describe("receptionist: registering patients", () => {
 test.describe("an Urdu name travels through the whole system and into the PDFs", () => {
   test("registered by the receptionist, assigned to the doctor, and printed correctly in the consultation note", async ({ as }) => {
     const urdu = "فاطمہ بی بی";
-    const full = `${urdu} T${String(Date.now()).slice(-6)}`;
+    const full = unique(urdu);
     const ids = identity();
 
     const reception = await as("receptionist");
@@ -89,7 +93,7 @@ test.describe("an Urdu name travels through the whole system and into the PDFs",
     });
     expect(saved.status()).toBeLessThan(300);
     await doctor.reload();
-    await doctor.getByRole("button", { name: new RegExp(urdu) }).click();
+    await doctor.getByRole("button", { name: full }).click();
     await expect(doctor.getByRole("heading", { name: full, level: 2 })).toBeVisible();
     await doctor.getByRole("button", { name: "Vitals & Labs" }).click();
 
@@ -101,11 +105,11 @@ test.describe("an Urdu name travels through the whole system and into the PDFs",
     const pdf = Buffer.concat(chunks);
 
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    const content = pdfSource(pdf);
     // the Urdu name needed the bundled Naskh font; with the old code it printed as question marks and embedded nothing
-    expect(pdf.toString("latin1")).toMatch(/NotoNaskhArabic/);
+    expect(content).toMatch(/NotoNaskhArabic/);
     // and the tagged text holds the real letters (ActualText, UTF-16BE)
-    const utf16 = Buffer.from(urdu.split(" ")[0], "utf16le").swap16().toString("latin1");
-    expect(pdf.toString("latin1")).toContain(utf16);
+    expect(content).toContain(actualText(urdu.split(" ")[0]));
   });
 });
 
