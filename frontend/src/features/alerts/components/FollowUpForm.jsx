@@ -11,10 +11,11 @@ const inDaysIso = (days) => new Date(Date.now() + days * 86_400_000).toISOString
  * @param {{id:number, fullName?:string}} [fixedPatient] set when the follow-up is about a known patient (from an alert)
  * @param {Array<{id:number, fullName:string}>} [patients] choices when no patient is fixed
  * @param {{sourceType:string, sourceId:number}} [source] what the follow-up came from
+ * @param {string} [initialTask] suggested wording the doctor can edit
  */
-export function FollowUpForm({ fixedPatient, patients = [], source, busy, onSubmit, onCancel }) {
+export function FollowUpForm({ fixedPatient, patients = [], source, initialTask = "", busy, onSubmit, onCancel }) {
   const [patientId, setPatientId] = useState(fixedPatient?.id ?? "");
-  const [task, setTask] = useState("");
+  const [task, setTask] = useState(initialTask);
   const [dueDate, setDueDate] = useState(inDaysIso(7));
 
   const trimmed = task.trim();

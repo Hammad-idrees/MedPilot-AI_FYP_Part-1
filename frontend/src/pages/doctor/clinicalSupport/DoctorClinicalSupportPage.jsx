@@ -20,7 +20,7 @@ export function DoctorClinicalSupportPage() {
     refresh,
   } = useMyAssignedPatients();
   const { support, isLoading: running, error, runDiagnosis, reset } = useRunClinicalDiagnosis();
-  const { save: saveDiag, saving: savingDiag, saved: savedDiag, error: saveError, reset: resetSave } = useSaveDiagnosis();
+  const { save: saveDiag, saving: savingDiag, saved: savedDiag, reportId: savedReportId, error: saveError, reset: resetSave } = useSaveDiagnosis();
 
   // The guided interview hands over what it collected through router state.
   const prefill = useLocation().state?.interview;
@@ -131,9 +131,11 @@ export function DoctorClinicalSupportPage() {
             error={error}
             support={support}
             patientId={patientId}
+            patientName={selectedPatient?.fullName}
             onSave={handleSaveDiagnosis}
             saving={savingDiag}
             saved={savedDiag}
+            savedReportId={savedReportId}
             saveError={saveError}
           />
         </div>

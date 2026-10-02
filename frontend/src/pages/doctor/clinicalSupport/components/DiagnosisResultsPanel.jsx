@@ -6,6 +6,7 @@ import { UrgentFlagsCard } from "./UrgentFlagsCard";
 import { WorkupCard } from "./WorkupCard";
 import { ExplainabilityPanel } from "../../../../features/decisionSupport/components/ExplainabilityPanel";
 import { LabInterpretationPanel } from "../../../../features/decisionSupport/components/LabInterpretationPanel";
+import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
 
 function EmptyState() {
   return (
@@ -110,7 +111,7 @@ function MedSafetyCta({ patientId }) {
   );
 }
 
-export function DiagnosisResultsPanel({ running, error, support, patientId, onSave, saving, saved, saveError }) {
+export function DiagnosisResultsPanel({ running, error, support, patientId, patientName, onSave, saving, saved, savedReportId, saveError }) {
   if (running) return <LoadingState />;
   if (error) {
     return (
@@ -164,6 +165,13 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, onSa
       {saveError && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">{saveError}</p>
       )}
+      {saved && savedReportId ? (
+        <FollowUpAction
+          patient={{ id: Number(patientId), fullName: patientName }}
+          source={{ sourceType: "diagnosis", sourceId: savedReportId }}
+          initialTask={support.differentials?.[0]?.diagnosis ? `Follow up: ${support.differentials[0].diagnosis}` : ""}
+        />
+      ) : null}
 
       <StatsStrip support={support} />
 

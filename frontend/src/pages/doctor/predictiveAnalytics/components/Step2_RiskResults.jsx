@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CategoryBadge, DriverBars, Panel, ScoreBar } from "./riskUi";
 import { CATEGORY_META, bySeverity, formatDate } from "./riskFormat";
+import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
 
 function GuidelineBox({ guideline }) {
   if (!guideline) return null;
@@ -83,8 +84,9 @@ function ConditionCard({ condition }) {
   );
 }
 
-export function Step2_RiskResults({ assessment, onBack, onNext }) {
+export function Step2_RiskResults({ assessment, patient, onBack, onNext }) {
   const conditions = [...assessment.conditions].sort(bySeverity);
+  const highest = conditions.find((c) => c.category === "high") ?? conditions[0];
 
   return (
     <div className="space-y-5">
@@ -118,6 +120,12 @@ export function Step2_RiskResults({ assessment, onBack, onNext }) {
       )}
 
       <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs text-slate-600">{assessment.disclaimer}</p>
+
+      <FollowUpAction
+        patient={patient ?? { id: assessment.patientId }}
+        source={{ sourceType: "risk", sourceId: assessment.id }}
+        initialTask={highest ? `Review ${highest.label} risk` : ""}
+      />
 
       <div className="flex items-center justify-between pt-1">
         <button type="button" onClick={onBack} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">

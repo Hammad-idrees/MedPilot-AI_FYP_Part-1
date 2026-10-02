@@ -121,7 +121,7 @@ export default function DoctorPredictiveAnalyticsPage() {
           />
         )}
 
-        {visibleStep === 2 && <Step2_RiskResults assessment={assessment} onBack={() => setStep(1)} onNext={() => setStep(3)} />}
+        {visibleStep === 2 && <Step2_RiskResults assessment={assessment} patient={assessedPatient} onBack={() => setStep(1)} onNext={() => setStep(3)} />}
 
         {visibleStep === 3 && (
           <Step3_Intervention
