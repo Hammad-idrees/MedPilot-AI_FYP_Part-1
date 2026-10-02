@@ -13,7 +13,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py auth.py lab_parser.py test_catalog.py ./
 
 # The OCR models (about 15 MB) download on first start into the home folder; the compose file keeps them in a volume.
-RUN useradd --create-home app && chown -R app:app /app
+# The models folder must exist in the image owned by app: a new named volume copies its owner from here, and without it the volume is root-owned and the download fails.
+RUN useradd --create-home app && mkdir -p /home/app/.paddleocr && chown -R app:app /app /home/app/.paddleocr
 USER app
 
 EXPOSE 8002
