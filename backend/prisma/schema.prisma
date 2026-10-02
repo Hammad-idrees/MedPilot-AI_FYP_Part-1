@@ -105,6 +105,8 @@ model Patient {
   isDemo             Boolean  @default(false)
   bloodGroup         String
   weight             Float?
+  // standing height in centimetres; lets BMI be derived without typing it for every assessment
+  heightCm           Float?
   allergies          String?
   chronicDiseases    String?
   currentMedications String?

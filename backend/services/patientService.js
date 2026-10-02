@@ -69,6 +69,10 @@ async function createPatient(receptionistUserId, payload) {
         payload.weight != null && payload.weight !== ""
           ? Number(payload.weight)
           : null,
+      heightCm:
+        payload.heightCm != null && payload.heightCm !== ""
+          ? Number(payload.heightCm)
+          : null,
       allergies: payload.allergies || null,
       chronicDiseases: payload.chronicDiseases || null,
       currentMedications: Array.isArray(payload.currentMedications)
@@ -98,6 +102,7 @@ async function getPatientById(patientId) {
       cnic: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       allergies: true,
       chronicDiseases: true,
       currentMedications: true,
@@ -145,6 +150,10 @@ async function updatePatient(_receptionistUserId, patientId, payload) {
       weight:
         payload.weight != null && payload.weight !== ""
           ? Number(payload.weight)
+          : null,
+      heightCm:
+        payload.heightCm != null && payload.heightCm !== ""
+          ? Number(payload.heightCm)
           : null,
       allergies: payload.allergies || null,
       chronicDiseases: payload.chronicDiseases || null,
@@ -218,6 +227,7 @@ async function listPatients() {
       gender: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       assignedDoctorId: true,
       assignedDoctor: {
         select: { id: true, fullName: true },
@@ -246,6 +256,7 @@ async function listAssignedPatientsForDoctor(doctorUserId) {
       cnic: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       allergies: true,
       chronicDiseases: true,
       currentMedications: true,

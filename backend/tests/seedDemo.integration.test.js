@@ -82,6 +82,11 @@ describeDb("demo data seed (integration)", () => {
       expect(summary.patients).toBe(patients.length);
     });
 
+    test("most patients have a recorded height, so BMI needs no typing", async () => {
+      const withHeight = (await demoPatients()).filter((p) => p.heightCm != null);
+      expect(withHeight.length).toBeGreaterThanOrEqual(8);
+    });
+
     test("patient text is stored encrypted, like real data", async () => {
       const [raw] = await prisma.$queryRawUnsafe('SELECT "fullName", "cnic" FROM "Patient" ORDER BY id LIMIT 1');
       expect(raw.fullName).toMatch(/^enc:|^v\d+:/);

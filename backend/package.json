@@ -51,6 +51,14 @@
       "routes/**/*.js",
       "data/**/*.js"
     ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 85,
+        "branches": 75,
+        "functions": 88,
+        "lines": 85
+      }
+    },
     "testTimeout": 60000
   }
 }

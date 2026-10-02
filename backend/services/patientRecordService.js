@@ -135,7 +135,7 @@ async function getPatientRecords(doctorUserId, patientId) {
       where: { id: Number(patientId) },
       select: {
         id: true, fullName: true, dateOfBirth: true, gender: true,
-        phoneNumber: true, cnic: true, bloodGroup: true, weight: true,
+        phoneNumber: true, cnic: true, bloodGroup: true, weight: true, heightCm: true,
         allergies: true, chronicDiseases: true, currentMedications: true,
         createdAt: true,
       },

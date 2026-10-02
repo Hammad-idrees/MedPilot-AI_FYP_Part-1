@@ -15,6 +15,10 @@ const createPatientValidator = [
     .optional({ values: "falsy" })
     .isFloat({ min: 0.1, max: 700 })
     .withMessage("Weight must be a number between 0.1 and 700 kg"),
+  body("heightCm")
+    .optional({ values: "falsy" })
+    .isFloat({ min: 50, max: 260 })
+    .withMessage("Height must be a number between 50 and 260 cm"),
   body("allergies")
     .optional()
     .isString()
@@ -58,6 +62,10 @@ const updatePatientValidator = [
     .optional({ values: "falsy" })
     .isFloat({ min: 0.1, max: 700 })
     .withMessage("Weight must be a number between 0.1 and 700 kg"),
+  body("heightCm")
+    .optional({ values: "falsy" })
+    .isFloat({ min: 50, max: 260 })
+    .withMessage("Height must be a number between 50 and 260 cm"),
   body("allergies")
     .optional()
     .isString()

@@ -15,6 +15,7 @@ async function loadPatientForDoctor(doctorUserId, patientId) {
       dateOfBirth: true,
       gender: true,
       weight: true,
+      heightCm: true,
       allergies: true,
       chronicDiseases: true,
       currentMedications: true,

@@ -15,7 +15,7 @@ const drug = (drugName, dose, frequency, duration = "30 days") => ({ drugName, d
 // assigned: false leaves the patient without a doctor, so a critical result has nobody to alert yet.
 const PATIENTS = [
   {
-    fullName: "Ayesha Siddiqui", born: "1973-04-12", gender: "FEMALE", bloodGroup: "B+", weight: 78,
+    fullName: "Ayesha Siddiqui", heightCm: 160, born: "1973-04-12", gender: "FEMALE", bloodGroup: "B+", weight: 78,
     chronicDiseases: "Type 2 diabetes, hypertension", currentMedications: "Metformin 500 mg",
     vitals: [{ ago: 14, systolicBp: 148, diastolicBp: 92, heartRate: 82, weightKg: 78 }, { ago: 2, systolicBp: 142, diastolicBp: 90, heartRate: 80, glucoseMgDl: 172 }],
     labs: [{ ago: 10, labName: "City Lab", results: [{ testCode: "GLU_F", value: 168 }, { testCode: "HBA1C", value: 8.1 }, { testCode: "CREAT", value: 0.9 }, { testCode: "CHOL", value: 232 }, { testCode: "LDL", value: 148 }] }],
@@ -24,7 +24,7 @@ const PATIENTS = [
     followUp: { task: "Repeat HbA1c and review control", inDays: 60 },
   },
   {
-    fullName: "Muhammad Imran", born: "1964-09-03", gender: "MALE", bloodGroup: "O+", weight: 84,
+    fullName: "Muhammad Imran", heightCm: 172, born: "1964-09-03", gender: "MALE", bloodGroup: "O+", weight: 84,
     chronicDiseases: "Hypertension, chronic kidney disease", currentMedications: "Lisinopril 10 mg",
     vitals: [{ ago: 5, systolicBp: 162, diastolicBp: 100, heartRate: 78 }],
     labs: [{ ago: 6, labName: "City Lab", results: [{ testCode: "CREAT", value: 2.4 }, { testCode: "K", value: 5.9 }, { testCode: "HB", value: 10.2 }, { testCode: "BUN", value: 38 }] }],
@@ -32,14 +32,14 @@ const PATIENTS = [
     followUp: { task: "Repeat creatinine and potassium", inDays: -2 },
   },
   {
-    fullName: "Fatima Noor", born: "1991-01-22", gender: "FEMALE", bloodGroup: "A+", weight: 58,
+    fullName: "Fatima Noor", heightCm: 158, born: "1991-01-22", gender: "FEMALE", bloodGroup: "A+", weight: 58,
     chronicDiseases: "Iron deficiency", allergies: "Penicillin",
     vitals: [{ ago: 8, systolicBp: 104, diastolicBp: 66, heartRate: 96 }],
     labs: [{ ago: 8, labName: "City Lab", results: [{ testCode: "HB", value: 7.4 }, { testCode: "MCV", value: 68 }, { testCode: "WBC", value: 6.8 }, { testCode: "PLT", value: 310 }] }],
     visit: { ago: 7, summary: "Fatigue and pallor for two months, heavy periods.", plan: "Start iron, check ferritin, review in 4 weeks." },
   },
   {
-    fullName: "Hamza Raza", born: "1980-06-30", gender: "MALE", bloodGroup: "AB+", weight: 92,
+    fullName: "Hamza Raza", heightCm: 178, born: "1980-06-30", gender: "MALE", bloodGroup: "AB+", weight: 92,
     chronicDiseases: "Smoker, dyslipidaemia",
     vitals: [{ ago: 1, systolicBp: 154, diastolicBp: 96, heartRate: 104, spo2: 96, temperatureC: 36.9 }],
     labs: [{ ago: 1, labName: "Emergency Lab", results: [{ testCode: "TROP", value: 0.8 }, { testCode: "CHOL", value: 245 }, { testCode: "LDL", value: 165 }, { testCode: "GLU_R", value: 118 }] }],
@@ -58,12 +58,12 @@ const PATIENTS = [
     visit: { ago: 1, summary: "Distressed, sweating, chest pressure ongoing. ECG requested.", plan: "Urgent cardiology referral." },
   },
   {
-    fullName: "Zainab Bukhari", born: "1997-11-09", gender: "FEMALE", bloodGroup: "O-", weight: 54,
+    fullName: "Zainab Bukhari", heightCm: 162, born: "1997-11-09", gender: "FEMALE", bloodGroup: "O-", weight: 54,
     vitals: [{ ago: 20, systolicBp: 110, diastolicBp: 70, heartRate: 70, weightKg: 54 }],
     labs: [{ ago: 20, labName: "City Lab", results: [{ testCode: "HB", value: 13.4 }, { testCode: "GLU_F", value: 88 }, { testCode: "TSH", value: 2.1 }, { testCode: "CREAT", value: 0.7 }] }],
   },
   {
-    fullName: "Bilal Ahmed", born: "1955-02-17", gender: "MALE", bloodGroup: "B-", weight: 76,
+    fullName: "Bilal Ahmed", heightCm: 170, born: "1955-02-17", gender: "MALE", bloodGroup: "B-", weight: 76,
     chronicDiseases: "Heart failure, atrial fibrillation", currentMedications: "Warfarin 5 mg, Furosemide 40 mg",
     vitals: [{ ago: 9, systolicBp: 118, diastolicBp: 72, heartRate: 88, spo2: 94 }],
     labs: [{ ago: 9, labName: "City Lab", results: [{ testCode: "INR", value: 4.2 }, { testCode: "K", value: 3.3 }, { testCode: "CREAT", value: 1.4 }] }],
@@ -77,7 +77,7 @@ const PATIENTS = [
     labs: [{ ago: 30, labName: "City Lab", results: [{ testCode: "TSH", value: 9.8 }, { testCode: "CHOL", value: 214 }] }],
   },
   {
-    fullName: "Usman Tariq", born: "1968-12-01", gender: "MALE", bloodGroup: "O+", weight: 99,
+    fullName: "Usman Tariq", heightCm: 175, born: "1968-12-01", gender: "MALE", bloodGroup: "O+", weight: 99,
     chronicDiseases: "Type 2 diabetes", currentMedications: "Metformin 1000 mg",
     vitals: [{ ago: 0, systolicBp: 136, diastolicBp: 86, heartRate: 98, glucoseMgDl: 520 }],
     labs: [{ ago: 0, labName: "Emergency Lab", results: [{ testCode: "GLU_R", value: 520 }, { testCode: "HBA1C", value: 11.4 }, { testCode: "K", value: 4.9 }, { testCode: "NA", value: 131 }] }],
@@ -91,7 +91,7 @@ const PATIENTS = [
     prescription: { drugs: [drug("Paracetamol", "500 mg", "Three times daily", "14 days")], notes: "Avoid NSAIDs: reduced kidney function and age" },
   },
   {
-    fullName: "Kamran Shah", born: "1986-07-14", gender: "MALE", bloodGroup: "A+", weight: 88,
+    fullName: "Kamran Shah", heightCm: 180, born: "1986-07-14", gender: "MALE", bloodGroup: "A+", weight: 88,
     chronicDiseases: "Dyslipidaemia",
     vitals: [{ ago: 25, systolicBp: 128, diastolicBp: 82, heartRate: 72, weightKg: 88 }],
     labs: [{ ago: 25, labName: "City Lab", results: [{ testCode: "LDL", value: 160 }, { testCode: "TG", value: 210 }, { testCode: "HDL", value: 38 }, { testCode: "GLU_F", value: 104 }] }],
@@ -108,13 +108,13 @@ const PATIENTS = [
     labs: [{ ago: 0, labName: "Walk-in Lab", results: [{ testCode: "K", value: 6.9 }, { testCode: "CREAT", value: 3.1 }] }],
   },
   {
-    fullName: "Demo Patient Alpha", born: "1972-02-02", gender: "MALE", bloodGroup: "O+", weight: 80, isDemo: true,
+    fullName: "Demo Patient Alpha", heightCm: 176, born: "1972-02-02", gender: "MALE", bloodGroup: "O+", weight: 80, isDemo: true,
     chronicDiseases: "Type 2 diabetes, hypertension", allergies: "None known",
     vitals: [{ ago: 7, systolicBp: 144, diastolicBp: 90, heartRate: 80, glucoseMgDl: 190 }],
     labs: [{ ago: 7, labName: "Teaching Lab", results: [{ testCode: "GLU_F", value: 152 }, { testCode: "HBA1C", value: 7.6 }, { testCode: "CREAT", value: 1.1 }, { testCode: "LDL", value: 138 }] }],
   },
   {
-    fullName: "Demo Patient Beta", born: "1990-09-09", gender: "FEMALE", bloodGroup: "A+", weight: 62, isDemo: true,
+    fullName: "Demo Patient Beta", heightCm: 163, born: "1990-09-09", gender: "FEMALE", bloodGroup: "A+", weight: 62, isDemo: true,
     chronicDiseases: "Asthma", allergies: "Aspirin",
     vitals: [{ ago: 3, systolicBp: 112, diastolicBp: 72, heartRate: 88, spo2: 95, respiratoryRate: 20 }],
     labs: [{ ago: 3, labName: "Teaching Lab", results: [{ testCode: "HB", value: 12.8 }, { testCode: "WBC", value: 9.4 }] }],

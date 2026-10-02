@@ -54,7 +54,7 @@ async function latestVitals(patientId) {
   };
 }
 
-// Height is not part of the patient record, so the last height a doctor entered is offered again.
+// Older patients have no recorded height: the last height a doctor typed for an assessment is offered again.
 async function lastEnteredHeight(patientId) {
   const recent = await prisma.riskAssessment.findMany({
     where: { patientId },
@@ -108,7 +108,8 @@ async function buildInputs(patient, overrides = {}) {
   );
 
   const weight = vitals.weight?.value ?? patient.weight ?? null;
-  const heightCm = overrides.heightCm ?? savedHeight;
+  // Typed for this assessment, else the patient's record, else the last height a doctor typed (older patients).
+  const heightCm = overrides.heightCm ?? patient.heightCm ?? savedHeight;
   if (weight && heightCm) set("bmi", Math.round((weight / (heightCm / 100) ** 2) * 10) / 10, "derived");
 
   Object.entries(overrides).forEach(([name, value]) => {

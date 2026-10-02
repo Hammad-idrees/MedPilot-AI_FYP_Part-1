@@ -49,6 +49,7 @@ async function createPatient(spec, index, users) {
       cnic: `99999-${String(index + 1).padStart(7, "0")}-${(index % 9) + 1}`,
       bloodGroup: spec.bloodGroup,
       weight: spec.weight ?? null,
+      heightCm: spec.heightCm ?? null,
       allergies: spec.allergies ?? null,
       chronicDiseases: spec.chronicDiseases ?? null,
       currentMedications: spec.currentMedications ?? null,

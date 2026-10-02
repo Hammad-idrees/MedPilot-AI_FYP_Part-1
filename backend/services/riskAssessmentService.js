@@ -63,7 +63,7 @@ async function pruneOldAssessments(patientId) {
 async function loadAssignedPatient(doctorUserId, patientId) {
   const patient = await prisma.patient.findUnique({
     where: { id: Number(patientId) },
-    select: { id: true, fullName: true, dateOfBirth: true, gender: true, weight: true, assignedDoctorId: true },
+    select: { id: true, fullName: true, dateOfBirth: true, gender: true, weight: true, heightCm: true, assignedDoctorId: true },
   });
   if (!patient) throw new NotFoundError("Patient not found");
   if (patient.assignedDoctorId !== doctorUserId) throw new ForbiddenError("You can only assess your assigned patients");

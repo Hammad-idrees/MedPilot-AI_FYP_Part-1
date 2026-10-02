@@ -76,6 +76,7 @@ function PatientInfoCard({ patient }) {
         <InfoChip label="CNIC"           value={patient.cnic} />
         <InfoChip label="Phone"          value={patient.phoneNumber} />
         <InfoChip label="Weight"         value={patient.weight ? `${patient.weight} kg` : null} />
+        <InfoChip label="Height"         value={patient.heightCm ? `${patient.heightCm} cm` : null} />
         {patient.allergies && (
           <InfoChip label="Allergies"    value={patient.allergies}
             accent="border-red-100 bg-red-50" />
