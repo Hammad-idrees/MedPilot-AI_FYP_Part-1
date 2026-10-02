@@ -5,9 +5,9 @@
 //   blindIndexKey()       -> 32-byte Buffer used for searchable hashes; must never change, or every
 //                            stored hash stops matching
 //
-// EnvKeyProvider reads the keys from environment variables. To move to AWS KMS, implement the same three
-// methods (fetch a data key with kms:GenerateDataKey / Decrypt, cache it in memory) and pass it to
-// setKeyProvider(); nothing else changes.
+// The environment provider reads the keys from environment variables. With KEY_PROVIDER=aws-kms the keys are held as
+// KMS-wrapped ciphertext instead and unwrapped once at start-up (kmsKeyProvider.js); nothing else in the code changes.
+// Call `await initKeyProvider()` once before the first encrypted read or write (server.js and the scripts do).
 
 const KEY_BYTES = 32;
 const TEST_KEY = Buffer.alloc(KEY_BYTES, 7);
@@ -54,6 +54,7 @@ function createEnvKeyProvider(env = process.env) {
   else throw new Error("BLIND_INDEX_KEY is not set (32 random bytes, base64). Keep it stable: it is never rotated.");
 
   return {
+    source: "env",
     currentKeyId: () => currentId,
     getKey: (keyId) => {
       const key = keys.get(keyId);
@@ -71,9 +72,26 @@ function getKeyProvider() {
   return provider;
 }
 
+/**
+ * Chooses the provider from KEY_PROVIDER ("env", the default, or "aws-kms") and loads its keys. For KMS this is the
+ * only place the network is used; it rejects (and the server does not start) when KMS cannot supply the keys.
+ */
+async function initKeyProvider(env = process.env) {
+  const kind = env.KEY_PROVIDER || "env";
+  if (kind === "aws-kms") {
+    const { createKmsKeyProvider } = require("./kmsKeyProvider");
+    provider = await createKmsKeyProvider({ env });
+  } else if (kind === "env") {
+    provider = createEnvKeyProvider(env);
+  } else {
+    throw new Error(`KEY_PROVIDER must be "env" or "aws-kms", not "${kind}"`);
+  }
+  return provider;
+}
+
 /** Swap the provider (tests, or a KMS-backed implementation). Pass null to reload from the environment. */
 function setKeyProvider(next) {
   provider = next;
 }
 
-module.exports = { createEnvKeyProvider, getKeyProvider, setKeyProvider };
+module.exports = { createEnvKeyProvider, getKeyProvider, setKeyProvider, initKeyProvider };

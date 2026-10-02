@@ -1,4 +1,5 @@
 const { createEnvKeyProvider } = require("./encryption/keyProvider");
+const { findKmsConfigProblems } = require("./encryption/kmsKeyProvider");
 
 const MIN_JWT_SECRET_LENGTH = 32;
 const MIN_ADMIN_PASSWORD_LENGTH = 12;
@@ -14,10 +15,17 @@ const PLACEHOLDER = /change[-_ ]?me|example|placeholder|secret123|password123/i;
 function findConfigProblems(env = process.env) {
   const problems = [];
 
-  try {
-    createEnvKeyProvider(env);
-  } catch (error) {
-    problems.push(error.message);
+  const keyProvider = env.KEY_PROVIDER || "env";
+  if (keyProvider === "aws-kms") {
+    problems.push(...findKmsConfigProblems(env));
+  } else if (keyProvider !== "env") {
+    problems.push(`KEY_PROVIDER must be "env" or "aws-kms", not "${keyProvider}"`);
+  } else {
+    try {
+      createEnvKeyProvider(env);
+    } catch (error) {
+      problems.push(error.message);
+    }
   }
 
   if (env.NODE_ENV !== "production") return problems;

@@ -16,6 +16,7 @@ const prisma = require("../utils/prisma");
 const { seedDemo, removeDemoData } = require("../database/seedDemo");
 
 async function main() {
+  await require("../utils/encryption/keyProvider").initKeyProvider();
   const args = new Set(process.argv.slice(2));
   const log = (message) => console.log(`  ${message}`);
 

@@ -83,6 +83,7 @@ async function encryptExistingData({ prisma = basePrisma, dryRun = false, rotate
 }
 
 async function main() {
+  await require("../utils/encryption/keyProvider").initKeyProvider();
   const dryRun = process.argv.includes("--dry-run");
   const rotate = process.argv.includes("--rotate");
   const summary = await encryptExistingData({ dryRun, rotate, log: (m) => console.log(m) });

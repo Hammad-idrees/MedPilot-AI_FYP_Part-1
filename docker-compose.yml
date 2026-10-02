@@ -32,8 +32,16 @@ services:
       # number of reverse proxies in front of the API (1 = the frontend nginx, 2 = plus the TLS proxy)
       TRUST_PROXY: ${TRUST_PROXY:-1}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
-      DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS:?Set DATA_ENCRYPTION_KEYS in .env (see .env.example)}
-      BLIND_INDEX_KEY: ${BLIND_INDEX_KEY:?Set BLIND_INDEX_KEY in .env (see .env.example)}
+      # Encryption keys: either these two, or (KEY_PROVIDER=aws-kms) the KMS-wrapped ones below. The server refuses to start with neither.
+      DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS:-}
+      BLIND_INDEX_KEY: ${BLIND_INDEX_KEY:-}
+      KEY_PROVIDER: ${KEY_PROVIDER:-env}
+      KMS_KEY_ID: ${KMS_KEY_ID:-}
+      DATA_ENCRYPTION_KEYS_WRAPPED: ${DATA_ENCRYPTION_KEYS_WRAPPED:-}
+      BLIND_INDEX_KEY_WRAPPED: ${BLIND_INDEX_KEY_WRAPPED:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       SYSTEM_ADMIN_EMAIL: ${SYSTEM_ADMIN_EMAIL:-admin@medpilot.local}
       SYSTEM_ADMIN_PASSWORD: ${SYSTEM_ADMIN_PASSWORD:?Set SYSTEM_ADMIN_PASSWORD in .env (see .env.example)}
       SYSTEM_ADMIN_FULL_NAME: System Administrator

@@ -38,8 +38,21 @@ What protects patient data, where it lives in the code, and what it does not cov
   wrong rows. Do that work in application code on the decrypted rows, as the duplicate check does.
 - **Keys:** `DATA_ENCRYPTION_KEYS=v1:<base64>[,v2:<base64>]` (32 bytes each; the last one, or `DATA_ENCRYPTION_KEY_ID`, encrypts new data) and
   `BLIND_INDEX_KEY` (32 bytes, **never rotated**, or every stored hash stops matching). The server refuses to start without them.
-  `utils/encryption/keyProvider.js` defines the provider interface (`currentKeyId`, `getKey`, `blindIndexKey`); an AWS KMS implementation only
-  has to provide those three methods and be passed to `setKeyProvider()`.
+  `utils/encryption/keyProvider.js` defines the provider interface (`currentKeyId`, `getKey`, `blindIndexKey`).
+- **AWS KMS (optional, `KEY_PROVIDER=aws-kms`):** the keys are not in the environment in the clear. `DATA_ENCRYPTION_KEYS_WRAPPED`
+  (`v1:<base64>[,v2:...]`) and `BLIND_INDEX_KEY_WRAPPED` hold ciphertexts that only the KMS key `KMS_KEY_ID` can open. At start-up
+  `utils/encryption/kmsKeyProvider.js` asks KMS to decrypt each once (retrying a brief outage) and keeps the plaintext in memory, so no request
+  waits on KMS. Each blob is bound to its purpose with an encryption context (`app=medpilot`, `purpose=data-key:<id>` or `blind-index`), so a blob
+  cannot be used in another slot; `KMS_KEY_ID` is required in production so a blob wrapped under any other key is refused. The plaintext
+  `DATA_ENCRYPTION_KEYS` and `BLIND_INDEX_KEY` must then be absent (start-up refuses to run with both).
+  - **New installation:** `node scripts/kmsWrapKeys.js --key-id alias/medpilot --generate --ids v1` makes the keys inside KMS and prints only
+    ciphertext. **Existing installation:** `--wrap-env` wraps the current keys byte for byte, so nothing in the database is re-encrypted; then remove
+    the two plaintext variables. The server's role needs only `kms:Decrypt` on that key.
+  - **If KMS is unreachable, refuses or the key is disabled, the server does not start** (report UC-18, alternate flow A2): it never runs without keys.
+    Already running, it keeps working from memory, so revoking the KMS key takes effect at the next restart. Rotating a data key works as before
+    (add `v2`, `--rotate`), with `kmsWrapKeys.js --generate --ids v2` producing the new blob.
+  - **Not covered:** the keys are plaintext in the Node process's memory once loaded, like any application-level encryption. Checked against moto
+    (an AWS emulator) and the unit tests; not against a live AWS account.
 - **Existing data:** `node scripts/encryptExistingData.js --dry-run`, then without the flag. Back up first and try it on a copy. It is idempotent
   and reports CNICs that collide once formatting is ignored. Until it has run, plaintext rows are still readable.
 - **Rotating a key:** add `v2` to `DATA_ENCRYPTION_KEYS` (keep `v1`), restart, run `node scripts/encryptExistingData.js --rotate`, then remove `v1`.

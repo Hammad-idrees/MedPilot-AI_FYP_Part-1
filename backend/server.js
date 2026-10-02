@@ -7,6 +7,7 @@ const { raiseOverdueFollowUps } = require("./services/followUpService");
 const { purgeExpiredAuditLogs } = require("./services/auditLogService");
 require("./utils/loadEnv").loadEnv();
 const { assertSafeConfig } = require("./utils/startupChecks");
+const { initKeyProvider } = require("./utils/encryption/keyProvider");
 
 const PORT = process.env.PORT || 5000;
 
@@ -14,6 +15,10 @@ const startServer = async () => {
   try {
     // Refuse to run with missing encryption keys or (in production) placeholder secrets
     assertSafeConfig();
+
+    // Load the encryption keys (from KMS when KEY_PROVIDER=aws-kms). If they cannot be had, the server does not start.
+    const keys = await initKeyProvider();
+    console.log(`✅ Encryption keys loaded (${keys.source})`);
 
     // Test database connection
     await prisma.$connect();
