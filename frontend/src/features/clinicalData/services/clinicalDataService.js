@@ -1,4 +1,4 @@
-import { httpRequest } from "../../../services/httpClient";
+import { httpDownload, httpRequest } from "../../../services/httpClient";
 
 const base = "/clinical-data";
 
@@ -18,3 +18,7 @@ export const createLabReport = (token, payload) =>
 
 export const createVisit = (token, payload) =>
   httpRequest(`${base}/visits`, { method: "POST", token, body: payload });
+
+// PDF of the latest diagnosis, visit and prescription. Resolves with a Blob.
+export const downloadConsultationNote = (token, patientId) =>
+  httpDownload(`${base}/patient/${patientId}/consultation-note`, { token });

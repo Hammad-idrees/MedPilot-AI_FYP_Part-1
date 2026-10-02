@@ -8,6 +8,7 @@ const {
   createVisitValidator,
   patientScopedValidator,
   labTrendValidator,
+  consultationNoteValidator,
 } = require("../validators/clinicalDataValidators");
 
 const router = express.Router();
@@ -29,6 +30,13 @@ router.get("/patient/:patientId/overview", ...doctorsOnly, patientScopedValidato
 router.get("/patient/:patientId/vitals", ...doctorsOnly, patientScopedValidator, validateRequest, controller.listVitals);
 router.get("/patient/:patientId/labs", ...doctorsOnly, patientScopedValidator, validateRequest, controller.listLabReports);
 router.get("/patient/:patientId/labs/trend", ...doctorsOnly, labTrendValidator, validateRequest, controller.getLabTrend);
+router.get(
+  "/patient/:patientId/consultation-note",
+  ...doctorsOnly,
+  consultationNoteValidator,
+  validateRequest,
+  controller.consultationNote,
+);
 router.get("/patient/:patientId/visits", ...doctorsOnly, patientScopedValidator, validateRequest, controller.listVisits);
 
 module.exports = router;

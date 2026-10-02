@@ -421,6 +421,18 @@ Also: `GET /patient/:patientId/vitals`, `GET /patient/:patientId/labs`, `GET /pa
 - **Body**: `patientId`, `summary` (required), `plan`, `visitDate`
 - **Success**: `201` — `{ visit }`
 
+#### `GET /api/clinical-data/patient/:patientId/consultation-note`
+
+- **Role**: `DOCTOR`, assigned patients only (`403` otherwise); receptionists get `403`.
+- **Query (optional)**: `diagnosisId`, `visitId`, `prescriptionId`. An id must belong to this patient (`404` otherwise). An omitted id
+  selects that patient's most recent record, and every section prints its own date so an older record is visible.
+- Builds a one-document PDF: patient details, latest vitals, presenting complaint, the AI differentials (labelled as AI suggestions,
+  not a diagnosis), urgent flags, abnormal results from the last 180 days (critical first), the visit examination and plan, and the
+  prescription with its safety review. Stored JSON is shape-checked and long text is capped, so a corrupt or oversized record cannot
+  break the document. Non-Latin characters print as `?` (see Known issues in docs/HANDOVER.md).
+- **Success**: `200` `application/pdf` attachment `consultation-note-<patientId>.pdf`, `Cache-Control: no-store`
+- **Errors**: `404` unknown patient, a record that is not this patient's, or nothing to put in a note yet; `400` malformed ids
+
 ### Duplicate detection on patient creation
 
 `POST /api/patients` returns `409` with `{ code: "POSSIBLE_DUPLICATE", duplicates: [{ id, fullName, cnic (masked), reason }] }`

@@ -305,6 +305,7 @@ async function getPatientOverview(user, patientId) {
 }
 
 module.exports = {
+  assertPatientAccess,
   recordVitals,
   listVitals,
   createLabReport,

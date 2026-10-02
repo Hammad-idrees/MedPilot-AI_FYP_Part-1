@@ -1,4 +1,5 @@
 const service = require("../services/clinicalDataService");
+const { generateConsultationNote } = require("../services/consultationNoteService");
 
 const handler = (fn, status = 200) => async (req, res, next) => {
   try {
@@ -8,7 +9,26 @@ const handler = (fn, status = 200) => async (req, res, next) => {
   }
 };
 
+const consultationNote = async (req, res, next) => {
+  try {
+    const { diagnosisId, visitId, prescriptionId } = req.query;
+    const pdf = await generateConsultationNote(req.user, req.params.patientId, { diagnosisId, visitId, prescriptionId });
+    res
+      .status(200)
+      .set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="consultation-note-${Number(req.params.patientId)}.pdf"`,
+        "Content-Length": pdf.length,
+        "Cache-Control": "no-store",
+      })
+      .send(pdf);
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
+  consultationNote,
   recordVitals: handler(async (req) => ({ vitals: await service.recordVitals(req.user, req.body) }), 201),
   listVitals: handler(async (req) => ({ vitals: await service.listVitals(req.user, req.params.patientId) })),
   createLabReport: handler(async (req) => ({ report: await service.createLabReport(req.user, req.body) }), 201),

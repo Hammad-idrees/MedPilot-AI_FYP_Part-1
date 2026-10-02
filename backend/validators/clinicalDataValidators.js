@@ -78,7 +78,18 @@ const labTrendValidator = [
   query("testCode").isString().trim().notEmpty().withMessage("testCode is required"),
 ];
 
+const optionalRecordId = (field) =>
+  query(field).optional().isInt({ min: 1, max: MAX_INT }).withMessage(`${field} must be a positive integer`);
+
+const consultationNoteValidator = [
+  patientIdParam,
+  optionalRecordId("diagnosisId"),
+  optionalRecordId("visitId"),
+  optionalRecordId("prescriptionId"),
+];
+
 module.exports = {
+  consultationNoteValidator,
   recordVitalsValidator,
   createLabReportValidator,
   createVisitValidator,

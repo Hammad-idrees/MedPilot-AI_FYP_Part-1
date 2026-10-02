@@ -1,4 +1,5 @@
 import { usePatientClinicalData } from "../../../../features/clinicalData/hooks/usePatientClinicalData";
+import { ConsultationNoteButton } from "./ConsultationNoteButton";
 import { LabsSection } from "./LabsSection";
 import { VisitsSection } from "./VisitsSection";
 import { VitalsSection } from "./VitalsSection";
@@ -44,6 +45,7 @@ export function ClinicalDataPanel({ patientId }) {
 
   return (
     <div className="space-y-4">
+      <ConsultationNoteButton patientId={patientId} />
       <AbnormalBanner results={data.abnormalResults} />
       <VitalsSection patientId={patientId} vitals={data.vitals} onChanged={refresh} />
       <LabsSection patientId={patientId} labReports={data.labReports} onChanged={refresh} />
