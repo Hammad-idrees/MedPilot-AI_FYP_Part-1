@@ -33,7 +33,7 @@ export function StepIndicator({ current }) {
                   "flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold transition-all",
                   done    ? "bg-white/90 text-blue-700 shadow-sm"                         : "",
                   active  ? "bg-white text-blue-700 shadow-md ring-4 ring-white/25"       : "",
-                  pending ? "bg-white/15 text-white/50 ring-1 ring-white/20"              : "",
+                  pending ? "bg-white/15 text-white/70 ring-1 ring-white/20"              : "",
                 ].join(" ")}
               >
                 {done ? <Check size={14} strokeWidth={3} /> : s.n}

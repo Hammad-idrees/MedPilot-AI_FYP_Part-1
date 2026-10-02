@@ -77,9 +77,9 @@ function RangeBar({ value, low, high, status }) {
 function MetaItem({ icon, label, value }) {
   return (
     <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2">
-      <span className="text-slate-400">{icon}</span>
+      <span className="text-slate-500">{icon}</span>
       <div className="min-w-0">
-        <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+        <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">{label}</p>
         <p className="truncate text-xs font-semibold text-slate-700">{value || "—"}</p>
       </div>
     </div>
@@ -141,7 +141,7 @@ export function LabReportCard({ report }) {
             <p className="truncate text-xs text-slate-500">
               {[metadata.labName, metadata.labDate].filter(Boolean).join(" · ") || "Lab details not available"}
             </p>
-            <p className="flex items-center gap-1 text-[11px] text-slate-400">
+            <p className="flex items-center gap-1 text-[11px] text-slate-500">
               <ShieldCheck size={11} className="text-teal-500" />
               Verified {fmtDate(report.verifiedAt) || ""} · {report.rows.length} test{report.rows.length !== 1 ? "s" : ""}
             </p>
@@ -164,7 +164,7 @@ export function LabReportCard({ report }) {
               <CircleCheck size={11} /> All in range
             </span>
           )}
-          {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+          {open ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
         </div>
       </button>
 
@@ -195,7 +195,7 @@ export function LabReportCard({ report }) {
                       {r.status === "high" ? <ArrowUp size={11} strokeWidth={3} /> : <ArrowDown size={11} strokeWidth={3} />}
                       {r.testName}
                       <span className="font-bold">{r.value}</span>
-                      {r.unit && <span className="font-normal text-slate-400">{r.unit}</span>}
+                      {r.unit && <span className="font-normal text-slate-500">{r.unit}</span>}
                     </span>
                   ))}
               </div>
@@ -243,7 +243,7 @@ export function LabReportCard({ report }) {
             </div>
 
             {visibleRows.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-slate-400">No results to show.</p>
+              <p className="px-4 py-6 text-center text-xs text-slate-500">No results to show.</p>
             ) : (
               <ul className="divide-y divide-slate-50">
                 {visibleRows.map((r) => {
@@ -253,11 +253,11 @@ export function LabReportCard({ report }) {
                       <span className="col-span-8 text-sm font-semibold text-slate-800 md:col-span-4">{r.testName}</span>
                       <span className={`col-span-4 text-right text-sm font-bold tabular-nums md:col-span-2 md:text-left ${s.value}`}>
                         {r.value}
-                        {r.unit && <span className="ml-1 text-[11px] font-medium text-slate-400">{r.unit}</span>}
+                        {r.unit && <span className="ml-1 text-[11px] font-medium text-slate-500">{r.unit}</span>}
                       </span>
                       <div className="col-span-9 md:col-span-4">
                         <RangeBar value={r.numericValue} low={r.refLow} high={r.refHigh} status={r.status} />
-                        <p className="mt-1 text-[10px] text-slate-400">{r.referenceRange || "No reference range"}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">{r.referenceRange || "No reference range"}</p>
                       </div>
                       <span className="col-span-3 text-right md:col-span-2">
                         <StatusPill status={r.status} />
@@ -269,7 +269,7 @@ export function LabReportCard({ report }) {
             )}
           </div>
 
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-500">
             Digitized from an uploaded report and verified by reception staff. Confirm critical values against the original.
           </p>
         </div>

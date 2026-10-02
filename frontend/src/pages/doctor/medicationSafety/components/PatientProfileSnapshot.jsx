@@ -86,7 +86,7 @@ export function PatientProfileSnapshot({ patient }) {
       )}
 
       {allergyList.length === 0 && conditionList.length === 0 && (
-        <p className="mt-2 text-xs text-slate-400">No known allergies or chronic conditions on record.</p>
+        <p className="mt-2 text-xs text-slate-500">No known allergies or chronic conditions on record.</p>
       )}
     </div>
   );

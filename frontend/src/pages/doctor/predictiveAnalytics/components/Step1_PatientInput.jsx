@@ -27,7 +27,7 @@ function PatientList({ cohort, patientId, onPatientChange, disabled }) {
       ) : cohort.error ? (
         <p className="text-sm font-semibold text-red-600">{cohort.error}</p>
       ) : shown.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-400">No assigned patients found</p>
+        <p className="py-4 text-center text-xs text-slate-500">No assigned patients found</p>
       ) : (
         <ul className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
           {shown.map((p) => {
@@ -73,7 +73,7 @@ function FieldInput({ field, record, provenance, edited, onEdit }) {
   return (
     <div>
       <label htmlFor={id} className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-        {field.label} {field.unit ? <span className="font-medium normal-case text-slate-400">({field.unit})</span> : null}
+        {field.label} {field.unit ? <span className="font-medium normal-case text-slate-500">({field.unit})</span> : null}
       </label>
       {field.options ? (
         <select id={id} className={`${fieldCls} mt-1`} value={value} onChange={(e) => change(e.target.value)}>
@@ -87,7 +87,7 @@ function FieldInput({ field, record, provenance, edited, onEdit }) {
       ) : (
         <input id={id} type="number" step={field.step} className={`${fieldCls} mt-1`} value={value} onChange={(e) => change(e.target.value)} />
       )}
-      <p className="mt-0.5 h-4 text-[10px] text-slate-400">{source ? `${source}${date ? ` · ${date}` : ""}` : value === "" ? "Not in record" : ""}</p>
+      <p className="mt-0.5 h-4 text-[10px] text-slate-500">{source ? `${source}${date ? ` · ${date}` : ""}` : value === "" ? "Not in record" : ""}</p>
     </div>
   );
 }

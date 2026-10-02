@@ -36,7 +36,7 @@ function BarTooltip({ active, payload, label }) {
       <p className="text-xs font-bold text-slate-500">{label} yrs</p>
       <p className="mt-0.5 text-lg font-extrabold text-indigo-600">
         {payload[0].value}
-        <span className="ml-1 text-xs font-semibold text-slate-400">
+        <span className="ml-1 text-xs font-semibold text-slate-500">
           patient{payload[0].value !== 1 ? "s" : ""}
         </span>
       </p>
@@ -53,7 +53,7 @@ function PieTooltip({ active, payload }) {
       <p className="text-xs font-bold text-slate-500">{name}</p>
       <p className="mt-0.5 text-lg font-extrabold" style={{ color: GENDER_COLORS[name] ?? "#64748b" }}>
         {value}
-        <span className="ml-1 text-xs font-semibold text-slate-400">
+        <span className="ml-1 text-xs font-semibold text-slate-500">
           patient{value !== 1 ? "s" : ""}
         </span>
       </p>
@@ -108,7 +108,7 @@ export function DoctorPatientInsightsChart({ patients = [], isLoading = false })
         <div className="border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-white px-5 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-500">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-700">
                 Demographics
               </p>
               <h3 className="text-sm font-extrabold text-slate-800">Age Group Distribution</h3>
@@ -126,7 +126,7 @@ export function DoctorPatientInsightsChart({ patients = [], isLoading = false })
           {isLoading ? (
             <ChartSkeleton />
           ) : !hasPatients ? (
-            <div className="flex h-44 items-center justify-center text-sm text-slate-400">
+            <div className="flex h-44 items-center justify-center text-sm text-slate-500">
               No patient data yet.
             </div>
           ) : (
@@ -179,7 +179,7 @@ export function DoctorPatientInsightsChart({ patients = [], isLoading = false })
       {/* ── Gender donut chart ── */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="border-b border-slate-100 bg-gradient-to-r from-blue-50 to-white px-5 py-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-500">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-700">
             Demographics
           </p>
           <h3 className="text-sm font-extrabold text-slate-800">Gender Split</h3>
@@ -190,7 +190,7 @@ export function DoctorPatientInsightsChart({ patients = [], isLoading = false })
           {isLoading ? (
             <div className="flex h-44 w-44 animate-pulse items-center justify-center rounded-full bg-slate-100" />
           ) : !hasPatients ? (
-            <div className="flex h-44 items-center justify-center text-sm text-slate-400">
+            <div className="flex h-44 items-center justify-center text-sm text-slate-500">
               No patient data yet.
             </div>
           ) : (

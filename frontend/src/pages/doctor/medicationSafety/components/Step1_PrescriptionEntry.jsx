@@ -90,7 +90,7 @@ function DrugSearchInput({ value, onChange }) {
               <div key={cat.label}>
                 {/* Category header */}
                 <div className="sticky top-0 bg-slate-50 px-3 py-1.5 border-b border-slate-100">
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500">
                     {cat.label}
                   </span>
                 </div>
@@ -112,7 +112,7 @@ function DrugSearchInput({ value, onChange }) {
           </div>
           {!value.trim() && (
             <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5">
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[10px] text-slate-500">
                 {ALL_DRUGS_FLAT.length} drugs across {DRUG_CATEGORIES.length} categories — type to filter
               </p>
             </div>
@@ -136,7 +136,7 @@ function ExistingMedsPanel({ medications, isLoading }) {
             {[1,2,3].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />)}
           </div>
         ) : medications.length === 0 ? (
-          <p className="py-3 text-center text-xs text-slate-400">No existing medications on record</p>
+          <p className="py-3 text-center text-xs text-slate-500">No existing medications on record</p>
         ) : (
           <ul className="space-y-1.5">
             {medications.map((m, i) => (
@@ -177,7 +177,7 @@ function PrescriptionList({ items, onRemove }) {
               </p>
             </div>
             <button type="button" onClick={() => onRemove(item.id)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors">
+              className="rounded-lg p-1 text-slate-500 hover:bg-red-50 hover:text-red-500 transition-colors">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -229,6 +229,7 @@ export function Step1_PrescriptionEntry({
           Select Patient
         </h3>
         <select
+          aria-label="Patient"
           value={patientId}
           disabled={loadingPatients}
           onChange={(e) => onPatientChange(e.target.value)}
@@ -328,7 +329,7 @@ export function Step1_PrescriptionEntry({
             "flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-md transition-all",
             canProceed
               ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 active:scale-[0.98]"
-              : "cursor-not-allowed bg-slate-200 text-slate-400",
+              : "cursor-not-allowed bg-slate-200 text-slate-500",
           ].join(" ")}>
           Run Safety Check
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

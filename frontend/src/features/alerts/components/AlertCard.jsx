@@ -3,8 +3,8 @@ import { Button } from "../../../components/ui/Button";
 import { FollowUpForm } from "./FollowUpForm";
 
 const SEVERITY_STYLES = {
-  CRITICAL: { chip: "bg-rose-600 text-white", edge: "border-l-rose-600", label: "Critical" },
-  WARNING: { chip: "bg-amber-500 text-white", edge: "border-l-amber-500", label: "Warning" },
+  CRITICAL: { chip: "bg-rose-700 text-white", edge: "border-l-rose-600", label: "Critical" },
+  WARNING: { chip: "bg-amber-700 text-white", edge: "border-l-amber-500", label: "Warning" },
   INFO: { chip: "bg-slate-500 text-white", edge: "border-l-slate-400", label: "Info" },
 };
 
@@ -25,7 +25,7 @@ export function AlertCard({ alert, busy, onAcknowledge, onResolve, onCreateFollo
 
   return (
     <article
-      className={`rounded-xl border border-slate-200 border-l-4 ${style.edge} bg-white p-4 shadow-sm ${unread ? "" : "opacity-75"}`}
+      className={`rounded-xl border border-slate-200 border-l-4 ${style.edge} p-4 shadow-sm ${unread ? "bg-white" : "bg-slate-50"}`}
       aria-label={`${style.label} alert for ${alert.patient?.fullName ?? "patient"}`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -35,7 +35,7 @@ export function AlertCard({ alert, busy, onAcknowledge, onResolve, onCreateFollo
         {alert.occurrences > 1 ? (
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Seen {alert.occurrences} times</span>
         ) : null}
-        <span className="ml-auto text-xs text-slate-400">{fmt(alert.lastRaisedAt)}</span>
+        <span className="ml-auto text-xs text-slate-500">{fmt(alert.lastRaisedAt)}</span>
       </div>
 
       <p className="mt-2 text-sm font-medium text-slate-900">{alert.message}</p>

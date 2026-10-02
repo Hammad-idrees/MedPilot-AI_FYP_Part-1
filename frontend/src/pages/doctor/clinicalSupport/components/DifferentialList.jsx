@@ -23,7 +23,7 @@ export function DifferentialList({ differentials = [], patientId }) {
         </div>
         <div className="space-y-3 px-4 py-4">
           {differentials.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-400">
+            <p className="py-6 text-center text-sm text-slate-500">
               No differentials returned by model.
             </p>
           ) : (

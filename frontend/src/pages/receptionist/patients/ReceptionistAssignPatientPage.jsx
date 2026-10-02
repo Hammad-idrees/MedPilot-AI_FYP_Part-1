@@ -15,7 +15,7 @@ import { usePatients } from "../../../features/patients/hooks/usePatients";
 function InfoCard({ label, value }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
       <span className="text-sm font-semibold text-slate-800">{value || "—"}</span>
     </div>
   );
@@ -231,7 +231,7 @@ export function ReceptionistAssignPatientPage() {
 
           {/* ── Step 1: pick patient ── */}
           <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">Step 1 — Select patient</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Step 1 — Select patient</p>
             <div className="space-y-3">
               <Input
                 label="Search patient"
@@ -270,7 +270,7 @@ export function ReceptionistAssignPatientPage() {
             <>
               <div className="h-px bg-slate-100" />
               <div>
-                <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">Current assignment</p>
+                <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Current assignment</p>
                 <CurrentAssignmentPanel
                   patient={selectedPatient}
                   doctorsById={doctorsById}
@@ -311,7 +311,7 @@ export function ReceptionistAssignPatientPage() {
             <>
               <div className="h-px bg-slate-100" />
               <div>
-                <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
+                <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">
                   Step 2 — {isCurrentlyAssigned ? "Reassign to new doctor" : "Assign to doctor"}
                 </p>
                 <form className="space-y-3" onSubmit={handleAssign}>

@@ -54,7 +54,7 @@ export function PatientLinker({ patients, linkedPatient, onLink, isLoading }) {
         ) : (
           <div className="relative">
             <div className="relative">
-              <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
@@ -71,7 +71,7 @@ export function PatientLinker({ patients, linkedPatient, onLink, isLoading }) {
             {open && filtered.length > 0 && (
               <ul className="absolute z-10 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
                 {isLoading ? (
-                  <li className="px-4 py-3 text-sm text-slate-400">Loading patients…</li>
+                  <li className="px-4 py-3 text-sm text-slate-500">Loading patients…</li>
                 ) : (
                   filtered.map((p) => (
                     <li
@@ -84,7 +84,7 @@ export function PatientLinker({ patients, linkedPatient, onLink, isLoading }) {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-slate-900">{p.fullName}</p>
-                        <p className="text-[10px] text-slate-400">ID #{p.id} · {p.cnic || "—"}</p>
+                        <p className="text-[10px] text-slate-500">ID #{p.id} · {p.cnic || "—"}</p>
                       </div>
                     </li>
                   ))

@@ -28,12 +28,12 @@ function StepIndicator({ step }) {
                   "flex h-9 w-9 items-center justify-center rounded-full text-xs font-extrabold transition-all duration-200",
                   done ? "bg-emerald-400 text-white shadow-md shadow-emerald-500/40" : "",
                   active ? "bg-white text-blue-700 shadow-lg shadow-black/20 ring-4 ring-white/30" : "",
-                  !done && !active ? "bg-white/15 text-white/50 ring-1 ring-white/20" : "",
+                  !done && !active ? "bg-white/15 text-white/70 ring-1 ring-white/20" : "",
                 ].join(" ")}
               >
                 {done ? "✓" : s.n}
               </div>
-              <span className={`hidden whitespace-nowrap text-[10px] font-semibold md:block ${active ? "text-white" : done ? "text-emerald-300" : "text-white/40"}`}>{s.label}</span>
+              <span className={`hidden whitespace-nowrap text-[10px] font-semibold md:block ${active ? "text-white" : done ? "text-emerald-300" : "text-white/70"}`}>{s.label}</span>
             </div>
           </div>
         );

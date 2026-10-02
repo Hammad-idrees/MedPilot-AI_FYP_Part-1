@@ -44,7 +44,7 @@ function CustomTooltip({ active, payload, label }) {
       <p className="text-xs font-bold text-slate-500">Dr. {label}</p>
       <p className="mt-0.5 text-lg font-extrabold text-indigo-600">
         {val}
-        <span className="ml-1 text-xs font-semibold text-slate-400">
+        <span className="ml-1 text-xs font-semibold text-slate-500">
           patient{val !== 1 ? "s" : ""}
         </span>
       </p>
@@ -91,11 +91,11 @@ export function DoctorWorkloadBar({ patients, isLoading }) {
           <div className="flex flex-wrap gap-2">
             <div className="flex flex-col items-center rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-1.5">
               <span className="text-base font-extrabold leading-none text-indigo-700">{total}</span>
-              <span className="text-[10px] font-medium text-indigo-500">assigned</span>
+              <span className="text-[10px] font-medium text-indigo-700">assigned</span>
             </div>
             <div className="flex flex-col items-center rounded-xl border border-violet-100 bg-violet-50 px-3 py-1.5">
               <span className="text-base font-extrabold leading-none text-violet-700">{avg}</span>
-              <span className="text-[10px] font-medium text-violet-500">avg / doc</span>
+              <span className="text-[10px] font-medium text-violet-700">avg / doc</span>
             </div>
           </div>
         )}
@@ -110,7 +110,7 @@ export function DoctorWorkloadBar({ patients, isLoading }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                 d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
-            <p className="text-sm font-semibold text-slate-400">No patients assigned yet</p>
+            <p className="text-sm font-semibold text-slate-500">No patients assigned yet</p>
           </div>
         ) : (
           <>
@@ -120,7 +120,7 @@ export function DoctorWorkloadBar({ patients, isLoading }) {
                 {data.slice(0, 3).map((d, i) => (
                   <div key={d.name}
                     className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${RANK_STYLES[i]}`}>
-                    <span className="text-[10px] font-extrabold opacity-60">{RANK_LABELS[i]}</span>
+                    <span className="text-[10px] font-extrabold">{RANK_LABELS[i]}</span>
                     Dr. {d.name}
                     <span className="ml-0.5 font-extrabold">{d.count}</span>
                   </div>

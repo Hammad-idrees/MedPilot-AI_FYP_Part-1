@@ -23,7 +23,7 @@ export function LabTrendChart({ patientId, testCode }) {
   if (!trend) return <div className="h-48 animate-pulse rounded-xl bg-slate-100" />;
   if (trend.points.length < 2) {
     return (
-      <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+      <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
         {trend.points.length === 0
           ? "No results for this test"
           : "Only one result so far — a trend needs at least two"}
@@ -39,7 +39,7 @@ export function LabTrendChart({ patientId, testCode }) {
     <div className="space-y-2">
       <div className="flex items-center justify-between text-xs">
         <p className="font-bold text-slate-700">
-          {trend.testName} <span className="font-medium text-slate-400">({trend.unit || "no unit"})</span>
+          {trend.testName} <span className="font-medium text-slate-500">({trend.unit || "no unit"})</span>
         </p>
         <span className="flex items-center gap-2 text-slate-500">
           Latest: <b className="text-slate-800">{last.value}</b> <FlagBadge flag={last.flag} />
@@ -66,7 +66,7 @@ export function LabTrendChart({ patientId, testCode }) {
         </ResponsiveContainer>
       </div>
       {refLow != null || refHigh != null ? (
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-slate-500">
           Shaded band = reference range ({refLow ?? "−∞"} – {refHigh ?? "∞"} {trend.unit}). Red points are abnormal.
         </p>
       ) : null}

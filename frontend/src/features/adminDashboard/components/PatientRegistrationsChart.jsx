@@ -33,7 +33,7 @@ function CustomTooltip({ active, payload, label }) {
       <p className="text-xs font-bold text-slate-500">{label}</p>
       <p className="mt-0.5 text-lg font-extrabold text-blue-600">
         {count}
-        <span className="ml-1 text-xs font-semibold text-slate-400">
+        <span className="ml-1 text-xs font-semibold text-slate-500">
           patient{count !== 1 ? "s" : ""}
         </span>
       </p>
@@ -114,7 +114,7 @@ export function PatientRegistrationsChart() {
           {peak && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2">
               <span className="text-lg font-extrabold text-emerald-700">{peak.count}</span>
-              <span className="text-xs text-emerald-600 font-medium">peak · {fmt(peak.date)}</span>
+              <span className="text-xs text-emerald-700 font-medium">peak · {fmt(peak.date)}</span>
             </div>
           )}
         </div>
@@ -134,7 +134,7 @@ export function PatientRegistrationsChart() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                 d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
-            <p className="text-sm font-semibold text-slate-400">No registrations in the last 90 days</p>
+            <p className="text-sm font-semibold text-slate-500">No registrations in the last 90 days</p>
           </div>
         ) : (
           <div className="h-72">
@@ -188,7 +188,7 @@ export function PatientRegistrationsChart() {
 
       {/* Peak highlight note */}
       {!loading && !error && peak && (
-        <p className="mt-3 text-[11px] text-slate-400">
+        <p className="mt-3 text-[11px] text-slate-500">
           <span className="font-semibold text-violet-600">{peak.count} registration{peak.count !== 1 ? "s" : ""}</span>
           {" "}on <span className="font-semibold text-slate-600">{fmt(peak.date)}</span> — highest single day in view.
           Peak bars shown in <span className="font-semibold text-violet-600">purple</span>.

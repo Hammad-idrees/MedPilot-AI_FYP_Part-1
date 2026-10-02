@@ -104,7 +104,7 @@ export function LabEntryForm({ patientId, tests, onSaved, onCancel }) {
               <button
                 type="button"
                 aria-label="Remove row"
-                className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                className="col-span-1 text-slate-500 hover:text-red-600 disabled:opacity-30"
                 disabled={rows.length === 1}
                 onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}
               >
@@ -115,7 +115,7 @@ export function LabEntryForm({ patientId, tests, onSaved, onCancel }) {
         })}
       </div>
 
-      <p className="text-[11px] text-slate-400">
+      <p className="text-[11px] text-slate-500">
         Abnormal and critical flags are calculated automatically from the patient's age and sex. Tests that are not in the
         reference table are saved with no flag.
       </p>

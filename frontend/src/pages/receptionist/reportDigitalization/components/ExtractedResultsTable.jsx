@@ -112,7 +112,7 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
 
                 return (
                   <tr key={row.id || idx} className={rowClass}>
-                    <td className="px-4 py-3 text-xs font-medium text-slate-400">{idx + 1}</td>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-500">{idx + 1}</td>
 
                     {FIELDS.map((field) => (
                       <td key={field} className="px-4 py-3 text-slate-500">
@@ -184,7 +184,7 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
             </svg>
             Add row
           </button>
-          <p className="mt-1 text-[11px] text-slate-400">Status flags are recalculated from the value and range when you save.</p>
+          <p className="mt-1 text-[11px] text-slate-500">Status flags are recalculated from the value and range when you save.</p>
         </div>
       )}
     </div>

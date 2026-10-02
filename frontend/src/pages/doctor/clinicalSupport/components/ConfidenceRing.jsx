@@ -55,7 +55,7 @@ export function ConfidenceRing({ value, size = 56, stroke = 5 }) {
         <span className="text-sm font-bold text-slate-800 tabular-nums">
           {Math.round(displayed)}
         </span>
-        <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-slate-400">
+        <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-slate-500">
           conf
         </span>
       </div>

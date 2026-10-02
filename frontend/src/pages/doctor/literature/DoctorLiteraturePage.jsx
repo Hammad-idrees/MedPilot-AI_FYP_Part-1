@@ -99,7 +99,7 @@ export function DoctorLiteraturePage() {
               {results.data.cached ? " (saved result)" : ""}
             </p>
             <ArticleList articles={articles} />
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               Source: PubMed, National Library of Medicine. Titles link to the article on pubmed.ncbi.nlm.nih.gov.
               Results are a starting point for reading, not clinical advice.
             </p>

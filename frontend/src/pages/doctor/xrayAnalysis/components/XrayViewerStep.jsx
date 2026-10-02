@@ -241,7 +241,7 @@ export function XrayViewerStep({
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-bold text-slate-700">Scan viewer</span>
-              <span className="text-[10px] text-slate-400">Adjust brightness &amp; contrast below</span>
+              <span className="text-[10px] text-slate-500">Adjust brightness &amp; contrast below</span>
             </div>
             <XrayViewer
               imageUrl={imageUrl}

@@ -29,14 +29,14 @@ function StatTile({ icon, label, value, sublabel, accent = "blue" }) {
         {icon}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-bold uppercase tracking-widest opacity-70">
+        <div className="text-[10px] font-bold uppercase tracking-widest opacity-90">
           {label}
         </div>
         <div className="mt-0.5 truncate text-sm font-bold leading-tight">
           {value}
         </div>
         {sublabel ? (
-          <div className="mt-0.5 truncate text-[10px] font-medium opacity-70">
+          <div className="mt-0.5 truncate text-[10px] font-medium opacity-90">
             {sublabel}
           </div>
         ) : null}

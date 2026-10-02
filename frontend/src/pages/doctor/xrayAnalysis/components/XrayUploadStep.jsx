@@ -67,6 +67,7 @@ export function XrayUploadStep({ onFile }) {
         <input
           ref={inputRef}
           type="file"
+          aria-label="Choose a chest X-ray image"
           accept={ACCEPTED_EXT}
           className="sr-only"
           onChange={(e) => process(e.target.files[0])}
@@ -76,7 +77,7 @@ export function XrayUploadStep({ onFile }) {
         <div className="pointer-events-none absolute inset-0 rounded-3xl"
           style={{ background: dragging ? "radial-gradient(ellipse at 50% 50%, rgba(99,102,241,0.08) 0%, transparent 70%)" : "none" }} />
 
-        <div className={`flex h-20 w-20 items-center justify-center rounded-2xl transition-all ${dragging ? "bg-indigo-100 text-indigo-600 scale-110" : "bg-slate-100 text-slate-400"}`}>
+        <div className={`flex h-20 w-20 items-center justify-center rounded-2xl transition-all ${dragging ? "bg-indigo-100 text-indigo-600 scale-110" : "bg-slate-100 text-slate-500"}`}>
           <svg className="h-10 w-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
               d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -87,7 +88,7 @@ export function XrayUploadStep({ onFile }) {
           <p className="text-base font-bold text-slate-700">
             {dragging ? "Release to analyse" : "Drag & drop your chest X-ray here"}
           </p>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-500">
             or{" "}
             <span className="font-semibold text-indigo-600">browse files</span>
             {" "}— JPG, PNG up to 20 MB
@@ -114,7 +115,7 @@ export function XrayUploadStep({ onFile }) {
 
       {/* Tips */}
       <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-        <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">Scan quality tips</p>
+        <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Scan quality tips</p>
         <ul className="space-y-2">
           {TIPS.map((tip, i) => (
             <li key={i} className="flex items-start gap-2.5 text-xs text-slate-600">

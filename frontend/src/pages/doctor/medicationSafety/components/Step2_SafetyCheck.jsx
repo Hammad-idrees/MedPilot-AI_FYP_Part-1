@@ -50,8 +50,8 @@ function FlagCard({ flag, overrides, onOverride }) {
             onClick={() => { onOverride(id, reason.trim()); setShowInput(false); }}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
               reason.trim().length >= MIN_REASON
-                ? "bg-amber-500 text-white hover:bg-amber-600"
-                : "cursor-not-allowed bg-slate-200 text-slate-400"
+                ? "bg-amber-700 text-white hover:bg-amber-800"
+                : "cursor-not-allowed bg-slate-200 text-slate-500"
             }`}
           >
             Confirm
@@ -97,7 +97,7 @@ function Section({ title, icon, flags, overrides, onOverride, emptyMsg }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3">
-        <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${flags.length ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-400"}`}>
+        <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${flags.length ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-500"}`}>
           {icon}
         </span>
         <h3 className="text-sm font-bold text-slate-900">{title}</h3>
@@ -357,7 +357,7 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
             "flex items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-bold shadow-md transition-all",
             !pendingCritical
               ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 active:scale-[0.98]"
-              : "cursor-not-allowed bg-slate-200 text-slate-400",
+              : "cursor-not-allowed bg-slate-200 text-slate-500",
           ].join(" ")}
         >
           {pendingCritical

@@ -143,7 +143,7 @@ export function DiagnosisCard({ d, index, patientId }) {
         <ConfidenceRing value={d.confidence} size={isTop ? 64 : 56} />
 
         <svg
-          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"

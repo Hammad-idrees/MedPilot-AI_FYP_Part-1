@@ -70,7 +70,7 @@ export function QuestionInput({ question, value, onChange }) {
             className="w-32 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
           />
           <span className="text-sm text-slate-500">{question.unit}</span>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-slate-500">
             ({question.min} to {question.max})
           </span>
         </div>

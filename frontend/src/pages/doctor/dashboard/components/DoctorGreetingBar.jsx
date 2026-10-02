@@ -79,7 +79,7 @@ export function DoctorGreetingBar({ userName }) {
           <span className="font-mono text-xl font-bold tabular-nums leading-none text-slate-800 sm:text-2xl">
             {timeStr}
           </span>
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
             Local time
           </span>
         </div>

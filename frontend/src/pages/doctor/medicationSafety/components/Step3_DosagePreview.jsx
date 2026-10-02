@@ -62,7 +62,7 @@ function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
       </div>
       <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proposed Dose</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Proposed Dose</p>
           <p className="mt-1 text-xl font-extrabold text-slate-900">{item.dose}</p>
         </div>
 
@@ -79,7 +79,7 @@ function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
               </p>
             </>
           ) : (
-            <p className="mt-1 text-sm text-slate-400">No reference data available</p>
+            <p className="mt-1 text-sm text-slate-500">No reference data available</p>
           )}
         </div>
 
@@ -138,15 +138,15 @@ export function Step3_DosagePreview({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-4">
         <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Age</p>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Age</p>
           <div className="mt-1 text-sm font-bold text-slate-800">{age != null ? `${age} yrs` : "—"}</div>
         </div>
         <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Weight</p>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Weight</p>
           <div className="mt-1 text-sm font-bold text-slate-800">{patient?.weight ? `${patient.weight} kg` : "—"}</div>
         </div>
         <label className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Creatinine clearance (mL/min)</p>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Creatinine clearance (mL/min)</p>
           <input
             type="number"
             min={0}
@@ -158,7 +158,7 @@ export function Step3_DosagePreview({
           />
         </label>
         <label className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Hepatic status</p>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Hepatic status</p>
           <select
             value={renalInputs.hepaticStatus}
             onChange={(e) => onRenalInputs({ ...renalInputs, hepaticStatus: e.target.value })}
@@ -188,7 +188,7 @@ export function Step3_DosagePreview({
           Dose review failed: {safety.error.message}
         </p>
       )}
-      {(safety.isLoading || safety.stale) && <p className="text-xs font-semibold text-slate-400">Updating dose review…</p>}
+      {(safety.isLoading || safety.stale) && <p className="text-xs font-semibold text-slate-500">Updating dose review…</p>}
       {unacknowledged.length > 0 && !safety.isLoading && !safety.stale && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
           {unacknowledged.length} critical flag{unacknowledged.length > 1 ? "s are" : " is"} not acknowledged. Go back to the

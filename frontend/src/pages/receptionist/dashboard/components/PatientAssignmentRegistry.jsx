@@ -85,7 +85,7 @@ function SortTh({ col, sortBy, onSort, children }) {
         className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-indigo-600"
       >
         {children}
-        <ArrowUpDown size={11} className={sortBy === col ? "text-indigo-500" : "text-slate-300"} />
+        <ArrowUpDown size={11} className={sortBy === col ? "text-indigo-700" : "text-slate-300"} />
       </button>
     </th>
   );
@@ -97,7 +97,7 @@ function StatChip({ icon: Icon, value, label, colorClass }) {
     <div className={`flex items-center gap-2 rounded-xl px-3 py-2 ${colorClass}`}>
       <Icon size={14} />
       <span className="text-[12px] font-bold tabular-nums">{value}</span>
-      <span className="text-[11px] font-medium opacity-70">{label}</span>
+      <span className="text-[11px] font-medium">{label}</span>
     </div>
   );
 }
@@ -162,7 +162,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
               <ClipboardList size={19} />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-500">Registry</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-700">Registry</p>
               <h2 className="text-base font-extrabold text-slate-900 leading-tight">Patient Assignment Registry</h2>
             </div>
           </div>
@@ -214,7 +214,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
 
         {/* Search */}
         <div className="relative min-w-[200px] flex-1">
-          <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
             value={search}
@@ -225,7 +225,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
           {search && (
             <button
               onClick={() => { setSearch(""); setPage(1); }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
               aria-label="Clear"
             >
               ×
@@ -233,7 +233,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
           )}
         </div>
 
-        <span className="ml-auto whitespace-nowrap text-[11px] text-slate-400">
+        <span className="ml-auto whitespace-nowrap text-[11px] text-slate-500">
           {filtered.length} result{filtered.length !== 1 ? "s" : ""}
         </span>
       </div>
@@ -269,10 +269,10 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
                 <tr>
                   <td colSpan={7}>
                     <div className="flex flex-col items-center justify-center gap-3 py-16">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                         <ClipboardList size={26} />
                       </div>
-                      <p className="text-sm font-semibold text-slate-400">
+                      <p className="text-sm font-semibold text-slate-500">
                         {search || filter !== "all"
                           ? "No patients match your search / filter."
                           : "No patients registered yet."}
@@ -298,7 +298,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
                             <p className="text-[13px] font-semibold text-slate-800 leading-tight">
                               {patient.fullName}
                             </p>
-                            <p className="mt-0.5 text-[10px] font-mono text-slate-400">{patient.cnic ?? "—"}</p>
+                            <p className="mt-0.5 text-[10px] font-mono text-slate-500">{patient.cnic ?? "—"}</p>
                           </div>
                         </div>
                       </td>
@@ -307,7 +307,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
                       <td className="px-5 py-3.5">
                         <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
                           {age != null ? `${age} yr` : "—"}
-                          <span className="text-slate-400">·</span>
+                          <span className="text-slate-500">·</span>
                           {genderLabel}
                         </div>
                       </td>
@@ -322,7 +322,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
                             </span>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] italic text-slate-400 ring-1 ring-slate-200">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] italic text-slate-500 ring-1 ring-slate-200">
                             Not assigned
                           </span>
                         )}
@@ -338,7 +338,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
                             </span>
                           </div>
                         ) : (
-                          <span className="text-[12px] text-slate-400">—</span>
+                          <span className="text-[12px] text-slate-500">—</span>
                         )}
                       </td>
 
@@ -387,6 +387,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
               type="button"
               disabled={page === 1}
               onClick={() => setPage((p) => p - 1)}
+              aria-label="Previous page"
               className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft size={13} />
@@ -401,7 +402,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
               }, [])
               .map((item, i) =>
                 item === "…" ? (
-                  <span key={`dot-${i}`} className="px-1 text-[11px] text-slate-400">…</span>
+                  <span key={`dot-${i}`} className="px-1 text-[11px] text-slate-500">…</span>
                 ) : (
                   <button
                     key={item}
@@ -423,6 +424,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
               type="button"
               disabled={page === totalPages}
               onClick={() => setPage((p) => p + 1)}
+              aria-label="Next page"
               className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight size={13} />
@@ -433,7 +435,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
 
       {/* ── Footer label ── */}
       {!isLoading && filtered.length <= PAGE_SIZE && filtered.length > 0 && (
-        <div className="border-t border-slate-100 px-6 py-2.5 text-[11px] text-slate-400">
+        <div className="border-t border-slate-100 px-6 py-2.5 text-[11px] text-slate-500">
           Showing all {filtered.length} record{filtered.length !== 1 ? "s" : ""}
         </div>
       )}

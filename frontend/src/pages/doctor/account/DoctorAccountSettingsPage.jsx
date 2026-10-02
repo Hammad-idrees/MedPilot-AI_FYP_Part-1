@@ -24,7 +24,7 @@ function AnimatedInput({ id, label, type, value, onChange, icon: Icon, disabled,
               : "bg-slate-50/80 border-slate-200 hover:border-slate-300"
         }`}
       >
-        <div className={`pl-3.5 pr-2 transition-colors duration-300 ${focused ? "text-blue-500" : "text-slate-400"}`}>
+        <div className={`pl-3.5 pr-2 transition-colors duration-300 ${focused ? "text-blue-500" : "text-slate-500"}`}>
           <Icon size={18} />
         </div>
         <input

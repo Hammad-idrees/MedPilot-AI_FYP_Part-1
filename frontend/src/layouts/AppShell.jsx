@@ -52,7 +52,7 @@ function SidebarContent({ user, logout, onNavigate }) {
         />
         <div>
           <div className="text-base font-bold text-white">MedPilot AI</div>
-          <div className="mt-0.5 text-[11px] text-white/60">Clinical Decision Support</div>
+          <div className="mt-0.5 text-[11px] text-white/70">Clinical Decision Support</div>
         </div>
       </div>
 
@@ -64,7 +64,7 @@ function SidebarContent({ user, logout, onNavigate }) {
               Admin Dashboard
             </SideNavLink>
 
-            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
               User Management
             </div>
             <SideNavLink to="/admin/users/create" icon={UserPlus} onClick={onNavigate}>
@@ -77,7 +77,7 @@ function SidebarContent({ user, logout, onNavigate }) {
               Delete user
             </SideNavLink>
 
-            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
               Security
             </div>
             <SideNavLink to="/admin/audit-log" icon={ScrollText} onClick={onNavigate}>
@@ -109,7 +109,7 @@ function SidebarContent({ user, logout, onNavigate }) {
             <SideNavLink to="/dashboard/receptionist" icon={LayoutDashboard} onClick={onNavigate}>
               Receptionist Dashboard
             </SideNavLink>
-            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
               Patients
             </div>
             <SideNavLink to="/receptionist/patients/create" icon={UserPlus} onClick={onNavigate}>
@@ -129,7 +129,7 @@ function SidebarContent({ user, logout, onNavigate }) {
             <SideNavLink to="/dashboard/doctor" icon={LayoutDashboard} onClick={onNavigate}>
               Doctor Dashboard
             </SideNavLink>
-            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
               Patients
             </div>
             <SideNavLink to="/doctor/patients/assigned" icon={Users} onClick={onNavigate}>
@@ -149,7 +149,7 @@ function SidebarContent({ user, logout, onNavigate }) {
             <div className="truncate text-sm font-semibold text-white">
               {user?.fullName}
             </div>
-            <div className="text-[11px] text-white/50">
+            <div className="text-[11px] text-white/70">
               {user?.role?.replaceAll("_", " ")}
             </div>
           </div>
@@ -215,7 +215,7 @@ export function AppShell({ children }) {
           {/* Close button */}
           <button
             onClick={() => setMobileOpen(false)}
-            className="absolute right-3 top-3 rounded-lg p-2 text-white/60 transition hover:bg-white/10 hover:text-white"
+            className="absolute right-3 top-3 rounded-lg p-2 text-white/70 transition hover:bg-white/10 hover:text-white"
             aria-label="Close menu"
           >
             <X size={20} />

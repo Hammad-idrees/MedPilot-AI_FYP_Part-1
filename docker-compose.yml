@@ -59,6 +59,11 @@ services:
       XRAY_HEATMAP_API_KEY: ${XRAY_API_KEY:-}
       # optional: raises the FDA drug-label lookup limit (https://open.fda.gov/apis/authentication/)
       OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+      # request limits per address (defaults: sign-in 20 per 15 minutes, AI 30 per minute, API 600 per 15 minutes); raise them
+      # only for load or browser tests, never in production
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-}
+      AI_RATE_LIMIT: ${AI_RATE_LIMIT:-}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-}
     ports:
       - "127.0.0.1:5000:5000"
 

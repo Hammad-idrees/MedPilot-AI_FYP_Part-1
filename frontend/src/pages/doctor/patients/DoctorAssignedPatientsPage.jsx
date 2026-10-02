@@ -128,7 +128,7 @@ export function DoctorAssignedPatientsPage() {
             {/* Search bar */}
             {!isLoading && patients.length > 0 && (
               <div className="relative mb-4">
-                <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
                   value={search}
@@ -147,7 +147,7 @@ export function DoctorAssignedPatientsPage() {
                 ? (
                   <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center shadow-sm">
                     <Users size={32} className="text-slate-300" />
-                    <p className="text-sm font-semibold text-slate-400">
+                    <p className="text-sm font-semibold text-slate-500">
                       {search ? "No patients match your search." : "No patients assigned yet."}
                     </p>
                   </div>
@@ -172,7 +172,7 @@ export function DoctorAssignedPatientsPage() {
 
             {/* Results count */}
             {!isLoading && patients.length > 0 && (
-              <p className="mt-4 text-center text-xs text-slate-400">
+              <p className="mt-4 text-center text-xs text-slate-500">
                 {filtered.length} of {patients.length} patient{patients.length !== 1 ? "s" : ""}
               </p>
             )}

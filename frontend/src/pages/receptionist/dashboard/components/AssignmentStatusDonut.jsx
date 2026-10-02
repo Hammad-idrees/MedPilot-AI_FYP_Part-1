@@ -14,7 +14,7 @@ function CustomTooltip({ active, payload }) {
       <p className="text-xs font-bold text-slate-500">{name}</p>
       <p className="mt-0.5 text-lg font-extrabold" style={{ color: p.fill }}>
         {value}
-        <span className="ml-1 text-xs font-semibold text-slate-400">patient{value !== 1 ? "s" : ""}</span>
+        <span className="ml-1 text-xs font-semibold text-slate-500">patient{value !== 1 ? "s" : ""}</span>
       </p>
     </div>
   );
@@ -95,7 +95,7 @@ export function AssignmentStatusDonut({ patients, isLoading }) {
               {/* Centre label */}
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-3xl font-extrabold leading-none text-slate-900">{assignedPct}%</span>
-                <span className="mt-0.5 text-[11px] font-semibold text-slate-400">assigned</span>
+                <span className="mt-0.5 text-[11px] font-semibold text-slate-500">assigned</span>
               </div>
             </div>
 
@@ -105,14 +105,14 @@ export function AssignmentStatusDonut({ patients, isLoading }) {
                 <span className="h-3 w-3 shrink-0 rounded-full bg-blue-600" />
                 <div>
                   <div className="text-lg font-extrabold leading-none text-blue-700">{assigned}</div>
-                  <div className="text-[10px] font-semibold text-blue-500">Assigned</div>
+                  <div className="text-[10px] font-semibold text-blue-700">Assigned</div>
                 </div>
               </div>
               <div className="flex items-center gap-2.5 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2.5">
                 <span className="h-3 w-3 shrink-0 rounded-full bg-amber-400" />
                 <div>
                   <div className="text-lg font-extrabold leading-none text-amber-700">{unassigned}</div>
-                  <div className="text-[10px] font-semibold text-amber-500">Unassigned</div>
+                  <div className="text-[10px] font-semibold text-amber-700">Unassigned</div>
                 </div>
               </div>
             </div>
@@ -120,7 +120,7 @@ export function AssignmentStatusDonut({ patients, isLoading }) {
             {/* Alert banner */}
             {unassigned > 0 && (
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-                <svg className="h-4 w-4 shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="h-4 w-4 shrink-0 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                     d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                 </svg>

@@ -72,14 +72,14 @@ export function VisitsSection({ patientId, visits, onChanged }) {
         />
       )}
       {visits.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-400">No visits recorded yet</p>
+        <p className="py-4 text-center text-xs text-slate-500">No visits recorded yet</p>
       ) : (
         <ol className="space-y-3 border-l-2 border-blue-100 pl-4">
           {visits.map((v) => (
             <li key={v.id} className="relative">
               <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-blue-500 ring-4 ring-white" />
               <p className="text-xs font-bold text-slate-800">
-                {fmtDateTime(v.visitDate)} <span className="font-medium text-slate-400">· Dr. {v.doctor?.fullName}</span>
+                {fmtDateTime(v.visitDate)} <span className="font-medium text-slate-500">· Dr. {v.doctor?.fullName}</span>
               </p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{v.summary}</p>
               {v.plan && (

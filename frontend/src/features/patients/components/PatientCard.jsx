@@ -70,7 +70,7 @@ export function PatientCard({ patient, onClick, isSelected }) {
               <p className="text-[14px] font-bold text-slate-800 leading-tight">
                 {patient.fullName}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-400 font-mono">
+              <p className="mt-0.5 text-[11px] text-slate-500 font-mono">
                 #{patient.id}
               </p>
             </div>
@@ -116,7 +116,7 @@ export function PatientCard({ patient, onClick, isSelected }) {
           <span
             className={[
               "inline-flex items-center gap-1 text-[12px] font-semibold transition-colors",
-              isSelected ? "text-blue-600" : "text-slate-400 group-hover:text-blue-500",
+              isSelected ? "text-blue-600" : "text-slate-500 group-hover:text-blue-500",
             ].join(" ")}
           >
             {isSelected ? "Close details" : "View details"}

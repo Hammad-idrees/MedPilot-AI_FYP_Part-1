@@ -84,7 +84,7 @@ function PatientsMenu({ className = "" }) {
         style={{ boxShadow: "0 10px 40px rgba(0,0,0,0.12)" }}
       >
         <div className="border-b border-slate-100 px-3 py-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Patient operations
           </div>
           <div className="text-xs text-slate-500">

@@ -51,7 +51,7 @@ function VitalsForm({ patientId, onSaved, onCancel }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {FIELDS.map((f) => (
           <label key={f.key} className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-            {f.label} <span className="font-medium normal-case text-slate-400">({f.unit})</span>
+            {f.label} <span className="font-medium normal-case text-slate-500">({f.unit})</span>
             <input
               type="number"
               step="any"
@@ -98,11 +98,11 @@ export function VitalsSection({ patientId, vitals, onChanged }) {
         />
       )}
       {vitals.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-400">No vitals recorded yet</p>
+        <p className="py-4 text-center text-xs text-slate-500">No vitals recorded yet</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[10px] uppercase tracking-wide text-slate-400">
+            <thead className="text-[10px] uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="py-2 pr-3">Recorded</th>
                 <th className="pr-3">BP</th>

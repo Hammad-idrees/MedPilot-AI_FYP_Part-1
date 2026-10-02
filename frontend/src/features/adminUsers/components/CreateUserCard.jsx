@@ -28,7 +28,7 @@ function IconReceptionist() {
 function SectionDivider({ label }) {
   return (
     <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </span>
       <div className="h-px flex-1 bg-slate-100" />
@@ -38,7 +38,7 @@ function SectionDivider({ label }) {
 
 function FieldIcon({ children }) {
   return (
-    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
       {children}
     </span>
   );
@@ -356,7 +356,7 @@ export function CreateUserCard({ role }) {
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
               canSubmit && !isLoading
                 ? `bg-linear-to-r ${meta.gradFrom} ${meta.gradTo} hover:opacity-90 focus-visible:ring-blue-500`
-                : "cursor-not-allowed bg-slate-200 text-slate-400 shadow-none",
+                : "cursor-not-allowed bg-slate-200 text-slate-500 shadow-none",
             ].join(" ")}
           >
             {isLoading ? (

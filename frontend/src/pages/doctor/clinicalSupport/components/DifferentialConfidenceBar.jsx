@@ -22,7 +22,7 @@ export function DifferentialConfidenceBar({ differentials = [] }) {
         <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
           Confidence distribution
         </span>
-        <span className="text-[10px] font-semibold text-slate-400">
+        <span className="text-[10px] font-semibold text-slate-500">
           total {Math.round(total)}%
         </span>
       </div>
@@ -52,7 +52,7 @@ export function DifferentialConfidenceBar({ differentials = [] }) {
             />
             <span className="truncate text-xs text-slate-600">
               <span className="font-semibold text-slate-800">{d.diagnosis}</span>
-              <span className="ml-1.5 text-slate-400">
+              <span className="ml-1.5 text-slate-500">
                 {Math.round(d.confidence)}%
               </span>
             </span>

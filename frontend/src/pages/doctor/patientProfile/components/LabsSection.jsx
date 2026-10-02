@@ -13,7 +13,7 @@ function LabReportCard({ report }) {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
         <p className="text-sm font-bold text-slate-800">
           {fmtDate(report.reportDate)}
-          {report.labName ? <span className="font-medium text-slate-400"> · {report.labName}</span> : null}
+          {report.labName ? <span className="font-medium text-slate-500"> · {report.labName}</span> : null}
         </p>
         <p className="text-xs font-semibold">
           {criticalCount > 0 && <span className="mr-2 text-red-600">{criticalCount} critical</span>}
@@ -23,7 +23,7 @@ function LabReportCard({ report }) {
         </p>
       </header>
       <table className="w-full text-left text-xs">
-        <thead className="text-[10px] uppercase tracking-wide text-slate-400">
+        <thead className="text-[10px] uppercase tracking-wide text-slate-500">
           <tr>
             <th className="px-4 py-2">Test</th>
             <th>Result</th>
@@ -36,7 +36,7 @@ function LabReportCard({ report }) {
             <tr key={r.id} className={isAbnormalFlag(r.flag) ? "bg-amber-50/40" : ""}>
               <td className="px-4 py-2 font-semibold text-slate-700">{r.testName}</td>
               <td className="font-bold text-slate-900">
-                {r.value} <span className="font-medium text-slate-400">{r.unit}</span>
+                {r.value} <span className="font-medium text-slate-500">{r.unit}</span>
               </td>
               <td className="text-slate-500">
                 {r.refLow == null && r.refHigh == null ? "—" : `${r.refLow ?? "<"} – ${r.refHigh ?? ">"}`}
@@ -104,7 +104,7 @@ export function LabsSection({ patientId, labReports, onChanged }) {
       )}
 
       {labReports.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-400">No lab reports yet</p>
+        <p className="py-4 text-center text-xs text-slate-500">No lab reports yet</p>
       ) : (
         <div className="space-y-3">
           {labReports.map((report) => (

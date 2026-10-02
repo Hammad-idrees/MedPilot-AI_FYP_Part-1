@@ -10,11 +10,11 @@ function GuidelineBox({ guideline }) {
     <div className={`rounded-xl border bg-slate-50 px-4 py-3 ${CATEGORY_META[guideline.category].border}`}>
       <p className="flex items-center justify-between gap-2 text-xs font-bold text-slate-800">
         <span>{guideline.status}</span>
-        <span className="text-[10px] font-semibold text-slate-400">{guideline.basis}</span>
+        <span className="text-[10px] font-semibold text-slate-500">{guideline.basis}</span>
       </p>
       <p className="mt-1 text-xs text-slate-600">{guideline.detail}</p>
       {guideline.measuredOn && (
-        <p className={`mt-1 text-[11px] font-semibold ${guideline.stale ? "text-amber-700" : "text-slate-400"}`}>
+        <p className={`mt-1 text-[11px] font-semibold ${guideline.stale ? "text-amber-700" : "text-slate-500"}`}>
           Measured {formatDate(guideline.measuredOn)}
           {guideline.stale ? " — more than a year old, consider repeating it" : ""}
         </p>
@@ -76,7 +76,7 @@ function ConditionCard({ condition }) {
       {scored && (
         <div className="space-y-1.5">
           <DriverBars drivers={ml.drivers} />
-          <p className="text-[10px] text-slate-400">Compared with {ml.model.driversComparedWith}.</p>
+          <p className="text-[10px] text-slate-500">Compared with {ml.model.driversComparedWith}.</p>
         </div>
       )}
       <GuidelineBox guideline={guideline} />
@@ -93,7 +93,7 @@ export function Step2_RiskResults({ assessment, patient, onBack, onNext }) {
     <div className="space-y-5">
       <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white px-5 py-4 shadow-sm ${CATEGORY_META[assessment.topCategory].border}`}>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Highest category across conditions</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Highest category across conditions</p>
           <p className="mt-1 text-sm text-slate-600">
             {assessment.mlAvailable ? `Model version ${assessment.modelVersion}` : "Guideline results only"}
           </p>

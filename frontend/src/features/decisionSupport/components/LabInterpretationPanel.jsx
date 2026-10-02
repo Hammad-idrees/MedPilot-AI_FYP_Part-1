@@ -4,8 +4,8 @@ import { useRequest } from "../hooks/useRequest";
 import { ReviewBanner } from "./ReviewBanner";
 
 const URGENCY = {
-  urgent: { label: "Urgent", chip: "bg-rose-600 text-white", edge: "border-l-rose-600" },
-  soon: { label: "Soon", chip: "bg-amber-500 text-white", edge: "border-l-amber-500" },
+  urgent: { label: "Urgent", chip: "bg-rose-700 text-white", edge: "border-l-rose-600" },
+  soon: { label: "Soon", chip: "bg-amber-700 text-white", edge: "border-l-amber-500" },
   routine: { label: "Routine", chip: "bg-slate-500 text-white", edge: "border-l-slate-400" },
 };
 
@@ -36,7 +36,7 @@ export function LabPatternCard({ pattern }) {
         ))}
       </ul>
       <p className="mt-2 text-xs text-slate-600">{pattern.rationale}</p>
-      <p className="mt-1 text-[11px] text-slate-400">{pattern.basis}</p>
+      <p className="mt-1 text-[11px] text-slate-500">{pattern.basis}</p>
     </article>
   );
 }

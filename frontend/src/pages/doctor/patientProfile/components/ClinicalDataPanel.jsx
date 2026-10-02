@@ -22,7 +22,7 @@ function AbnormalBanner({ results }) {
           <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-white/70 px-3 py-1.5 text-xs">
             <span className="font-semibold text-slate-700">
               {r.testName} · {r.value} {r.unit}
-              <span className="ml-1 font-medium text-slate-400">{fmtDate(r.reportDate)}</span>
+              <span className="ml-1 font-medium text-slate-500">{fmtDate(r.reportDate)}</span>
             </span>
             <FlagBadge flag={r.flag} />
           </li>

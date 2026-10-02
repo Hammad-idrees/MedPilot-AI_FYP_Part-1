@@ -23,13 +23,13 @@ function Overview({ overview }) {
           <ul className="mt-1 space-y-1 text-sm text-slate-600">
             {vitals.slice(0, 5).map((v) => (
               <li key={v.id}>
-                <span className="text-slate-400">{fmtDate(v.recordedAt)}:</span>{" "}
+                <span className="text-slate-500">{fmtDate(v.recordedAt)}:</span>{" "}
                 {VITAL_LABELS.filter(([k]) => v[k] != null).map(([k, label]) => `${label} ${v[k]}`).join(", ")}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-slate-400">None recorded.</p>
+          <p className="mt-1 text-sm text-slate-500">None recorded.</p>
         )}
       </section>
       <section>
@@ -37,12 +37,12 @@ function Overview({ overview }) {
         {labReports.length ? (
           labReports.slice(0, 3).map((report) => (
             <div key={report.id} className="mt-1 text-sm text-slate-600">
-              <span className="text-slate-400">{fmtDate(report.reportDate)}:</span>{" "}
+              <span className="text-slate-500">{fmtDate(report.reportDate)}:</span>{" "}
               {report.results.map((r) => `${r.testName} ${r.value} ${r.unit} (${r.flag.replace("_", " ").toLowerCase()})`).join("; ")}
             </div>
           ))
         ) : (
-          <p className="mt-1 text-sm text-slate-400">None recorded.</p>
+          <p className="mt-1 text-sm text-slate-500">None recorded.</p>
         )}
       </section>
       <section>
@@ -51,12 +51,12 @@ function Overview({ overview }) {
           <ul className="mt-1 space-y-1 text-sm text-slate-600">
             {visits.slice(0, 5).map((v) => (
               <li key={v.id}>
-                <span className="text-slate-400">{fmtDate(v.visitDate)}:</span> {v.summary}
+                <span className="text-slate-500">{fmtDate(v.visitDate)}:</span> {v.summary}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-slate-400">None recorded.</p>
+          <p className="mt-1 text-sm text-slate-500">None recorded.</p>
         )}
       </section>
     </div>

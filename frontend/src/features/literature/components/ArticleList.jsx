@@ -20,7 +20,7 @@ export function ArticleList({ articles }) {
                 {t}
               </span>
             ))}
-            <span className="text-slate-400">PMID {a.pmid}</span>
+            <span className="text-slate-500">PMID {a.pmid}</span>
             {a.doi ? (
               <a
                 href={`https://doi.org/${encodeURI(a.doi)}`}

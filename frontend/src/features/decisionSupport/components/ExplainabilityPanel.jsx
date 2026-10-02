@@ -9,7 +9,7 @@ export function ExplainabilityPanel({ explainability }) {
   return (
     <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
       <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-900">
-        <span aria-hidden="true" className="mr-2 inline-block text-slate-400 transition-transform group-open:rotate-90">
+        <span aria-hidden="true" className="mr-2 inline-block text-slate-500 transition-transform group-open:rotate-90">
           ▸
         </span>
         How this result was produced

@@ -12,7 +12,7 @@ export function ScoreBar({ probability, prevalence, category }) {
     <div>
       <div className="flex items-baseline justify-between">
         <span className="text-2xl font-extrabold text-slate-900">{percent(probability)}</span>
-        <span className="text-[10px] font-semibold text-slate-400">tick = {percent(prevalence)} of training patients</span>
+        <span className="text-[10px] font-semibold text-slate-500">tick = {percent(prevalence)} of training patients</span>
       </div>
       <div
         role="meter"
@@ -43,7 +43,7 @@ export function DriverBars({ drivers }) {
           <li key={driver.feature} className="grid grid-cols-[8.5rem_1fr_auto] items-center gap-2 text-xs">
             <span className="truncate font-semibold text-slate-700">
               {driver.label}
-              {typeof driver.value === "number" && ![0, 1].includes(driver.value) ? <span className="ml-1 font-normal text-slate-400">{driver.value}</span> : null}
+              {typeof driver.value === "number" && ![0, 1].includes(driver.value) ? <span className="ml-1 font-normal text-slate-500">{driver.value}</span> : null}
             </span>
             <span className="h-2 overflow-hidden rounded-full bg-slate-100">
               <span

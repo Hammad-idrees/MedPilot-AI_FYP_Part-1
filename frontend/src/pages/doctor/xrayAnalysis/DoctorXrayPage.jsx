@@ -266,7 +266,7 @@ export function DoctorXrayPage() {
                               "flex h-9 w-9 items-center justify-center rounded-full text-xs font-extrabold transition-all duration-200",
                               done    ? "bg-emerald-400 text-white shadow-md shadow-emerald-500/40" : "",
                               active  ? "bg-white text-blue-700 shadow-lg shadow-black/20 ring-4 ring-white/30" : "",
-                              pending ? "bg-white/15 text-white/50 ring-1 ring-white/20" : "",
+                              pending ? "bg-white/15 text-white/70 ring-1 ring-white/20" : "",
                             ].join(" ")}>
                               {done ? (
                                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -280,7 +280,7 @@ export function DoctorXrayPage() {
                             </div>
                             <span className={[
                               "hidden text-[10px] font-semibold md:block whitespace-nowrap",
-                              active  ? "text-white" : done ? "text-emerald-300" : "text-white/40",
+                              active  ? "text-white" : done ? "text-emerald-300" : "text-white/70",
                             ].join(" ")}>
                               {s.label}
                             </span>
@@ -319,9 +319,10 @@ export function DoctorXrayPage() {
         <div className="mb-6 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
           <label className="mb-2 block text-xs font-bold text-slate-700">
             Link to patient
-            <span className="ml-1 font-normal text-slate-400">(required to save the report)</span>
+            <span className="ml-1 font-normal text-slate-500">(required to save the report)</span>
           </label>
           <select
+            aria-label="Link to patient"
             value={selectedPatientId}
             onChange={(e) => setSelectedPatientId(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"

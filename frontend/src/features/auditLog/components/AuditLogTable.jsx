@@ -39,10 +39,10 @@ export function AuditLogTable({ logs }) {
                 {log.userName ? (
                   <>
                     <div className="font-medium text-slate-800">{log.userName}</div>
-                    <div className="text-[11px] text-slate-400">{log.userRole?.replace("_", " ")}</div>
+                    <div className="text-[11px] text-slate-500">{log.userRole?.replace("_", " ")}</div>
                   </>
                 ) : (
-                  <span className="text-slate-400">anonymous</span>
+                  <span className="text-slate-500">anonymous</span>
                 )}
               </td>
               <td className="px-3 py-2">
@@ -51,7 +51,7 @@ export function AuditLogTable({ logs }) {
                 </span>
               </td>
               <td className="px-3 py-2 font-mono text-xs text-slate-700">
-                <span className="text-slate-400">{log.method}</span> {log.route}
+                <span className="text-slate-500">{log.method}</span> {log.route}
               </td>
               <td className="px-3 py-2 text-slate-600">{log.patientId ? `#${log.patientId}` : "-"}</td>
               <td className="px-3 py-2 text-slate-600">{log.statusCode}</td>

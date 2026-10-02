@@ -23,7 +23,7 @@ function EmptyState() {
           </svg>
         </div>
         <p className="text-sm font-semibold text-slate-600">No diagnosis yet</p>
-        <p className="mt-0.5 text-xs text-slate-400">
+        <p className="mt-0.5 text-xs text-slate-500">
           Fill the form and run AI diagnosis to see ranked differentials here.
         </p>
       </div>
@@ -141,7 +141,7 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, pati
             saved
               ? "cursor-default bg-emerald-100 text-emerald-700"
               : saving
-              ? "cursor-not-allowed bg-slate-200 text-slate-400"
+              ? "cursor-not-allowed bg-slate-200 text-slate-500"
               : "bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98]",
           ].join(" ")}
         >

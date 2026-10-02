@@ -10,7 +10,7 @@ import { MANAGED_ROLES, roleLabel } from "../../../features/adminUsers/roles";
 function SectionDivider({ label }) {
   return (
     <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </span>
       <div className="h-px flex-1 bg-slate-100" />
@@ -36,7 +36,7 @@ function IconInput({
         {label} {required && <span className="text-red-500">*</span>}
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
           {icon}
         </span>
         <input
@@ -330,7 +330,7 @@ export function AdminEditUserPage() {
 
             {/* search */}
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
                 <IconSearch />
               </span>
               <input
@@ -344,7 +344,7 @@ export function AdminEditUserPage() {
             {/* user list */}
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
               {filteredUsers.length === 0 && (
-                <p className="p-4 text-center text-xs text-slate-400">
+                <p className="p-4 text-center text-xs text-slate-500">
                   No users found
                 </p>
               )}
@@ -369,7 +369,7 @@ export function AdminEditUserPage() {
                       <p className="truncate text-sm font-medium text-slate-800">
                         {u.fullName}
                       </p>
-                      <p className="truncate text-xs text-slate-400">
+                      <p className="truncate text-xs text-slate-500">
                         {u.email}
                       </p>
                     </div>
@@ -402,7 +402,7 @@ export function AdminEditUserPage() {
                     <p className="text-sm font-semibold text-slate-900">
                       {selectedUser.fullName}
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500">
                       {selectedUser.email}
                     </p>
                   </div>
@@ -413,7 +413,7 @@ export function AdminEditUserPage() {
                   </span>
                 </div>
               ) : (
-                <p className="mb-5 text-sm text-slate-400">
+                <p className="mb-5 text-sm text-slate-500">
                   Pick a user on the left to edit.
                 </p>
               )}
@@ -509,7 +509,7 @@ export function AdminEditUserPage() {
                     "mt-1 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md transition",
                     selectedUserId && !saving
                       ? `bg-linear-to-r ${meta.grad} hover:opacity-90`
-                      : "cursor-not-allowed bg-slate-200 text-slate-400 shadow-none",
+                      : "cursor-not-allowed bg-slate-200 text-slate-500 shadow-none",
                   ].join(" ")}
                 >
                   {saving ? (

@@ -28,11 +28,11 @@ export function InterviewSummary({ summary, onUse, onRestart }) {
 
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Chief complaint</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Chief complaint</p>
           <p className="text-sm font-semibold text-slate-900">{summary.chiefComplaint}</p>
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Symptoms</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Symptoms</p>
           {summary.symptoms.length ? (
             <div className="mt-1 flex flex-wrap gap-1.5">
               {summary.symptoms.map((s) => (
@@ -47,11 +47,11 @@ export function InterviewSummary({ summary, onUse, onRestart }) {
         </div>
         {summary.notes ? (
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Notes</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Notes</p>
             <p className="whitespace-pre-line text-sm text-slate-700">{summary.notes}</p>
           </div>
         ) : null}
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           {summary.answered} of {summary.totalQuestions} questions answered.
         </p>
       </div>

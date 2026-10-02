@@ -34,7 +34,7 @@ export function MedicationsTagInput({ medications, onChange }) {
     <div className="md:col-span-2">
       <label className="mb-1.5 block text-sm font-semibold text-slate-700">
         Existing Medications
-        <span className="ml-1.5 text-xs font-normal text-slate-400">
+        <span className="ml-1.5 text-xs font-normal text-slate-500">
           (optional)
         </span>
       </label>
@@ -92,7 +92,7 @@ export function MedicationsTagInput({ medications, onChange }) {
         </div>
       </div>
 
-      <p className="mt-1.5 text-[11px] text-slate-400">
+      <p className="mt-1.5 text-[11px] text-slate-500">
         Press{" "}
         <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[10px] font-mono">
           Enter

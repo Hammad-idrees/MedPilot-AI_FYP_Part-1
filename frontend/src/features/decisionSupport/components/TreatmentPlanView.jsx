@@ -1,8 +1,8 @@
 import { ReviewBanner } from "./ReviewBanner";
 
 const STATUS = {
-  blocked: { label: "Blocked by safety check", chip: "bg-rose-600 text-white", edge: "border-rose-300" },
-  caution: { label: "Use with caution", chip: "bg-amber-500 text-white", edge: "border-amber-300" },
+  blocked: { label: "Blocked by safety check", chip: "bg-rose-700 text-white", edge: "border-rose-300" },
+  caution: { label: "Use with caution", chip: "bg-amber-700 text-white", edge: "border-amber-300" },
   clear: { label: "No flag raised", chip: "bg-emerald-600 text-white", edge: "border-slate-200" },
 };
 

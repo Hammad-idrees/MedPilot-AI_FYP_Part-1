@@ -74,7 +74,7 @@ function DrugTable({ prescription, adjustments }) {
           <tbody className="divide-y divide-slate-50">
             {prescription.map((item, i) => (
               <tr key={item.id} className="hover:bg-slate-50/70">
-                <td className="px-4 py-3 text-xs font-medium text-slate-400">{i + 1}</td>
+                <td className="px-4 py-3 text-xs font-medium text-slate-500">{i + 1}</td>
                 <td className="px-4 py-3 font-bold text-slate-900">{item.drugName}</td>
                 <td className="px-4 py-3 font-semibold text-blue-700">{adjustments[item.id] ?? item.dose}</td>
                 <td className="px-4 py-3 text-slate-600">{item.route}</td>
@@ -153,7 +153,7 @@ export function Step4_GeneratePrescription({
         </h3>
 
         <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Prescribing Doctor</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Prescribing Doctor</p>
           <p className="mt-0.5 text-sm font-bold text-slate-900">{doctorName || "—"}</p>
         </div>
 
@@ -213,7 +213,7 @@ export function Step4_GeneratePrescription({
               "flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all",
               signed && confirmed && !saved
                 ? "bg-emerald-600 text-white shadow-emerald-200 hover:bg-emerald-700 active:scale-[0.98]"
-                : "cursor-not-allowed bg-slate-200 text-slate-400",
+                : "cursor-not-allowed bg-slate-200 text-slate-500",
             ].join(" ")}>
             {saving ? (
               <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">

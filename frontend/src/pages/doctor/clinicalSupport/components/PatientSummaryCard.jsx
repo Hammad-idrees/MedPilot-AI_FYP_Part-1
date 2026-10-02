@@ -1,7 +1,7 @@
 function Field({ label, value }) {
   return (
     <div className="min-w-0">
-      <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">
+      <div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">
         {label}
       </div>
       <div className="mt-0.5 truncate text-xs font-semibold text-slate-700">
