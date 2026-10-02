@@ -7,6 +7,17 @@ const { listVerifiedForPatient } = require("./labReportService");
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
+// Stored JSON is read defensively: a legacy or corrupt row prints as empty instead of failing the whole record.
+function parseStored(text, expected, fallback) {
+  try {
+    const value = text ? JSON.parse(text) : fallback;
+    const matches = expected === "array" ? Array.isArray(value) : value !== null && typeof value === "object" && !Array.isArray(value);
+    return matches ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 async function assertDoctorOwnsPatient(doctorUserId, patientId) {
   const patient = await prisma.patient.findUnique({
     where: { id: Number(patientId) },
@@ -151,18 +162,18 @@ async function getPatientRecords(doctorUserId, patientId) {
 
   const parsedDiagnoses = diagnoses.map((d) => ({
     ...d,
-    differentials: JSON.parse(d.differentials || "[]"),
-    urgentFlags:   d.urgentFlags ? JSON.parse(d.urgentFlags) : [],
+    differentials: parseStored(d.differentials, "array", []),
+    urgentFlags:   parseStored(d.urgentFlags, "array", []),
   }));
 
   const parsedPrescriptions = prescriptions.map((p) => ({
     ...p,
-    drugs: JSON.parse(p.drugs || "[]"),
+    drugs: parseStored(p.drugs, "array", []),
   }));
 
   const parsedXrayReports = xrayReports.map((x) => ({
     ...x,
-    pathologyScores: x.pathologyScores ? JSON.parse(x.pathologyScores) : null,
+    pathologyScores: parseStored(x.pathologyScores, "object", null),
   }));
 
   return {

@@ -447,6 +447,31 @@ Also: `GET /patient/:patientId/vitals`, `GET /patient/:patientId/labs`, `GET /pa
 when an existing patient has the same date of birth and a near-identical name, or the same phone number and a similar name.
 Resend the same body with `confirmDuplicate: true` to create the patient anyway. A repeated CNIC is always a plain `409`.
 
+### Patient records (Doctor)
+
+All routes need `Bearer <JWT>` and role `DOCTOR` (others get `403`) and an assigned patient (otherwise a `4xx`; ownership failures are currently reported as `400`).
+
+#### `POST /api/patient-records/diagnosis`
+
+- **Body**: `patientId`, `chiefComplaint` (required, at most 500 characters), optional `symptomsText` (2000), `vitals` (500), `notes` (5000),
+  `differentials` (list of at most 20 objects, 100 000 characters of JSON in total), `urgentFlags` (list of at most 20 texts of 300 characters).
+- **Success**: `201` `{ report }`. **Errors**: `400` names the field that is missing or too large.
+
+#### `POST /api/patient-records/xray`
+
+- **Body**: `patientId`, `findings` (required, at most 10 000 characters), optional `imageName` (255) and `pathologyScores` (object of at most 60 numbers).
+- **Success**: `201` `{ report }`.
+
+#### `POST /api/patient-records/prescription`
+
+See Medication safety below (the save gate re-runs the safety check on the server).
+
+#### `GET /api/patient-records/patient/:patientId`
+
+- **Success**: `200` `{ patient, diagnoses, prescriptions, xrayReports, labReports }`. Stored JSON is read defensively: a legacy or corrupt row
+  returns an empty `differentials`, `urgentFlags` or `drugs` list (or `pathologyScores: null`) instead of failing the whole request.
+  `labReports` are the scanned lab documents that a receptionist has **verified** (see Lab Reports); the clinical lab values are in `/api/clinical-data`.
+
 ### AI engine
 
 #### `GET /api/ai-engine/health`
@@ -524,6 +549,9 @@ results only and `mlError` says why. The service's response is checked field by 
   `potassium`, `hemoglobin`, `exerciseAngina` (0 or 1). Unknown keys, non-numbers and implausible values (for example a
   systolic BP of 0) are a `400`. The limits are wide on purpose, so a crisis-range reading can still be entered. A typed glucose
   replaces every recorded glucose, in the guideline rules as well as for the model.
+- **Limits**: one assessment per patient every `RISK_ASSESS_MIN_INTERVAL_MS` (default 5000; judged on stored data, whoever asks) or `429`
+  `Wait N seconds before running another assessment for this patient.`; after each save only the newest `RISK_ASSESS_MAX_STORED` (default 50)
+  assessments of that patient are kept (the history screen shows the latest 20). Neither limit applies under `NODE_ENV=test` unless the variable is set.
 - **Success**: `201` — `{ id, createdAt, patientId, mlAvailable, mlError, modelVersion, topCategory, conditions, inputs, disclaimer }`
   - `conditions`, each `{ key, label, category, probability, mlCategory, ml, guideline, summary, interventions }`:
     `diabetes`, `heart`, `kidney` (model score, plus a guideline for diabetes and kidney), `hypertension` and

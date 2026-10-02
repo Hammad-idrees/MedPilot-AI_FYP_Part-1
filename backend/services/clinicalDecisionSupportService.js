@@ -63,6 +63,18 @@ function toColabDiagnosisPayload(payload, attempt = 1) {
   };
 }
 
+const MAX_URGENT_FLAGS = 20;
+const MAX_URGENT_FLAG_CHARS = 300;
+
+// The external AI is not trusted to send plain text: anything else is dropped so the flags can be shown and saved.
+function cleanUrgentFlags(flags) {
+  if (!Array.isArray(flags)) return [];
+  return flags
+    .filter((flag) => typeof flag === "string" && flag.trim())
+    .map((flag) => flag.trim().slice(0, MAX_URGENT_FLAG_CHARS))
+    .slice(0, MAX_URGENT_FLAGS);
+}
+
 function normalizeExternalDiagnosisResponse(json) {
   if (Array.isArray(json?.differentials)) return json;
   if (Array.isArray(json?.data?.differentials)) {
@@ -340,7 +352,7 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
     inputs: { chiefComplaint, symptoms, vitals, additionalNotes: payload.additionalNotes || "" },
     differentials: top3,
     investigations: external.investigations || [],
-    urgentFlags: external.urgentFlags || [],
+    urgentFlags: cleanUrgentFlags(external.urgentFlags),
     treatmentGuidance: external.treatmentGuidance || null,
     followUp: external.followUp || null,
     explanation: external.explanation || null,
@@ -350,6 +362,7 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
 }
 
 module.exports = {
+  cleanUrgentFlags,
   getDifferentialForAssignedPatient,
   runDiagnosisForAssignedPatient,
 };

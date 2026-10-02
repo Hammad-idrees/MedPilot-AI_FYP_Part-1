@@ -1,6 +1,6 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
-const { ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
+const { AppError, ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
 const { ageInYears } = require("../utils/labFlagging");
 const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids } = require("../utils/guidelines");
 const { buildConditions, topCategory } = require("../utils/riskReport");
@@ -15,11 +15,50 @@ const MIN_ADULT_AGE = 18;
 const STALE_AFTER_DAYS = 365;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_ENGINE_DETAIL = 200;
+const DEFAULT_MIN_INTERVAL_MS = 5_000;
+const DEFAULT_MAX_STORED = 50;
 const CATEGORY_ORDER = { high: 0, medium: 1, low: 2, unknown: 3 };
 
 const DISCLAIMER =
   "Scores show how closely this patient's measurements resemble patients with each condition in public " +
   "training datasets. They are not a forecast, were not validated on local patients, and support rather than replace clinical judgement.";
+
+const intFromEnv = (name, fallback) => {
+  const n = Number.parseInt(process.env[name], 10);
+  return Number.isInteger(n) && n >= 0 ? n : fallback;
+};
+
+// Read on every call so they can be tuned without a restart in tests. Nothing is throttled under NODE_ENV=test
+// unless a test sets RISK_ASSESS_MIN_INTERVAL_MS, so ordinary suites can assess the same patient repeatedly.
+const minIntervalMs = () =>
+  process.env.NODE_ENV === "test" && process.env.RISK_ASSESS_MIN_INTERVAL_MS === undefined
+    ? 0
+    : intFromEnv("RISK_ASSESS_MIN_INTERVAL_MS", DEFAULT_MIN_INTERVAL_MS);
+const maxStored = () => Math.max(1, intFromEnv("RISK_ASSESS_MAX_STORED", DEFAULT_MAX_STORED));
+
+// One assessment per patient every few seconds, whoever asks: it stops a loop or a double click from filling
+// the history and hammering the model service. Judged on stored data, so it holds across server processes.
+async function enforceThrottle(patientId) {
+  const interval = minIntervalMs();
+  if (interval === 0) return;
+  const latest = await prisma.riskAssessment.findFirst({ where: { patientId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  const elapsed = latest ? Date.now() - latest.createdAt.getTime() : Infinity;
+  if (elapsed < interval) {
+    const seconds = Math.ceil((interval - elapsed) / 1000);
+    throw new AppError(`Wait ${seconds} second${seconds === 1 ? "" : "s"} before running another assessment for this patient.`, 429);
+  }
+}
+
+// Keeps the newest `maxStored()` assessments of one patient. The history screen only shows the latest 20.
+async function pruneOldAssessments(patientId) {
+  const stale = await prisma.riskAssessment.findMany({
+    where: { patientId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: maxStored(),
+    select: { id: true },
+  });
+  if (stale.length > 0) await prisma.riskAssessment.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
+}
 
 async function loadAssignedPatient(doctorUserId, patientId) {
   const patient = await prisma.patient.findUnique({
@@ -97,6 +136,7 @@ async function scoreWithEngine(features) {
 
 async function assess(doctorUserId, patientId, overrides = {}) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
+  await enforceThrottle(patient.id);
   const built = await buildInputs(patient, overrides);
 
   const engine = await scoreWithEngine(built.features);
@@ -127,6 +167,8 @@ async function assess(doctorUserId, patientId, overrides = {}) {
       topCategory: assessment.topCategory,
     },
   });
+
+  await pruneOldAssessments(patient.id);
 
   for (const condition of conditions.filter((c) => c.category === "high")) {
     const pct = Number.isFinite(condition.probability) ? ` (${Math.round(condition.probability * 100)}%)` : "";
