@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useAuth } from "../../../../features/auth/context/AuthContext";
 import { createLabReport } from "../../../../features/clinicalData/services/clinicalDataService";
 import { ErrorLine, GhostButton, PrimaryButton, fieldCls } from "./clinicalDataUi";
+import { todayLocalIso } from "../../../../utils/dates";
 
 const blankRow = () => ({ key: crypto.randomUUID(), testCode: "", value: "", unit: "", testName: "" });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = todayLocalIso;
 
 export function LabEntryForm({ patientId, tests, onSaved, onCancel }) {
   const { token } = useAuth();

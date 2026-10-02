@@ -15,7 +15,8 @@ What protects patient data, where it lives in the code, and what it does not cov
 - **Failure mode:** a failed audit write is logged to the server log and never breaks the request. Hard guarantees (block the request if it
   cannot be audited) would need a transactional write in each service; the current design favours availability.
 - **Not covered:** the log is in the same database as the data, so a database administrator can edit it. Ship it to write-once storage for that.
-- **Retention:** nothing deletes rows. Decide a retention period and add a scheduled job.
+- **Retention:** set `AUDIT_RETENTION_DAYS` (30 to 36500) to delete older rows daily, in batches; unset keeps the log for ever. Shorter or invalid
+  values are ignored, so a typo cannot wipe the log. Pick the period with whoever owns compliance: it is a policy decision, not a technical one.
 
 ## Field-level encryption (AES-256-GCM)
 

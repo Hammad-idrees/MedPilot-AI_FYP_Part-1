@@ -3,6 +3,7 @@ import { Alert } from "../../../components/ui/Alert";
 import { useMemo, useState } from "react";
 import { useAdminUsers } from "../../../features/adminUsers/hooks/useAdminUsers";
 import { useAdminUserUpdate } from "../../../features/adminUsers/hooks/useAdminUserMutations";
+import { MANAGED_ROLES, roleLabel } from "../../../features/adminUsers/roles";
 
 // ── tiny shared primitives ────────────────────────────────────────────────────
 
@@ -153,6 +154,21 @@ const ROLE_META = {
     badge: "bg-sky-50  text-sky-700  ring-sky-100",
     label: "Receptionist",
   },
+  LAB_ADMIN: {
+    grad: "from-[#0f766e] to-[#14b8a6]",
+    badge: "bg-teal-50 text-teal-700 ring-teal-100",
+    label: "Lab admin",
+  },
+  RESEARCHER: {
+    grad: "from-[#6d28d9] to-[#8b5cf6]",
+    badge: "bg-violet-50 text-violet-700 ring-violet-100",
+    label: "Researcher",
+  },
+  STUDENT: {
+    grad: "from-[#b45309] to-[#f59e0b]",
+    badge: "bg-amber-50 text-amber-700 ring-amber-100",
+    label: "Student",
+  },
 };
 
 // ── main page ─────────────────────────────────────────────────────────────────
@@ -292,8 +308,8 @@ export function AdminEditUserPage() {
             </p>
 
             {/* role filter pills */}
-            <div className="flex gap-2">
-              {["", "DOCTOR", "RECEPTIONIST"].map((r) => (
+            <div className="flex flex-wrap gap-2">
+              {["", ...MANAGED_ROLES.map((role) => role.value)].map((r) => (
                 <button
                   key={r}
                   onClick={() => {
@@ -307,7 +323,7 @@ export function AdminEditUserPage() {
                       : "bg-white text-slate-600 ring-slate-200 hover:ring-slate-300",
                   ].join(" ")}
                 >
-                  {r === "" ? "All" : r[0] + r.slice(1).toLowerCase()}
+                  {r === "" ? "All" : roleLabel(r)}
                 </button>
               ))}
             </div>

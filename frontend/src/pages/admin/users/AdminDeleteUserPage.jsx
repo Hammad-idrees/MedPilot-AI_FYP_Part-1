@@ -6,6 +6,7 @@ import { Select } from "../../../components/ui/Select";
 import { useMemo, useState } from "react";
 import { useAdminUsers } from "../../../features/adminUsers/hooks/useAdminUsers";
 import { useAdminUserDelete } from "../../../features/adminUsers/hooks/useAdminUserMutations";
+import { MANAGED_ROLES, roleLabel } from "../../../features/adminUsers/roles";
 
 export function AdminDeleteUserPage() {
   const [roleFilter, setRoleFilter] = useState("");
@@ -151,10 +152,7 @@ export function AdminDeleteUserPage() {
                 setRoleFilter(e.target.value);
                 setSelectedUserId("");
               }}
-              options={[
-                { value: "DOCTOR", label: "Doctor" },
-                { value: "RECEPTIONIST", label: "Receptionist" },
-              ]}
+              options={MANAGED_ROLES}
               placeholder="All roles"
             />
 
@@ -181,7 +179,7 @@ export function AdminDeleteUserPage() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-semibold">{selectedUser.fullName}</div>
                   <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700 ring-1 ring-blue-100">
-                    {selectedUser.role}
+                    {roleLabel(selectedUser.role)}
                   </span>
                 </div>
                 <div className="mt-1 text-(--muted)">{selectedUser.email}</div>

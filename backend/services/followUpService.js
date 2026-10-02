@@ -2,16 +2,14 @@ const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const alertService = require("./alertService");
 const { ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
+const { localToday, calendarDay } = require("../utils/localDay");
 
 const MAX_LIST_ROWS = 200;
 const SOURCE_TYPES = ["alert", "diagnosis", "risk", "prescription", "visit"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const startOfDay = (date) => {
-  const d = new Date(date);
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
-};
+// "Today" is the hospital's local calendar date (APP_UTC_OFFSET_MINUTES); due dates are stored as that calendar date.
+const startOfDay = (date) => localToday(new Date(date));
 
 async function assertOwnsPatient(doctorId, patientId) {
   const patient = await prisma.patient.findUnique({ where: { id: patientId }, select: { id: true, assignedDoctorId: true } });
@@ -126,7 +124,7 @@ async function raiseOverdueFollowUps(now = new Date()) {
       await prisma.followUp.update({ where: { id: followUp.id }, data: { overdueAlertedAt: new Date() } });
       continue;
     }
-    const daysLate = Math.max(1, Math.round((startOfDay(now) - startOfDay(followUp.dueDate)) / DAY_MS));
+    const daysLate = Math.max(1, Math.round((startOfDay(now) - calendarDay(followUp.dueDate)) / DAY_MS));
     const result = await alertService.raise({
       type: "FOLLOW_UP_DUE",
       severity: "WARNING",

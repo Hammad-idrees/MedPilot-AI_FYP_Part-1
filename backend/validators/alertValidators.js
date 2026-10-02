@@ -1,4 +1,5 @@
 const { body, param, query } = require("express-validator");
+const { localToday } = require("../utils/localDay");
 
 const MAX_INT = 2147483647;
 const SOURCE_TYPES = ["alert", "diagnosis", "risk", "prescription", "visit"];
@@ -31,7 +32,7 @@ const createFollowUpValidator = [
     .bail()
     .custom((value) => {
       const due = new Date(value).getTime();
-      const today = new Date().setUTCHours(0, 0, 0, 0);
+      const today = localToday().getTime();
       if (due < today) throw new Error("dueDate cannot be in the past");
       if (due > today + MAX_DUE_DAYS * DAY_MS) throw new Error("dueDate is too far in the future");
       return true;

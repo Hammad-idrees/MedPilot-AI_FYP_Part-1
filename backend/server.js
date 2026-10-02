@@ -4,6 +4,7 @@ const { ensureSystemAdmin } = require("./database/ensureSystemAdmin");
 const { seedReferenceRanges } = require("./database/seedReferenceRanges");
 const { purgeStaleSessions } = require("./services/sessionService");
 const { raiseOverdueFollowUps } = require("./services/followUpService");
+const { purgeExpiredAuditLogs } = require("./services/auditLogService");
 require("dotenv").config();
 const { assertSafeConfig } = require("./utils/startupChecks");
 
@@ -28,6 +29,14 @@ const startServer = async () => {
     const purge = () => purgeStaleSessions().catch((e) => console.error("Session purge failed:", e.message));
     await purge();
     setInterval(purge, 24 * 60 * 60 * 1000).unref();
+
+    // Audit rows older than AUDIT_RETENTION_DAYS are deleted daily; with it unset the log is kept for ever
+    const purgeAudit = () =>
+      purgeExpiredAuditLogs()
+        .then(({ deleted, retentionDays }) => deleted > 0 && console.log(`Audit log: removed ${deleted} rows older than ${retentionDays} days`))
+        .catch((e) => console.error("Audit log purge failed:", e.message));
+    await purgeAudit();
+    setInterval(purgeAudit, 24 * 60 * 60 * 1000).unref();
 
     // Overdue follow-ups become alerts: at startup and then hourly
     const checkFollowUps = () => raiseOverdueFollowUps().catch((e) => console.error("Follow-up check failed:", e.message));

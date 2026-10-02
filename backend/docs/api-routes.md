@@ -163,7 +163,7 @@ All endpoints below require:
 
 - **Body**: None
 - **Query (optional)**
-  - `role`: `DOCTOR` or `RECEPTIONIST`
+  - `role`: `DOCTOR`, `RECEPTIONIST`, `LAB_ADMIN`, `RESEARCHER` or `STUDENT` (anything else, including `SYSTEM_ADMIN`, is `400`)
 - **Success**: `200 OK`
   - `{ users: [...] }`
 

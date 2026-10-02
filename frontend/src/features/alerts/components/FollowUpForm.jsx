@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Button } from "../../../components/ui/Button";
+import { inDaysLocalIso, todayLocalIso } from "../../../utils/dates";
 
 const fieldClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-const inDaysIso = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const todayIso = todayLocalIso;
+const inDaysIso = inDaysLocalIso;
 
 /**
  * @param {{id:number, fullName?:string}} [fixedPatient] set when the follow-up is about a known patient (from an alert)
