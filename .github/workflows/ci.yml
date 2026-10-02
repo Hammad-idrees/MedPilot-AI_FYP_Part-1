@@ -122,6 +122,7 @@ jobs:
       - run: docker compose config -q
       - run: docker compose --profile ocr config -q
       - run: docker compose --profile xray config -q
+      - run: docker compose --profile backup config -q
       - name: Required secrets are required
         run: |
           if env -u ENGINE_API_KEY docker compose config -q 2>/dev/null; then

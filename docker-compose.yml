@@ -116,6 +116,23 @@ services:
     ports:
       - "127.0.0.1:8003:8003"
 
+  # Automatic database backup (profile "backup"): a verified pg_dump every BACKUP_INTERVAL_HOURS, the newest BACKUP_KEEP kept in the
+  # db-backups volume. Restore with: docker compose --profile backup run --rm backup restore.sh /backups/<file>   (see deploy/backup/)
+  backup:
+    build: ./deploy/backup
+    profiles: ["backup"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      PGHOST: db
+      PGDATABASE: medpilot
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    volumes:
+      - db-backups:/backups
+
   # Optional TLS terminator in front of the frontend (profile "tls")
   tls-proxy:
     image: nginxinc/nginx-unprivileged:1.27-alpine
@@ -132,3 +149,4 @@ services:
 volumes:
   db-data:
   ocr-models:
+  db-backups:
