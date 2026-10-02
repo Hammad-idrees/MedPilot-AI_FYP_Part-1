@@ -37,6 +37,10 @@ With Docker: `docker compose --profile ocr up --build` (needs `OCR_API_KEY` in `
 checks. With no key the service is open and logs a warning at start-up: only acceptable on a developer's machine. These endpoints take patient lab
 reports, so never expose the service without a key.
 
+**Memory.** PaddlePaddle on CPU is memory-hungry: about 4 GB for a full-page scan at the default detection size (`OCR_DET_LIMIT_SIDE=1024`), more at larger sizes
+(measured: 5.6 GB at 1280, over 6 GB at 1600). The compose file caps the container (`OCR_MEM_LIMIT`, default 5g) so one heavy scan cannot take down the other
+services; if it is killed it restarts. A machine or Docker VM with less than about 6 GB free will struggle. Typical time is 6-11 s per report (the report's budget is 10 s).
+
 Tests: `python -m pytest -q` (they replace the OCR engine with a stub, so no models are needed).
 
 ## Endpoints

@@ -19,8 +19,10 @@ logger = logging.getLogger("uvicorn.error")
 MAX_FILE_BYTES = 15 * 1024 * 1024
 MAX_PDF_PAGES = int(os.getenv("OCR_MAX_PDF_PAGES", "5"))
 PDF_RENDER_DPI = int(os.getenv("OCR_PDF_DPI", "220"))
-# Full-page reports have small print; PaddleOCR's default 960px detection limit misses it.
-DET_LIMIT_SIDE = int(os.getenv("OCR_DET_LIMIT_SIDE", "1600"))
+# Detection resolution. Measured on a 1414x2000 CBC scan (CPU, PaddlePaddle 2.6): 1024 reads all 13 results in 6-11 s and needs about 4 GB;
+# 1280 read the same rows in 7-11 s but needed 5.6 GB; 1600 needed more than 6 GB and was killed on a 7.5 GB machine. Raise it only for
+# very small print, and give the container the memory (OCR_MEM_LIMIT).
+DET_LIMIT_SIDE = int(os.getenv("OCR_DET_LIMIT_SIDE", "1024"))
 
 _ocr = None
 _ocr_lock = threading.Lock()

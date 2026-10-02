@@ -89,6 +89,11 @@ services:
     environment:
       # compose checks every service even when its profile is off, so the key cannot be marked required here: the container refuses to start without it
       OCR_API_KEY: ${OCR_API_KEY:-}
+      # detection resolution: higher reads small print better but needs much more memory (see ocr-service/README.md)
+      OCR_DET_LIMIT_SIDE: ${OCR_DET_LIMIT_SIDE:-1024}
+    # a heavy scan must not be able to take down everything else on the machine: it is stopped (and restarted) on its own
+    mem_limit: ${OCR_MEM_LIMIT:-5g}
+    restart: unless-stopped
     volumes:
       - ocr-models:/home/app/.paddleocr
     healthcheck:
