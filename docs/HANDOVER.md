@@ -49,6 +49,7 @@ Measured on 2026-10-02 after the last commit, against a throwaway PostgreSQL 18 
 | Frontend lint | 0 problems, and the CI step is blocking |
 | Frontend build | pass |
 | Compose file | parses with placeholder values, with and without the `ocr` profile; required secrets are required |
+| Unicode text in PDFs | **Not on this branch.** Urdu and other non-Latin text still prints as `?`. A partly finished implementation is on the local branch `wip/unicode-pdf-fonts` with 3 failing tests and no visual check (4.1) |
 | **Docker images built** | **No.** There is no Docker daemon on the machine used. The Dockerfiles (including the new OCR one) have never been built |
 | **TLS proxy profile** | **No.** Never started |
 | **CI run on GitHub** | **No** |
@@ -204,9 +205,35 @@ Sizes are rough: S under a day, M 2-4 days, L about a week or more. Items finish
 
 ### 4.1 Needs a decision or an input before it can be done
 
-1. **Non-Latin text in PDFs, S.** Standard PDF fonts print Urdu and other non-Latin names as `?`, in the prescription and the consultation note. The fix is to bundle a
-   Unicode font (Noto Sans / Noto Naskh Arabic) and shape right-to-left text. It was not done because it means adding a font file (a download, and a licence
-   to record); `utils/pdfLayout.js` is the single place to change (`safe()` and the font calls). pdfkit does not reorder right-to-left text by itself.
+1. **Non-Latin text in PDFs (Urdu and other scripts), M. Started and unfinished: the work is saved on the local branch `wip/unicode-pdf-fonts` (commit `13644e6`),
+   not on this branch and not pushed.** Today the prescription and the consultation note print Urdu and other non-Latin names as `?`.
+   - **Fonts.** The owner approved downloading Noto Sans and Noto Naskh Arabic (regular and bold) and their SIL OFL licence texts from the Noto Project
+     (`github.com/notofonts/notofonts.github.io`, `fonts/NotoSans/full/ttf/` and `fonts/NotoNaskhArabic/full/ttf/`, about 2.3 MB). They are in that branch under
+     `backend/assets/fonts/` with a README giving each file's source, size and SHA-256, and a test that checks the checksums.
+   - **What the branch has.** `utils/pdfBidi.js` (pure functions: split text into Arabic and other runs, wrap in logical order, order each line visually),
+     a rewritten `utils/pdfLayout.js` that uses a Noto font only for the text that needs it (so a Latin-only document embeds no font), `tests/pdfFonts.test.js` and
+     `tests/helpers/pdfUnicode.js` (decodes a finished PDF's glyph stream back to characters in the order they are drawn). 44 tests pass, **3 fail** (below).
+   - **Why a custom layout.** pdfkit lays text out one space-separated piece at a time, in logical order, and puts the trailing space on the wrong side of each
+     reversed piece, so a phrase of two Urdu words came out with the words swapped. fontkit itself shapes and reverses a single word correctly (initial, medial and
+     final letter forms were confirmed), so the layout reorders words per line and draws each word at a computed position. Right-to-left paragraphs are right-aligned.
+   - **Open problems.**
+     1. Two of the failing tests assert the old output shape (a phrase as one drawn line). Words are now drawn one by one, so they should expect `["دمحا", "یلع"]`-style
+        separate words in swapped order. The third asserts an exact letter-by-letter decode and fails for a real reason, next.
+     2. **Copy-paste and text search of the PDF are wrong for some Urdu letters.** Noto Naskh draws dotted letters as a base glyph plus a separate dot glyph that carries
+        no character (for example the letter khah is a dot-above glyph followed by the init form of hah), and pdfkit's character map for the font then goes out of step.
+        The page renders correctly, but extracted text does not. Options: accept and document it; correct the map after rendering; or find a font or feature setting that
+        keeps dotted letters as single glyphs. The decoder test must not assert exact letters until this is decided.
+     3. **Nothing has been looked at.** The built-in browser pane downloads PDFs instead of showing them and the machine has no PDF rasteriser, so the shapes of the
+        glyphs, the dot positions, right alignment, and line spacing (Naskh lines are 1.7 times the font size) are unchecked. **A person must open sample PDFs.** To make
+        them, on the branch: build a note with `buildConsultationNote` (`utils/consultationNote.js`) and write the result of `renderConsultationNotePdf` (compression on)
+        and `renderPrescriptionPdf` to files, using an Urdu name, complaint and notes mixed with English.
+     4. Latin-only documents changed internally too: label and value rows no longer use pdfkit's `continued` text, and a long wrapped value now hangs under the value
+        instead of the label. The database-backed suites that cover the prescription PDF and the consultation-note route **have not been run** on the branch.
+     5. Scripts beyond Latin Extended, Greek, Cyrillic and Arabic script still print as `?` on purpose. Noto Sans holds a few Devanagari glyphs, but drawing them unshaped
+        would look wrong, so the layout only trusts it for the scripts it is bundled for. Urdu is drawn in Naskh; many Urdu readers prefer Nastaliq, which needs
+        `Noto Nastaliq Urdu` and a taller line height.
+   - **To resume:** `git switch wip/unicode-pdf-fonts`, then `cd backend && npx jest tests/pdfFonts tests/consultationNote`. **To drop it:** `git branch -D wip/unicode-pdf-fonts`
+     (the fonts can be fetched again from the addresses above). Merge only after problems 1 to 4 are dealt with and the full suites pass with the database running.
 2. **X-ray heat-map overlay, L, optional.** Grad-CAM in `ai-engine` with a chest X-ray classifier (for example `torchxrayvision`), overlaid in
    `frontend/.../xrayAnalysis/components/XrayViewer.jsx`. PyTorch is a heavy dependency: check image size and CPU time first; keep MedGemma for the written findings;
    label the output research-grade.
@@ -358,4 +385,7 @@ H. **Should OCR uploads and OCR text be encrypted at rest?** The clinical lab va
 - New variables since phase 6: `ENGINE_API_KEY` / `RISK_ENGINE_API_KEY`, `OCR_API_KEY` / `OCR_SERVICE_API_KEY`, `OCR_SERVICE_URL`, `NCBI_*`, `AUDIT_RETENTION_DAYS`, `APP_UTC_OFFSET_MINUTES`; copy them from the `.env.example` files.
 - Docker Compose checks every service's variables even when its profile is off, so a variable cannot be marked required for an optional profile (that is why the OCR container, not compose, refuses to start without its key).
 - The frontend test suite renders heavy pages in parallel; vitest and Testing Library timeouts were raised (30 s and 10 s) after intermittent failures. If a test fails once and passes alone, suspect load before logic.
+- The built-in browser pane cannot display PDFs (it saves them as downloads, and shows a save dialog to the user), and there is no PDF rasteriser on the machine used; check PDF layout by opening the file yourself.
+- pdfkit lays text out per space-separated piece in logical order. That is fine for left-to-right text and wrong for multi-word right-to-left text (see 4.1).
+- Writing a file that an editor or the app's file viewer has open can fail intermittently with `EINVAL` on Windows; retrying the write succeeds.
 - On Windows, Git Bash mangles backslashes and long heredocs in inline Python; put scripts in files. Line endings: the repo is checked out with CRLF in the working tree, so editing tools that match multi-line text should normalise first.
