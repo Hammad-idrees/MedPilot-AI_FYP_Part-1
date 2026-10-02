@@ -140,9 +140,15 @@ describe("renderConsultationNotePdf", () => {
     expect(text).toMatch(/decision-support software/);
   });
 
-  test("non-Latin characters print as ? instead of garbling the page", async () => {
-    const text = pdfText(await render(build({ patient: { ...patient, fullName: "علی Khan" } })));
+  test("a script no bundled font covers prints as ? instead of garbling the page", async () => {
+    const text = pdfText(await render(build({ patient: { ...patient, fullName: "张伟 Khan" } })));
     expect(text).toContain("?? Khan");
+  });
+
+  test("Urdu names are drawn in a real font rather than replaced (see pdfFonts.test.js for what is embedded)", async () => {
+    const pdf = (await render(build({ patient: { ...patient, fullName: "علی Khan" } }))).toString("latin1");
+    expect(pdf).toMatch(/NotoNaskhArabic/);
+    expect(pdfText(Buffer.from(pdf, "latin1"))).not.toContain("?? Khan");
   });
 
   test("a note with a very long field still renders within a bounded number of pages", async () => {

@@ -1,6 +1,6 @@
 const { ageInYears } = require("../utils/labFlagging");
 const {
-  safe,
+  put,
   parseJson,
   asDrugList,
   asReview,
@@ -37,7 +37,10 @@ function renderPrescriptionPdf({ record, patient, doctor }, options) {
 
   doc.moveDown(1);
   drawDrugTable(doc, drugs);
-  if (record.notes) doc.moveDown(0.8).font("Helvetica").fontSize(10).fillColor("#0f172a").text(`Notes: ${safe(record.notes)}`, MARGIN, doc.y);
+  if (record.notes) {
+    doc.moveDown(0.8);
+    put(doc, `Notes: ${record.notes}`, MARGIN, doc.y, { size: 10, color: "#0f172a" });
+  }
   drawSafetySection(doc, review);
   drawSignatureAndFooter(doc, doctor.fullName, DISCLAIMER);
 
