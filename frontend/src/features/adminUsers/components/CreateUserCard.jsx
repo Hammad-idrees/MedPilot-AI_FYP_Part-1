@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Alert } from "../../../components/ui/Alert";
 import { Input } from "../../../components/ui/Input";
 import { useAdminUserCreate } from "../hooks/useAdminUserCreate";
@@ -97,7 +97,10 @@ function IconStethoscope() {
 }
 
 function IconInput({ label, icon, id, type = "text", value, onChange, required, error, placeholder }) {
-  const inputId = id || label?.toLowerCase().replace(/\s+/g, "-");
+  // Five of these cards share a page, so an id made from the label alone ("full-name") would repeat and every label would
+  // point at the first card's field.
+  const generatedId = useId();
+  const inputId = id || generatedId;
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="text-[12.5px] font-medium text-slate-700">
