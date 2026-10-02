@@ -126,6 +126,7 @@ def _candidates(condition: str) -> dict[str, Pipeline]:
                         eval_metric="logloss",
                         random_state=RANDOM_STATE,
                         monotone_constraints=monotone,
+                        enable_categorical=False,  # every input is numeric; newer xgboost defaults this to True
                         verbosity=0,
                     ),
                 ),

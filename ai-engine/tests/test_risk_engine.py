@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from risk_engine.predict import RiskModel
 from risk_engine.schema import MODEL_SPECS, to_model_features, validate_features
 from risk_engine.training import RAW_DIR, load_condition
 
@@ -101,6 +102,16 @@ class TestModelQuality:
 
 
 class TestPredictions:
+    def test_explainer_is_built_on_a_model_with_categorical_splits_switched_off(self, model_dir):
+        """Every input is numeric after preprocessing. Newer xgboost releases default `enable_categorical` to True, and
+        shap >= 0.52 then refuses to explain the model (the service answered 500 to every request in the container)."""
+        import joblib
+
+        artifact = joblib.load(model_dir / "diabetes.joblib")
+        artifact["pipeline"].named_steps["model"].set_params(enable_categorical=True)
+        RiskModel(artifact)
+        assert artifact["pipeline"].named_steps["model"].get_params()["enable_categorical"] is False
+
     def test_full_patient_gets_every_score(self, engine):
         results = engine.assess(FULL_PATIENT)["results"]
         assert [r["status"] for r in results] == ["ok", "ok", "ok"]

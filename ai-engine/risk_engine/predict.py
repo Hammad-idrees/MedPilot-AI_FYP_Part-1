@@ -31,6 +31,10 @@ class RiskModel:
         self.ranges: dict[str, list[float]] = artifact["ranges"]
         self.card: dict = artifact["card"]
         self.reference: dict[str, float] = artifact["reference"]
+        if self.model_type == "gradient_boosting":
+            # Preprocessing hands the model plain numbers. Newer xgboost releases default `enable_categorical` to True, and
+            # shap >= 0.52 then refuses to explain the model, so every request would fail.
+            self.pipeline.named_steps["model"].set_params(enable_categorical=False)
         self._tree_explainer = (
             shap.TreeExplainer(
                 self.pipeline.named_steps["model"],
