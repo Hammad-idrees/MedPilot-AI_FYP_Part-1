@@ -330,6 +330,20 @@ where `status` per row is `normal | low | high | unknown`.
 
 - **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (same access rules). Streams the original uploaded file.
 
+### Literature search
+
+#### `GET /api/literature/search`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `DOCTOR`. Behind the AI rate limit (`AI_RATE_LIMIT`, default 30 a minute per address).
+- **Query**: `q` (3 to 200 characters, required), `filter` (optional: `none`, `reviews`, `trials`, `guidelines`), `limit` (1 to 20, default 10)
+- Searches PubMed through NCBI E-utilities (`esearch` then `esummary`). **Only `q` leaves the server** (plus the tool name and the
+  optional `NCBI_EMAIL` and `NCBI_API_KEY`); no patient data is ever sent. Calls are spaced to stay under NCBI's 3 requests a second
+  (10 with a key), time out after 8 seconds, and identical searches are cached in memory for 15 minutes (200 entries). A filter
+  wraps the user's text in brackets first, so operators in `q` cannot escape it.
+- Everything NCBI returns is reduced to a fixed set of plain-text fields.
+- **Success**: `200` `{ query, total, results: [{ pmid, title, journal, published, year, authors, doi, types, url }], source: "PubMed", cached }`
+- **Errors**: `400` bad parameters, `502` PubMed unreachable or unreadable, `503` PubMed is rate limiting, `504` PubMed timed out
+
 ### Clinical Decision Support
 
 #### `GET /api/clinical-support/patients/:id/differential`

@@ -98,6 +98,17 @@ const items = [
     ),
   },
   {
+    to: "/doctor/literature",
+    label: "Literature",
+    active: "bg-amber-50 text-amber-800",
+    icon: (
+      <svg className="h-4 w-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
     to: "/doctor/patient-profile",
     label: "Patient Profile",
     active: "bg-teal-50 text-teal-800",

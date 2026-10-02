@@ -2,6 +2,7 @@ import { useState } from "react";
 import { TreatmentPlanPanel } from "../../../../features/decisionSupport/components/TreatmentPlanPanel";
 import { ConfidenceRing } from "./ConfidenceRing";
 import { SectionLabel } from "./SectionLabel";
+import { literaturePath, diagnosisSearchQuery } from "../../../../features/literature/utils/queries";
 import { URGENCY_META } from "./constants";
 
 const IconCheck = () => (
@@ -211,6 +212,18 @@ export function DiagnosisCard({ d, index, patientId }) {
                 </div>
               ) : null}
             </div>
+
+            {diagnosisSearchQuery(d.diagnosis) ? (
+              <a
+                href={literaturePath(d.diagnosis)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
+              >
+                Search the literature for {d.diagnosis}
+                <span className="sr-only"> (opens PubMed results in a new tab)</span>
+              </a>
+            ) : null}
 
             {d.recommendedNextTests?.length > 0 ? (
               <div>

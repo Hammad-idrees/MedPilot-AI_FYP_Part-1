@@ -27,6 +27,7 @@ import { DemoPatientsPage } from "./pages/demo/DemoPatientsPage";
 import { DoctorAlertsPage } from "./pages/doctor/alerts/DoctorAlertsPage";
 import { DoctorCalculatorsPage } from "./pages/doctor/decisionSupport/DoctorCalculatorsPage";
 import { DoctorGuidelinesPage } from "./pages/doctor/decisionSupport/DoctorGuidelinesPage";
+import { DoctorLiteraturePage } from "./pages/doctor/literature/DoctorLiteraturePage";
 import { RequireAuth } from "./routes/RequireAuth";
 import { RoleGate } from "./routes/RoleGate";
 
@@ -134,6 +135,14 @@ function App() {
               element={
                 <RoleGate allow={["DOCTOR"]}>
                   <DoctorGuidelinesPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/doctor/literature"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorLiteraturePage />
                 </RoleGate>
               }
             />

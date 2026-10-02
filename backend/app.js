@@ -20,6 +20,7 @@ const demoRoutes = require("./routes/demoRoutes");
 const alertRoutes = require("./routes/alertRoutes");
 const decisionSupportRoutes = require("./routes/decisionSupportRoutes");
 const labReportRoutes = require("./routes/labReportRoutes");
+const literatureRoutes = require("./routes/literatureRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const { auditTrail } = require("./middleware/auditMiddleware");
 const { loginLimiter, refreshLimiter, aiLimiter, apiLimiter } = require("./middleware/rateLimiters");
@@ -52,7 +53,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api", apiLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/refresh", refreshLimiter);
-app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray"], aiLimiter);
+app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature"], aiLimiter);
 app.use("/api/predictive/patients/:patientId/assess", aiLimiter);
 app.use(auditTrail);
 
@@ -75,6 +76,7 @@ app.use("/api/demo", demoRoutes);
 app.use("/api/doctor", alertRoutes);
 app.use("/api/decision-support", decisionSupportRoutes);
 app.use("/api/lab-reports", labReportRoutes);
+app.use("/api/literature", literatureRoutes);
 
 
 // Health check route
