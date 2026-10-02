@@ -448,6 +448,22 @@ describe("DoctorCalculatorsPage", () => {
     expect(screen.getByLabelText(/^X value/)).toBeInTheDocument();
   });
 
+  test("the result is announced through a region that already exists before the result does", async () => {
+    api.runCalculator.mockResolvedValue({ result: { id: "bmi", value: 22.9, unit: "kg/m2", category: "Normal weight", interpretation: "ok", notes: [], basis: "WHO" } });
+    renderPage();
+    await chooseCalculator("bmi");
+    const region = screen.getByRole("status", { name: "Calculation result" });
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toBeEmptyDOMElement();
+
+    fireEvent.change(screen.getByLabelText(/^Weight/), { target: { value: "70" } });
+    fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: "175" } });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+
+    await within(region).findByText("22.9");
+    expect(screen.getByRole("status", { name: "Calculation result" })).toBe(region);
+  });
+
   test("clears an old result when the calculator changes", async () => {
     api.runCalculator.mockResolvedValue({ result: { id: "bmi", value: 22.9, unit: "kg/m2", category: "Normal weight", interpretation: "ok", notes: [], basis: "WHO" } });
     renderPage();

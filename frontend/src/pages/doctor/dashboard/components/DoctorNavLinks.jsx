@@ -151,7 +151,9 @@ export function DoctorNavLinks({ variant = "row", onNavigate }) {
             ].join(" ")
           }
         >
-          {icon}
+          <span aria-hidden="true" className="inline-flex shrink-0">
+            {icon}
+          </span>
           {label}
         </NavLink>
       ))}

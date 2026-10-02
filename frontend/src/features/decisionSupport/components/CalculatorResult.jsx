@@ -1,6 +1,6 @@
 export function CalculatorResult({ result }) {
   return (
-    <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4" aria-label="Result" aria-live="polite">
+    <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4" aria-label="Result">
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="text-3xl font-extrabold text-slate-900">{result.value}</span>
         <span className="text-sm text-slate-600">{result.unit}</span>

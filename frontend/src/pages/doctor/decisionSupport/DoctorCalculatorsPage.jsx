@@ -115,7 +115,10 @@ export function DoctorCalculatorsPage() {
             {outcome.error.message || "Request failed"}
           </Alert>
         ) : null}
-        {outcome.result ? <CalculatorResult result={outcome.result} /> : null}
+        {/* a live region is only announced if it exists before its content does, so it is always rendered */}
+        <div role="status" aria-live="polite" aria-label="Calculation result">
+          {outcome.result ? <CalculatorResult result={outcome.result} /> : null}
+        </div>
       </main>
     </div>
   );

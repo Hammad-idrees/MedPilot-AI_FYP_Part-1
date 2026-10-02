@@ -7,8 +7,11 @@ export function ExplainabilityPanel({ explainability }) {
   const { inputsSent, inputsEmpty, notSent, recordedButNotSent, limitations, method, truncated = [] } = explainability;
 
   return (
-    <details className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
       <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-900">
+        <span aria-hidden="true" className="mr-2 inline-block text-slate-400 transition-transform group-open:rotate-90">
+          ▸
+        </span>
         How this result was produced
         <span className="ml-2 text-xs font-normal text-slate-500">What the model saw and what it did not</span>
       </summary>
