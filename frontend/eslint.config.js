@@ -23,7 +23,13 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // `<motion.div>` and `({ icon: Icon })` used as <Icon /> are not seen as uses by this rule
+      'no-unused-vars': ['error', { varsIgnorePattern: '^(motion$|[A-Z_])', argsIgnorePattern: '^[A-Z_]' }],
     },
+  },
+  {
+    // The auth context deliberately exports its provider and the useAuth hook together; only dev hot reload is affected.
+    files: ['src/features/auth/context/AuthContext.jsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 ])

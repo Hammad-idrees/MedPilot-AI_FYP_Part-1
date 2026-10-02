@@ -75,6 +75,22 @@ function SkeletonRow() {
   );
 }
 
+/* ── Sortable column header ── */
+function SortTh({ col, sortBy, onSort, children }) {
+  return (
+    <th className="px-5 py-3 text-left">
+      <button
+        type="button"
+        onClick={() => onSort(col)}
+        className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-indigo-600"
+      >
+        {children}
+        <ArrowUpDown size={11} className={sortBy === col ? "text-indigo-500" : "text-slate-300"} />
+      </button>
+    </th>
+  );
+}
+
 /* ── Summary stat chip ── */
 function StatChip({ icon: Icon, value, label, colorClass }) {
   return (
@@ -133,23 +149,6 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
   const pageData   = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const assigned   = patients.filter((p) => p.assignedDoctorId).length;
   const unassigned = patients.length - assigned;
-
-  /* ── Sortable column header ── */
-  const SortTh = ({ col, children }) => (
-    <th className="px-5 py-3 text-left">
-      <button
-        type="button"
-        onClick={() => handleSort(col)}
-        className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-indigo-600"
-      >
-        {children}
-        <ArrowUpDown
-          size={11}
-          className={sortBy === col ? "text-indigo-500" : "text-slate-300"}
-        />
-      </button>
-    </th>
-  );
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
@@ -244,9 +243,9 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/50">
-              <SortTh col="patient">Patient</SortTh>
+              <SortTh col="patient" sortBy={sortBy} onSort={handleSort}>Patient</SortTh>
               <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">Age / Sex</th>
-              <SortTh col="doctor">
+              <SortTh col="doctor" sortBy={sortBy} onSort={handleSort}>
                 <Stethoscope size={11} className="inline" />
                 Assigned Doctor
               </SortTh>
@@ -256,7 +255,7 @@ export function PatientAssignmentRegistry({ patients = [], isLoading = false }) 
                   Registered By
                 </span>
               </th>
-              <SortTh col="createdAt">Registered</SortTh>
+              <SortTh col="createdAt" sortBy={sortBy} onSort={handleSort}>Registered</SortTh>
               <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">Status</th>
               <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">Action</th>
             </tr>

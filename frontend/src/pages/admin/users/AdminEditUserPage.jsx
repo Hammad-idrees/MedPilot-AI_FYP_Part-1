@@ -1,6 +1,6 @@
 import { AppShell } from "../../../layouts/AppShell";
 import { Alert } from "../../../components/ui/Alert";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAdminUsers } from "../../../features/adminUsers/hooks/useAdminUsers";
 import { useAdminUserUpdate } from "../../../features/adminUsers/hooks/useAdminUserMutations";
 
@@ -198,8 +198,10 @@ export function AdminEditUserPage() {
   const [specialization, setSpecialization] = useState("");
   const [licenceNumber, setLicenceNumber] = useState("");
 
-  useEffect(() => {
-    if (!selectedUser) return;
+  // Reset the form from the server's copy whenever that copy changes (a different user, or the list reloaded after a save).
+  const [formSource, setFormSource] = useState(null);
+  if (selectedUser && selectedUser !== formSource) {
+    setFormSource(selectedUser);
     setFullName(selectedUser.fullName || "");
     setEmail(selectedUser.email || "");
     setPhoneNumber(selectedUser.phoneNumber || "");
@@ -207,7 +209,7 @@ export function AdminEditUserPage() {
     setPassword("");
     setSpecialization(selectedUser.doctorProfile?.specialization || "");
     setLicenceNumber(selectedUser.doctorProfile?.licenceNumber || "");
-  }, [selectedUser]);
+  }
 
   const onSave = async (e) => {
     e.preventDefault();

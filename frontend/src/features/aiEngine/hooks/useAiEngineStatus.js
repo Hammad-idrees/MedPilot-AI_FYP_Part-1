@@ -26,10 +26,26 @@ export function useAiEngineStatus() {
   }, [token]);
 
   useEffect(() => {
-    ping();
-    const id = setInterval(ping, POLL_MS);
-    return () => clearInterval(id);
-  }, [ping]);
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const data = await httpRequest("/ai-engine/health", { method: "GET", token });
+        if (cancelled) return;
+        setStatus(data?.status === "ok" ? "online" : "degraded");
+        setDetail(data);
+      } catch {
+        if (cancelled) return;
+        setStatus("offline");
+        setDetail(null);
+      }
+    };
+    poll();
+    const id = setInterval(poll, POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [token]);
 
   return { status, detail, ping };
 }

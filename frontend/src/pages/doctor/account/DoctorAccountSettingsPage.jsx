@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { User, Phone, Mail, Lock, Shield, Save, KeyRound } from "lucide-react";
 import { useAuth } from "../../../features/auth/context/AuthContext";
@@ -56,12 +56,15 @@ export function DoctorAccountSettingsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
-  useEffect(() => {
+  const userKey = user ? `${user.id}|${user.fullName}|${user.phoneNumber}` : null;
+  const [syncedKey, setSyncedKey] = useState(null);
+  if (userKey !== syncedKey) {
+    setSyncedKey(userKey);
     if (user) {
       setFullName(user.fullName || "");
       setPhoneNumber(user.phoneNumber || "");
     }
-  }, [user?.id, user?.fullName, user?.phoneNumber]);
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();

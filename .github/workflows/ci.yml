@@ -71,8 +71,27 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      # Pre-existing lint errors in older pages; tracked separately so they do not block new work.
       - run: npm run lint
-        continue-on-error: true
       - run: npm test
       - run: npm run build
+
+  # The compose file has never been built in CI (no images are built here); this at least proves it parses and
+  # that every required secret is wired through, using placeholder values.
+  compose:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: placeholder
+      JWT_SECRET: placeholder
+      DATA_ENCRYPTION_KEYS: placeholder
+      BLIND_INDEX_KEY: placeholder
+      SYSTEM_ADMIN_PASSWORD: placeholder
+      ENGINE_API_KEY: placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config -q
+      - name: Required secrets are required
+        run: |
+          if env -u ENGINE_API_KEY docker compose config -q 2>/dev/null; then
+            echo "ENGINE_API_KEY should be required by docker-compose.yml" >&2
+            exit 1
+          fi

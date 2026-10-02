@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
@@ -25,7 +25,7 @@ export function DoctorMedicationSafetyPage() {
   const { user, logout } = useAuth();
   const { patients, isLoading: loadingPatients } = useMyAssignedPatients();
   const [searchParams] = useSearchParams();
-  const appliedPatientFromQuery = useRef(false);
+  const [queryApplied, setQueryApplied] = useState(false);
 
   /* ── Step state ── */
   const [step, setStep] = useState(1);
@@ -35,16 +35,13 @@ export function DoctorMedicationSafetyPage() {
   const [prescription, setPrescription] = useState([]);   // drugs being prescribed
 
   /* Deep link from clinical diagnosis: ?patient=123 */
-  useEffect(() => {
-    if (loadingPatients || appliedPatientFromQuery.current) return;
+  if (!loadingPatients && !queryApplied) {
     const q = searchParams.get("patient");
-    if (!q) return;
-    const id = String(q);
-    if (patients.some((p) => String(p.id) === id)) {
-      setPatientId(id);
-      appliedPatientFromQuery.current = true;
+    if (q && patients.some((p) => String(p.id) === String(q))) {
+      setQueryApplied(true);
+      setPatientId(String(q));
     }
-  }, [loadingPatients, patients, searchParams]);
+  }
 
   const selectedPatient = useMemo(
     () => patients.find((p) => String(p.id) === patientId) || null,
