@@ -1,3 +1,4 @@
+import { DrugLabelLookup } from "./DrugLabelLookup";
 import { useEffect, useState } from "react";
 import { SEVERITY_META } from "./constants";
 
@@ -261,6 +262,13 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
           Not checked: {unrecognised.join(", ")}. {unrecognised.length === 1 ? "This drug is" : "These drugs are"} not in the safety knowledge base, so no
           interaction, allergy, contraindication or dose check was possible. Check {unrecognised.length === 1 ? "it" : "them"} in another reference before prescribing.
         </p>
+      )}
+      {notChecked && (
+        <div className="space-y-2" data-testid="label-lookups">
+          {unrecognised.map((name) => (
+            <DrugLabelLookup key={name} drug={name} />
+          ))}
+        </div>
       )}
 
       {/* Check sections */}

@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
+vi.mock("../../../../features/auth/context/AuthContext", () => ({ useAuth: () => ({ token: "t", user: { fullName: "Dr A" } }) }));
+vi.mock("../../../../features/medicationSafety/services/medicationSafetyService", () => ({ getDrugLabel: vi.fn() }));
+
 import { Step2_SafetyCheck } from "./Step2_SafetyCheck";
 import { Step3_DosagePreview } from "./Step3_DosagePreview";
 

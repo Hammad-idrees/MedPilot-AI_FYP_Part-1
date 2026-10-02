@@ -10,3 +10,6 @@ export async function runSafetyCheck(token, payload) {
 
 export const downloadPrescriptionPdf = (token, prescriptionId) =>
   httpDownload(`/medication-safety/prescriptions/${prescriptionId}/pdf`, { token });
+
+export const getDrugLabel = (token, drug) =>
+  httpRequest(`/medication-safety/label?drug=${encodeURIComponent(drug)}`, { method: "GET", token });

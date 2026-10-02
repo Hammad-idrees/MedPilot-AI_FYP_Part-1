@@ -57,6 +57,8 @@ services:
       # X-ray heat map: start it with `docker compose --profile xray up` and set XRAY_HEATMAP_URL=http://xray-service:8003 (needs XRAY_API_KEY)
       XRAY_HEATMAP_URL: ${XRAY_HEATMAP_URL:-}
       XRAY_HEATMAP_API_KEY: ${XRAY_API_KEY:-}
+      # optional: raises the FDA drug-label lookup limit (https://open.fda.gov/apis/authentication/)
+      OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
     ports:
       - "127.0.0.1:5000:5000"
 

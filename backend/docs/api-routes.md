@@ -491,7 +491,7 @@ medications are read server-side; nothing the client sends can add to or hide th
   a clinician-entered value that overrides the lab-derived one), optional `hepaticStatus`
   (`Normal | Mild impairment | Moderate impairment | Severe impairment`), optional `isPregnant` (boolean; pregnancy is
   not stored on the patient, so it is supplied per prescription and switches on the pregnancy contraindications)
-- **Success**: `200` — `{ result: { interactions, allergyFlags, contraindications, duplicates, doseFlags, dosing, renal, flags, summary } }`
+- **Success**: `200` — `{ result: { interactions, allergyFlags, contraindications, duplicates, doseFlags, dosing, renal, unrecognised, flags, summary } }`
   - Every flag has an `id`, a `severity` (`critical | warning | info`) and a `message`. `flags` is all of them, most severe
     first. Interaction, allergy, contraindication and duplicate ids describe the drugs (`interaction:warfarin+aspirin`).
     Dose, renal and hepatic ids end in `@<position>:<hash of dose and frequency>`, so an acknowledgement for one dose cannot
@@ -505,8 +505,25 @@ medications are read server-side; nothing the client sends can add to or hide th
     Cockcroft-Gault from the latest creatinine; `stale` is true after 90 days. Renal limits are skipped when unavailable.
   - Matching is whole-word and ignores negated mentions ("not pregnant"; negation only counts within the same comma or
     semicolon clause). Common brand names and spelling variants (Brufen, Augmentin, Panadol, sulpha, ...) map to the generic
-    names, and an aspirin allergy also flags other NSAIDs. A drug with no entry in the knowledge base raises
-    no flags, so an empty result means "nothing known", not "proven safe".
+    names, and an aspirin allergy also flags other NSAIDs.
+  - **A drug with no entry in the knowledge base raises no flags and is listed in `unrecognised`** (also `summary.unrecognised`), and
+    `summary.safe` is then `false`: an empty result means "nothing was known about it", never "proven safe". The page shows "Not Fully Checked"
+    and the prescription PDF prints "Not checked (not in the safety knowledge base): ...". "Known" means the name matches any interaction pair,
+    allergy class, contraindication, drug class or dose-table entry.
+
+#### `GET /api/medication-safety/label?drug=<name>`
+
+- **Role**: `DOCTOR`. Counted by the AI rate limiter (30 a minute).
+- **Query**: `drug`, 2 to 60 characters of letters, digits, spaces and `. ' - / +` (`400` otherwise, and nothing is sent anywhere).
+- **What it does**: looks the name up in the US FDA drug-label database (openFDA) and returns a few sections of the manufacturer's label. **Only the drug
+  name leaves the server**: never a patient id, name, allergy or condition, and the audit log records the route, not the query. Results are cached
+  for a day (a name with no label for an hour).
+- **Success**: `200` — `{ drug, found, genericNames, brandNames, effectiveDate, url, sections: [{ key, title, text }], source, disclaimer, cached }`.
+  Sections, when present: boxed warning, contraindications, drug interactions, warnings and precautions, each cut to 2000 characters. `url` is a DailyMed
+  link built only from a validated set id. `found: false` means openFDA has no label for the name, which is not a finding of safety.
+- **Errors**: `502` the service could not be reached or answered badly, `503` it is rate limiting, `504` it was too slow. The page uses this only
+  for drugs in `unrecognised`; the text is reference information and is never turned into a flag or an all-clear.
+- Optional `OPENFDA_API_KEY` raises the limit from 240 requests a minute and 1000 a day per address.
 
 #### Saving is gated: `POST /api/patient-records/prescription`
 
@@ -520,8 +537,8 @@ least 5 characters. On success the record stores a `safetyReview` JSON (summary,
 
 - **Role**: `DOCTOR`, only for prescriptions they wrote (`403` otherwise)
 - **Success**: `200 application/pdf` attachment `prescription-<id>.pdf` with patient details, the drug table, the safety review
-  and any acknowledgements. Text outside Latin-1 (for example Urdu names) is printed as `?` because the standard PDF fonts
-  do not cover it.
+  and any acknowledgements. Arabic-script text (Urdu names, notes) is printed with the bundled Noto Naskh font, laid out right to left; scripts
+  no bundled font covers print as `?`. Drugs that were not in the safety knowledge base are listed as not checked.
 
 ### Predictive analytics
 

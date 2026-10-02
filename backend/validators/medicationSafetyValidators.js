@@ -1,4 +1,4 @@
-const { body, param } = require("express-validator");
+const { body, param, query } = require("express-validator");
 
 const HEPATIC_STATUSES = ["Normal", "Mild impairment", "Moderate impairment", "Severe impairment"];
 const MAX_INT = 2147483647;
@@ -76,4 +76,8 @@ const prescriptionIdValidator = [
   param("id").isInt({ min: 1, max: MAX_INT }).withMessage("Prescription id must be a positive integer"),
 ];
 
-module.exports = { checkPrescriptionValidator, savePrescriptionValidator, prescriptionIdValidator };
+const drugLabelValidator = [
+  query("drug").isString().withMessage("drug is required").bail().trim().isLength({ min: 2, max: 60 }).withMessage("drug must be 2 to 60 characters"),
+];
+
+module.exports = { checkPrescriptionValidator, savePrescriptionValidator, prescriptionIdValidator, drugLabelValidator };

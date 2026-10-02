@@ -1,12 +1,21 @@
 const prisma = require("../utils/prisma");
 const medicationSafetyService = require("../services/medicationSafetyService");
 const { renderPrescriptionPdf } = require("../services/prescriptionPdfService");
+const drugLabelService = require("../services/drugLabelService");
 const { ForbiddenError, NotFoundError } = require("../utils/errors");
 
 const check = async (req, res, next) => {
   try {
     const { result } = await medicationSafetyService.checkPrescription(req.user.id, req.body);
     res.json({ result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const drugLabel = async (req, res, next) => {
+  try {
+    res.json(await drugLabelService.lookup(req.query.drug));
   } catch (err) {
     next(err);
   }
@@ -36,4 +45,4 @@ const prescriptionPdf = async (req, res, next) => {
   }
 };
 
-module.exports = { check, prescriptionPdf };
+module.exports = { check, drugLabel, prescriptionPdf };

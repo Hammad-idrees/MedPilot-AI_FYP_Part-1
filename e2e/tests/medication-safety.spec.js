@@ -92,6 +92,46 @@ test.describe("medication safety", () => {
     await expect(page.getByText(/appears safe/)).toHaveCount(0);
   });
 
+  test("for a drug the rules do not know, the doctor can fetch its real FDA label (openFDA), and a made-up drug gets 'no label', not 'safe'", async ({ as, request }) => {
+    const reachable = await request.get("https://api.fda.gov/drug/label.json?limit=1", { timeout: 8000 }).then((r) => r.ok(), () => false);
+    test.skip(!reachable, "openFDA is not reachable from this machine");
+
+    const page = await as("doctor");
+    const sent = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/medication-safety/label")) sent.push(r.url());
+    });
+
+    await startPrescription(page, "Usman Tariq — ID #8", "Ivermectin", "12mg");
+    await page.getByRole("button", { name: "Run Safety Check" }).click();
+    await expect(page.getByText("Not Fully Checked")).toBeVisible();
+    expect(sent).toHaveLength(0); // nothing is fetched until the doctor asks
+
+    await page.getByRole("button", { name: "Look up the FDA label for ivermectin" }).click();
+    const lookup = page.getByTestId("label-lookup-ivermectin");
+    await expect(lookup).toContainText(/FDA label for/i, { timeout: 30_000 });
+    await expect(lookup).toContainText(/ivermectin/i);
+    await expect(lookup.getByRole("link", { name: /DailyMed/ })).toHaveAttribute("href", /^https:\/\/dailymed\.nlm\.nih\.gov\//);
+    await expect(lookup).toContainText(/not a safety check/);
+    // it is reference text: the page still says the drug was not checked and offers no green light
+    await expect(page.getByText("No Safety Issues Found")).toHaveCount(0);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("drug=ivermectin");
+    expect(sent[0]).not.toMatch(/Usman|Tariq|patient/i);
+  });
+
+  test("the lookup for a made-up drug says no label was found and that this is not safety", async ({ as, request }) => {
+    const reachable = await request.get("https://api.fda.gov/drug/label.json?limit=1", { timeout: 8000 }).then((r) => r.ok(), () => false);
+    test.skip(!reachable, "openFDA is not reachable from this machine");
+
+    const page = await as("doctor");
+    await startPrescription(page, "Usman Tariq — ID #8", "Zzzfakedrugol", "10mg");
+    await page.getByRole("button", { name: "Run Safety Check" }).click();
+    await page.getByRole("button", { name: "Look up the FDA label for zzzfakedrugol" }).click();
+    await expect(page.getByTestId("label-lookup-zzzfakedrugol")).toContainText(/No FDA label was found.*not a finding of safety/, { timeout: 30_000 });
+  });
+
   test("the server refuses to save a prescription with an unacknowledged critical flag, whatever the browser does", async ({ as }) => {
     const page = await as("doctor");
     await page.goto("/doctor/medication-safety");
