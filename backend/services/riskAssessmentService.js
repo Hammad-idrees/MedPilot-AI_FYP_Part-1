@@ -75,6 +75,12 @@ async function loadAssignedPatient(doctorUserId, patientId) {
 
 const engineUrl = () => (process.env.RISK_ENGINE_URL || "").replace(/\/$/, "");
 
+// Shared secret the model service expects (its ENGINE_API_KEY). Read per call and never logged or returned.
+const engineHeaders = () => ({
+  "Content-Type": "application/json",
+  ...(process.env.RISK_ENGINE_API_KEY ? { "X-Engine-Key": process.env.RISK_ENGINE_API_KEY } : {}),
+});
+
 // Calls the model service. Any failure degrades the assessment to guidelines only, including the
 // service rejecting values as out of range: those are exactly the values the guideline rules must still judge.
 async function callEngine(path, { method = "GET", body } = {}) {
@@ -84,7 +90,7 @@ async function callEngine(path, { method = "GET", body } = {}) {
   try {
     const response = await fetch(`${base}${path}`, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: engineHeaders(),
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(ENGINE_TIMEOUT_MS),
     });

@@ -61,6 +61,11 @@ uvicorn app:app --port 8000
 Then set `RISK_ENGINE_URL=http://localhost:8000` in `backend/.env`. With Docker the image trains the models while it is
 built: `docker compose up --build`.
 
+**Authentication.** Set `ENGINE_API_KEY` for the service and the same value as `RISK_ENGINE_API_KEY` in `backend/.env`. With a key set,
+`POST /predict/risk`, `GET /risk/cards` and `POST /predict` need the header `X-Engine-Key` (constant-time comparison, `401` otherwise);
+`GET /health` stays open for container health checks. With no key the service is open and logs a warning at startup: only acceptable on a
+developer's machine. Docker Compose requires the key. A backend that is refused degrades the assessment to guideline results with a reason.
+
 Tests (they train into a temporary folder, so no model files are needed): `python -m pytest -q`
 
 ## API

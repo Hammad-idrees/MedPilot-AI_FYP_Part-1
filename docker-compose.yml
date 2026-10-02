@@ -41,6 +41,7 @@ services:
       SYSTEM_ADMIN_HOSPITAL: MedPilot
       AI_ENGINE_URL: ${AI_ENGINE_URL:-}
       RISK_ENGINE_URL: http://ai-engine:8000
+      RISK_ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
       XRAY_AI_URL: ${XRAY_AI_URL:-}
     ports:
       - "127.0.0.1:5000:5000"
@@ -57,6 +58,8 @@ services:
 
   ai-engine:
     build: ./ai-engine
+    environment:
+      ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s

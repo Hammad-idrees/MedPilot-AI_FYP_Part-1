@@ -107,6 +107,13 @@ knowledge (rare combinations of age band, sex and lab values) could still narrow
 - `Postgres` is not published to the host. Database connections inside the compose network are unencrypted; enable `sslmode=require` if the
   database moves to another host.
 
+## Risk-model service key
+
+The API calls the model service (`ai-engine/`) with a shared secret in `X-Engine-Key` (`RISK_ENGINE_API_KEY` on the API, `ENGINE_API_KEY` on the
+service). The service compares it in constant time and refuses scoring requests without it; only `/health` is open. The key is read from the
+environment per request and is never logged, returned to the browser or stored with an assessment. Without a key the service is open, which is meant
+for local development only (it logs a warning). The key is not rotated automatically: change both variables and restart both processes.
+
 ## Known gaps
 
 - Passwords: only a length check (8+). No breach list or complexity rules.
