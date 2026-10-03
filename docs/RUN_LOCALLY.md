@@ -1,6 +1,6 @@
 # Running MedPilot AI on your own machine
 
-Everything below runs locally. **Nothing needs AWS**: the encryption keys live in your `.env` (the default `KEY_PROVIDER=env`). The only things that
+Everything below runs locally. **Nothing needs AWS**: the encryption keys live in your `.env`. (The code has an optional AWS KMS key provider; this project does not use it, so none of its variables appear in the env files.) The only things that
 live outside this repository are the two AI notebooks (diagnosis model and MedGemma X-ray reader), which are optional: section 4.
 
 ## 1. What runs
@@ -113,7 +113,6 @@ Two files: **`.env`** next to `docker-compose.yml` (read by Compose) and **`back
 | `CLIENT_URL`, `TRUST_PROXY` | only with HTTPS / a proxy in front | optional |
 | `LOGIN_RATE_LIMIT`, `API_RATE_LIMIT`, `AI_RATE_LIMIT`, `RISK_ASSESS_MIN_INTERVAL_MS` | request limits (defaults: sign-in 20 per 15 min, API 600 per 15 min, AI 30 per min, one risk assessment per patient per 5 s). Raise them for browser or load tests only | test only |
 | `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP` | the `backup` profile | optional |
-| `KEY_PROVIDER`, `KMS_KEY_ID`, `DATA_ENCRYPTION_KEYS_WRAPPED`, `BLIND_INDEX_KEY_WRAPPED`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | an optional AWS KMS key provider. **Leave all empty.** Not needed for anything in this guide | no |
 
 ## 6. Run the tests
 
