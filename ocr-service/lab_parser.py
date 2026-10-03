@@ -7,12 +7,15 @@ import math
 import re
 import statistics
 
-from test_catalog import (
+from catalog import (
     PANEL_NAMES,
     REPORT_TYPE_PATTERNS,
     canonical_name,
+    catalogue_unit,
     default_range,
+    is_known_unit,
     match_test,
+    normalize_unit,
     panel_of,
 )
 
@@ -23,7 +26,13 @@ _DASH = r"(?:-|–|—|~|to)"
 _BETWEEN_RE = re.compile(rf"(?<![\d.])({_NUM})\s*{_DASH}\s*({_NUM})(?![\d.])", re.I)
 _UPPER_RE = re.compile(rf"(?:<=?|≤|less\s+than|up\s*to|below)\s*({_NUM})", re.I)
 _LOWER_RE = re.compile(rf"(?:>=?|≥|more\s+than|greater\s+than|above)\s*({_NUM})", re.I)
-_PURE_NUM_RE = re.compile(rf"^[<>]?(?:{_NUM})$")
+_QUALIFIER = r"(?:<=|>=|≤|≥|<|>)"
+_PURE_NUM_RE = re.compile(rf"^{_QUALIFIER}?(?:{_NUM})$")
+# A whole value read as a number: optional comparison sign, optional minus, then digits with optional thousands commas.
+_VALUE_RE = re.compile(rf"^\s*(?P<q>{_QUALIFIER})?\s*(?P<neg>-)?(?P<num>{_NUM})\s*$")
+_QUALIFIER_SIGNS = {"<": "<", ">": ">", "<=": "<=", ">=": ">=", "≤": "<=", "≥": ">="}
+# "N/A", "NA", "N.A." printed where a unit would be: not a unit.
+_NOT_AVAILABLE_RE = re.compile(r"^n\.?/?a\.?$", re.I)
 _GLUED_RE = re.compile(rf"^({_NUM})([A-Za-zµμ%/].*)$")
 
 _QUALITATIVE = {
@@ -51,14 +60,38 @@ _META_RE = re.compile(
 _HEADER_RE = re.compile(r"\b(test(\s*name)?|investigation|parameter|result|units?|reference|range|normal\s*values?|flag)\b", re.I)
 
 
-def to_number(text):
+def read_value(text):
+    """'>100' -> (100.0, '>'); '13.2' -> (13.2, None); anything that is not a plain finite number -> (None, None).
+
+    Only digits (with optional thousands commas and decimal point), one leading minus and one comparison sign are
+    accepted, so 'nan', 'inf', '1e5' and '1_000' (which float() would take) are not numbers here."""
     if text is None:
-        return None
-    t = str(text).strip().lstrip("<>").replace(",", "")
+        return None, None
+    m = _VALUE_RE.match(str(text))
+    if not m:
+        return None, None
     try:
-        return float(t)
+        number = float(m.group("num").replace(",", ""))
     except ValueError:
-        return None
+        return None, None
+    if not math.isfinite(number):
+        return None, None
+    return (-number if m.group("neg") else number), _QUALIFIER_SIGNS.get(m.group("q"))
+
+
+def to_number(text):
+    return read_value(text)[0]
+
+
+# Text that a lenient reader would take for a number although it is not a plain one: "nan", "inf", "1e5", "1_000", "1,5", "+3".
+_NUMBER_LIKE_RE = re.compile(r"^[<>=≤≥\s]*[+-]?\s*(?:nan|inf(?:inity)?|[\d.,_]*\d[\d.,_]*(?:e[+-]?\d+)?)$", re.I)
+
+
+def value_problem(text):
+    """True when a reviewer-edited value looks like a number but is not a plain finite one. Blanks and words ("Negative") are fine."""
+    if text is None or not str(text).strip():
+        return False
+    return read_value(text)[0] is None and bool(_NUMBER_LIKE_RE.match(str(text).strip()))
 
 
 def parse_range(text):
@@ -91,14 +124,20 @@ def format_range(low, high):
     return ""
 
 
-def compute_status(value, low, high, lab_flag=None):
+def compute_status(value, low, high, lab_flag=None, qualifier=None):
     v = to_number(value)
     if v is not None and (low is not None or high is not None):
-        if low is not None and v < low:
+        # The true value lies in [lo_t, hi_t]: a single point, or open-ended when the report printed "<" or ">".
+        lo_t = -math.inf if qualifier in ("<", "<=") else v
+        hi_t = math.inf if qualifier in (">", ">=") else v
+        if low is not None and (hi_t < low or (hi_t == low and qualifier == "<")):
             return "low"
-        if high is not None and v > high:
+        if high is not None and (lo_t > high or (lo_t == high and qualifier == ">")):
             return "high"
-        return "normal"
+        if (low is None or lo_t >= low) and (high is None or hi_t <= high):
+            return "normal"
+        # "<5" against a ceiling of 4: the report does not say enough to call it either way.
+        return lab_flag if lab_flag in ("high", "low") else "unknown"
     if lab_flag in ("high", "low"):
         return lab_flag
     return "unknown"
@@ -180,6 +219,29 @@ def _tokenize(text):
     return tokens
 
 
+def _strip_qualifier(value):
+    """'>100' -> '100' (the sign travels in the row's qualifier field); text that is not a number is left alone."""
+    return value.lstrip("<>=≤≥ ") if _PURE_NUM_RE.match(value) else value
+
+
+def _read_unit(parts):
+    """Join unit-looking tokens into (printed, recognised): printed is what was read, recognised is it if it is a known unit, else ''."""
+    def joined(tokens):
+        unit = ""
+        for part in tokens:
+            glue = not unit or part.startswith("/") or unit.endswith(("/", "^"))
+            unit += part if glue else f" {part}"
+        return unit
+
+    printed = joined(parts)
+    # "g/dL P/6": a known unit followed by junk keeps the unit.
+    for end in range(len(parts), 0, -1):
+        candidate = joined(parts[:end])
+        if is_known_unit(candidate):
+            return printed, candidate
+    return printed, ""
+
+
 def parse_line(line):
     """Parse one visual line into a result row, or None if it isn't a result."""
     text = line_text(line)
@@ -231,33 +293,55 @@ def parse_line(line):
         low = tok.lower()
         if low in _FLAG_TOKENS and lab_flag is None:
             lab_flag = _FLAG_TOKENS[low]
+        elif _NOT_AVAILABLE_RE.match(tok):
+            continue
         elif _UNIT_HINT_RE.search(tok) and len(tok) <= 16 and not _PURE_NUM_RE.match(tok):
             unit_parts.append(tok)
         elif unit_parts:
             break
-    unit = ""
-    for part in unit_parts:
-        glue = not unit or part.startswith("/") or unit.endswith(("/", "^"))
-        unit += part if glue else f" {part}"
+    printed_unit, recognised_unit = _read_unit(unit_parts)
 
     if code is None:
         if _META_RE.search(name) or _HEADER_RE.search(name):
             return None
         # Unknown test names need some structure to be trusted as a result row.
-        if not (ref_text or unit or value.split()[0].lower() in _QUALITATIVE):
+        if not (ref_text or recognised_unit or value.split()[0].lower() in _QUALITATIVE):
             return None
 
+    unit, unit_source = recognised_unit, ("report" if recognised_unit else None)
+    if printed_unit and not recognised_unit:
+        # Never present text that is not a unit as the unit. The catalogue's unit stands in, and the row says so.
+        unit = catalogue_unit(code) if code else ""
+        unit_source = "catalogue" if unit else None
+
+    number_value, qualifier = read_value(value)
     confidences = [w["conf"] for w in line]
     return {
         "rawName": name,
         "testCode": code,
         "testName": canonical_name(code) if code else name,
-        "value": value.lstrip("<>") if _PURE_NUM_RE.match(value) else value,
+        "value": _strip_qualifier(value),
+        "qualifier": qualifier,
         "unit": unit,
+        "unitSource": unit_source,
+        "printedUnit": printed_unit,
+        "unitRecognised": bool(recognised_unit),
         "referenceRange": ref_text,
         "labFlag": lab_flag,
         "confidence": round(min(confidences) * 100, 1) if confidences else None,
     }
+
+
+def _unit_fields(row, code):
+    """unitRecognised / unitSource / printedUnit, kept truthful when a reviewer has edited the unit."""
+    unit = (row.get("unit") or "").strip()
+    printed = row.get("printedUnit") or ""
+    if not unit:
+        return {"unitRecognised": False, "unitSource": None, "printedUnit": printed}
+    fallback = catalogue_unit(code) if code else ""
+    if row.get("unitSource") == "catalogue" and fallback and normalize_unit(unit) == normalize_unit(fallback):
+        return {"unitRecognised": False, "unitSource": "catalogue", "printedUnit": printed}
+    return {"unitRecognised": is_known_unit(unit), "unitSource": "report", "printedUnit": printed or unit}
 
 
 def evaluate_row(row, sex=None):
@@ -273,15 +357,19 @@ def evaluate_row(row, sex=None):
     reference = row.get("referenceRange") or ""
     if range_source == "default":
         reference = format_range(low, high)
+    number, typed_qualifier = read_value(row.get("value"))
+    qualifier = typed_qualifier or _QUALIFIER_SIGNS.get(row.get("qualifier") or "")
     return {
         **row,
         "testCode": code,
-        "numericValue": to_number(row.get("value")),
+        "numericValue": number,
+        "qualifier": qualifier,
+        **_unit_fields(row, code),
         "referenceRange": reference,
         "refLow": low,
         "refHigh": high,
         "rangeSource": range_source,
-        "status": compute_status(row.get("value"), low, high, row.get("labFlag")),
+        "status": compute_status(row.get("value"), low, high, row.get("labFlag"), qualifier),
     }
 
 

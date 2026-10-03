@@ -69,7 +69,7 @@ jobs:
         with:
           python-version: "3.10"
       # The OCR engine itself (PaddlePaddle) is not installed: the tests replace it with a stub.
-      - run: pip install fastapi==0.115.5 httpx pytest python-multipart numpy "opencv-python-headless" pymupdf
+      - run: pip install fastapi==0.115.5 httpx pytest python-multipart numpy "opencv-python-headless" pymupdf pillow
       - run: python -m pytest -q
 
   xray-service:

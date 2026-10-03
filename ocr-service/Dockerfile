@@ -10,7 +10,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py auth.py lab_parser.py test_catalog.py ./
+COPY app.py auth.py lab_parser.py catalog.py ./
 
 # The OCR models (about 15 MB) download on first start into the home folder; the compose file keeps them in a volume.
 # The models folder must exist in the image owned by app: a new named volume copies its owner from here, and without it the volume is root-owned and the download fails.

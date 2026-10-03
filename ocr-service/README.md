@@ -6,7 +6,7 @@ and returns structured results with abnormal flags. Everything runs locally on C
 - **Digital PDFs** are read from their embedded text layer (exact, 100% confidence).
 - **Scanned PDFs and images** go through PaddleOCR (PP-OCRv4, English).
 - A rule-based parser groups words into rows, extracts test / value / unit / reference range, maps
-  name variants to standard names (`test_catalog.py`), and flags values as `normal`, `low`, `high`
+  name variants to standard names (`catalog.py`), and flags values as `normal`, `low`, `high`
   or `unknown` (no range available). If the report prints no range, a sex- and unit-matched adult
   default from the catalog is used.
 
@@ -47,9 +47,14 @@ Tests: `python -m pytest -q` (they replace the OCR engine with a stub, so no mod
 
 - `GET /health`
 - `POST /extract` — multipart `file`, optional `sex` (`MALE`/`FEMALE`). Returns
-  `{ metadata, confidence, rows, rawText, pages, source }`.
+  `{ metadata, confidence, rows, rawText, pages, pagesTotal, truncated, source }`. `pages` is how many pages were read, `pagesTotal` how many the PDF has
+  (`truncated` is true when the rest was left unread). Each row also carries `qualifier` (`<`, `>`, `<=`, `>=` or null, with `numericValue` the number printed
+  next to it), `unitRecognised`, `unitSource` (`report`, `catalogue` or null) and `printedUnit`: a printed unit that is not a known unit is never shown as the
+  unit; the catalogue's unit stands in (`unitSource: "catalogue"`, the reviewer must confirm) or, if the catalogue has none, the unit is left empty.
+  Returns `400` for an image over `OCR_MAX_PIXELS`, and `503` with `Retry-After` when more than `OCR_MAX_WAITING` scans are already waiting (one scan runs at a time).
 - `POST /evaluate` — `{ rows, sex }`. Re-derives names, ranges and flags for reviewer-edited rows;
-  the backend calls this when a report is saved so flagging logic lives in one place.
+  the backend calls this when a report is saved so flagging logic lives in one place. A value that looks like a number but is not one
+  (`nan`, `inf`, `1e5`, `1_000`, `1,5`) is refused with `422`; blanks and words such as `Negative` are accepted.
 
 ## Tuning (environment variables)
 
@@ -58,5 +63,7 @@ Tests: `python -m pytest -q` (they replace the OCR engine with a stub, so no mod
 | `OCR_DET_LIMIT_SIDE` | `1600` | Max image side for text detection. Raise for very small print (slower). |
 | `OCR_PDF_DPI` | `220` | Render resolution for scanned PDF pages. |
 | `OCR_MAX_PDF_PAGES` | `5` | Pages read per PDF. |
+| `OCR_MAX_PIXELS` | `40000000` | Largest image decoded, and the cap on a rendered PDF page (its render dpi is lowered to fit). |
+| `OCR_MAX_WAITING` | `2` | Scans allowed to wait behind the running one before `503`. |
 
-To support a new test or name variant, add it to `TESTS` in `test_catalog.py`.
+To support a new test or name variant, add it to `TESTS` in `catalog.py`.

@@ -54,6 +54,19 @@ _UNIT_EQUIVALENTS = {
     "/mm3": "/cumm",
     "/ul": "/cumm",
     "cumm": "/cumm",
+    "cells/ul": "/cumm",
+    "cells/mm3": "/cumm",
+}
+
+# Units that appear on reports for tests outside the catalogue (clotting times, ratios, ...). They are recognised as units
+# but carry no default ranges.
+_OTHER_KNOWN_UNITS = {"sec", "secs", "second", "seconds", "ratio", "iu", "iu/ml", "u/ml", "mg/g", "ml/min", "mm", "mmol/mol", "g/24hr", "mg/24hr"}
+
+# How a normalized unit is written when the catalogue supplies it.
+_UNIT_DISPLAY = {
+    "g/dl": "g/dL", "g/l": "g/L", "mg/dl": "mg/dL", "mmol/l": "mmol/L", "umol/l": "umol/L", "u/l": "U/L",
+    "miu/l": "mIU/L", "ng/ml": "ng/mL", "ng/dl": "ng/dL", "pg/ml": "pg/mL", "ug/dl": "ug/dL", "mg/l": "mg/L",
+    "fl": "fL", "pg": "pg", "%": "%", "mm/hr": "mm/hr", "10^3/ul": "10^3/uL", "10^6/ul": "10^6/uL", "/cumm": "/cumm",
 }
 
 
@@ -67,6 +80,14 @@ def normalize_unit(unit):
     u = re.sub(r"10e(\d+)", r"10^\1", u)
     u = re.sub(r"^10(\d+)/", r"10^\1/", u)
     return _UNIT_EQUIVALENTS.get(u, _UNIT_EQUIVALENTS.get("x" + u, u))
+
+
+def is_known_unit(unit):
+    """True when the text is a unit this service knows: a catalogue unit (or spelling of one) or another common report unit."""
+    nu = normalize_unit(unit)
+    if not nu:
+        return False
+    return nu in _UNIT_EQUIVALENTS.values() or nu in _UNIT_EQUIVALENTS or nu in _OTHER_KNOWN_UNITS
 
 
 def _r(units, low, high, sex=None):
@@ -243,6 +264,15 @@ def canonical_name(code):
 
 def panel_of(code):
     return TESTS[code][1]
+
+
+def catalogue_unit(code):
+    """The unit the catalogue uses for a test (its first default range), written for display; "" if it has none."""
+    ranges = TESTS[code][3] if code in TESTS else []
+    if not ranges:
+        return ""
+    unit = ranges[0]["units"][0]
+    return _UNIT_DISPLAY.get(unit, unit)
 
 
 def default_range(code, unit, sex):
