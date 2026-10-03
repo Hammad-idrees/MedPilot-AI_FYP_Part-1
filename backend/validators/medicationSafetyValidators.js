@@ -56,6 +56,12 @@ const overridesRule = body("overrides")
     return true;
   });
 
+// The prescriber's tick that drugs the rules could not fully check were checked elsewhere. Only a JSON boolean is accepted.
+const uncheckedAcknowledgedRule = body("uncheckedAcknowledged")
+  .optional({ values: "null" })
+  .isBoolean({ strict: true })
+  .withMessage("uncheckedAcknowledged must be true or false");
+
 const savePrescriptionValidator = [
   patientIdRule,
   body("drugs").isArray({ min: 1, max: MAX_DRUGS }).withMessage(`drugs must contain 1-${MAX_DRUGS} items`),
@@ -67,6 +73,7 @@ const savePrescriptionValidator = [
   optionalText("drugs.*.notes", 500),
   optionalText("notes", 1000),
   overridesRule,
+  uncheckedAcknowledgedRule,
   gfrRule,
   hepaticRule,
   pregnancyRule,

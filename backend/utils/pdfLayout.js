@@ -262,7 +262,11 @@ const asDrugList = (value) => (Array.isArray(value) ? value.filter(isPlainObject
 
 function asReview(value) {
   if (!isPlainObject(value) || !isPlainObject(value.summary)) return null;
-  return { summary: value.summary, flags: Array.isArray(value.flags) ? value.flags.filter(isPlainObject) : [] };
+  return {
+    summary: value.summary,
+    flags: Array.isArray(value.flags) ? value.flags.filter(isPlainObject) : [],
+    uncheckedAcknowledgement: isPlainObject(value.uncheckedAcknowledgement) ? value.uncheckedAcknowledgement : null,
+  };
 }
 
 function startDocument(title, { compress = true } = {}) {
@@ -402,6 +406,11 @@ function drawSafetySection(doc, review) {
   }
   if (interactionUnchecked.length > 0) {
     notChecked(`Interactions not checked for: ${[...new Set(interactionUnchecked.map((entry) => entry.drug))].join(", ")} (no interaction rules for them).`);
+  }
+  const acknowledgement = review.uncheckedAcknowledgement ?? null;
+  if (acknowledgement && acknowledgement.acknowledged === true) {
+    const when = typeof acknowledgement.at === "string" ? acknowledgement.at.slice(0, 10) : "";
+    notChecked(`Acknowledged by the prescriber${when ? ` on ${when}` : ""}: the drugs and checks listed above were not covered by the safety rules and were checked in another reference.`);
   }
   if (!allChecked && summary.total === 0 && unrecognised.length + unrecognisedExisting.length + doseUnchecked.length + interactionUnchecked.length === 0) {
     notChecked("This review does not record that every check was made.");

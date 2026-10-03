@@ -11,6 +11,7 @@ import { Step1_PrescriptionEntry } from "./components/Step1_PrescriptionEntry";
 import { Step2_SafetyCheck } from "./components/Step2_SafetyCheck";
 import { Step3_DosagePreview } from "./components/Step3_DosagePreview";
 import { Step4_GeneratePrescription } from "./components/Step4_GeneratePrescription";
+import { uncheckedItems } from "../../../features/medicationSafety/utils/uncheckedItems";
 
 const INITIAL_RENAL_INPUTS = { gfr: "", hepaticStatus: "Normal", isPregnant: false };
 
@@ -223,6 +224,7 @@ export function DoctorMedicationSafetyPage() {
             overrides={overrides}
             renalInputs={renalInputs}
             doctorName={user?.fullName}
+            unchecked={uncheckedItems(safety.result?.summary)}
             onBack={nav.back}
           />
         )}

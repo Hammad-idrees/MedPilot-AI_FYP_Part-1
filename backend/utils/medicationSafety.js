@@ -203,6 +203,21 @@ function checkRenalInput(renal) {
   ];
 }
 
+/**
+ * What the check could not look at, from the summary of a check: unknown drugs, unknown current medicines, drugs whose dose had no
+ * range to be compared with and drugs no interaction rule covers. Null when everything was checked.
+ */
+function uncheckedItems(summary) {
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const items = {
+    unrecognised: list(summary?.unrecognised),
+    unrecognisedExisting: list(summary?.unrecognisedExisting),
+    doseUnchecked: list(summary?.doseUnchecked),
+    interactionUnchecked: list(summary?.interactionUnchecked),
+  };
+  return Object.values(items).some((entries) => entries.length > 0) ? items : null;
+}
+
 const count = (flags, severity) => flags.filter((f) => f.severity === severity).length;
 
 // Runs every check and returns the structure the UI and the save endpoint both rely on.
@@ -220,7 +235,8 @@ function runSafetyCheck({ prescription, existingMeds = [], patient = {}, renal =
   const unrecognised = unrecognisedDrugs(prescription);
   // What could not be checked, kept apart from what was flagged: "no flag" only means "safe" when everything was checked.
   const unrecognisedExisting = unrecognisedDrugs(existingMeds);
-  const doseUnchecked = dosing.unchecked;
+  // a drug the rules do not know at all is already listed as not checked: its dose is not listed a second time
+  const doseUnchecked = dosing.unchecked.filter((entry) => unrecognisedDrugs([{ drugName: entry.drug }]).length === 0);
   const unchecked = interactionUnchecked(prescription, existingMeds);
 
   return {
@@ -262,5 +278,6 @@ module.exports = {
   checkContraindications,
   checkDuplicateTherapy,
   unrecognisedDrugs,
+  uncheckedItems,
   runSafetyCheck,
 };

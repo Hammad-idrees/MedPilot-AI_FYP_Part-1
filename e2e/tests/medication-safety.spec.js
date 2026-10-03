@@ -40,6 +40,45 @@ test.describe("medication safety", () => {
     await expect(page.getByRole("button", { name: "Continue to Dosage Review" })).toBeEnabled();
   });
 
+  test("a drug the rules could not fully check cannot be saved until the prescriber ticks that they checked it elsewhere", async ({ as }) => {
+    const page = await as("doctor");
+    await startPrescription(page, "Usman Tariq", "Methotrexate", "10mg");
+    await page.getByRole("button", { name: "Run Safety Check" }).click();
+    await expect(page.getByTestId("dose-unchecked")).toContainText("Methotrexate");
+    await page.getByRole("button", { name: "Continue to Dosage Review" }).click();
+    await page.getByRole("button", { name: "Generate Prescription" }).click();
+
+    await page.getByRole("checkbox", { name: /I, Dr\. Sara Ahmed, confirm/ }).check();
+    await page.getByRole("checkbox", { name: /complies with local drug formulary/ }).check();
+    const save = page.getByRole("button", { name: "Save to Patient Record" });
+    // approved, but the unchecked drug has not been acknowledged
+    await expect(page.getByTestId("unchecked-acknowledgement")).toContainText("Methotrexate");
+    await expect(save).toBeDisabled();
+
+    await page.getByRole("checkbox", { name: /I have checked these in another reference/ }).check();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByText(/saved/i).first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("the server refuses to save a prescription with an unchecked drug unless it is acknowledged, whatever the browser sends", async ({ as }) => {
+    const page = await as("doctor");
+    await page.goto("/doctor/medication-safety");
+    const token = await tokenOf(page);
+    const headers = { Authorization: `Bearer ${token}` };
+    const mine = await (await page.request.get("/api/patients/my", { headers })).json();
+    const list = Array.isArray(mine) ? mine : Object.values(mine).find(Array.isArray);
+    const usman = list.find((p) => p.fullName === "Usman Tariq");
+    const drug = { drugName: "Methotrexate", dose: "10mg", route: "Oral", frequency: "Once weekly", duration: "4 weeks" };
+
+    const refused = await page.request.post("/api/patient-records/prescription", { headers, data: { patientId: usman.id, drugs: [drug] } });
+    expect(refused.status()).toBe(409);
+    expect((await refused.json()).code).toBe("UNACKNOWLEDGED_UNCHECKED");
+
+    const notABoolean = await page.request.post("/api/patient-records/prescription", { headers, data: { patientId: usman.id, drugs: [drug], uncheckedAcknowledged: "yes" } });
+    expect(notABoolean.status()).toBe(400);
+  });
+
   test("the whole path: override, dosage review, approval, a saved prescription and a downloadable PDF", async ({ as }) => {
     const page = await as("doctor");
     await startPrescription(page, "Mariam Aslam", "Amoxicillin", "500mg");

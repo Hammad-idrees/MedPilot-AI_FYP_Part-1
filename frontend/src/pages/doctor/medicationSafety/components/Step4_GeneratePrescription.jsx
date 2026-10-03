@@ -90,15 +90,39 @@ function DrugTable({ prescription, adjustments }) {
   );
 }
 
+// The drugs and checks the safety rules could not cover, with the tick that the prescriber checked them elsewhere
+function UncheckedAcknowledgement({ items, acknowledged, onChange }) {
+  const interactionDrugs = [...new Set(items.interactionUnchecked.map((entry) => entry.drug))];
+  return (
+    <div data-testid="unchecked-acknowledgement" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p className="font-bold">Not fully checked by the safety rules</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs font-semibold">
+        {items.unrecognised.length > 0 && <li>Not in the knowledge base, so no check was made: {items.unrecognised.join(", ")}</li>}
+        {items.unrecognisedExisting.length > 0 && <li>Current medicines not in the knowledge base: {items.unrecognisedExisting.join(", ")}</li>}
+        {items.doseUnchecked.length > 0 && <li>Dose not checked: {items.doseUnchecked.map((entry) => `${entry.drug} (${entry.reason})`).join("; ")}</li>}
+        {interactionDrugs.length > 0 && <li>No interaction rules for: {interactionDrugs.join(", ")}</li>}
+      </ul>
+      <label className="mt-3 flex cursor-pointer items-start gap-3">
+        <input type="checkbox" checked={acknowledged} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600 shrink-0" />
+        <span className="font-semibold">I have checked these in another reference.</span>
+      </label>
+    </div>
+  );
+}
+
 export function Step4_GeneratePrescription({
-  prescription, patient, adjustments, doctorName, overrides, renalInputs,
+  prescription, patient, adjustments, doctorName, overrides, renalInputs, unchecked = null,
   onBack,
 }) {
   const { token } = useAuth();
   const [exportError, setExportError] = useState(null);
   const [signed, setSigned]       = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const { save, saving, saved, recordId, error: saveError } = useSavePrescription();
+  const [uncheckedAcknowledged, setUncheckedAcknowledged] = useState(false);
+  const { save, saving, saved, recordId, error: saveError, serverUnchecked } = useSavePrescription();
+  // what the safety check showed on the earlier steps, or what the server found when it re-checked the final list
+  const gaps = serverUnchecked ?? unchecked;
+  const readyToSave = signed && confirmed && !saved && !saving && (!gaps || uncheckedAcknowledged);
 
   const handleSave = async () => {
     // Build final drugs list with any dose adjustments applied
@@ -117,6 +141,7 @@ export function Step4_GeneratePrescription({
       gfr: renalInputs.gfr === "" ? undefined : Number(renalInputs.gfr),
       hepaticStatus: renalInputs.hepaticStatus,
       isPregnant: renalInputs.isPregnant,
+      ...(gaps && uncheckedAcknowledged ? { uncheckedAcknowledged: true } : {}),
     });
   };
 
@@ -166,6 +191,8 @@ export function Step4_GeneratePrescription({
           </span>
         </label>
 
+        {gaps && <UncheckedAcknowledgement items={gaps} acknowledged={uncheckedAcknowledged} onChange={setUncheckedAcknowledged} />}
+
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 px-4 py-3">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}
             className="mt-0.5 h-4 w-4 accent-amber-500 shrink-0" />
@@ -207,11 +234,11 @@ export function Step4_GeneratePrescription({
           </button>
 
           <button type="button"
-            disabled={!signed || !confirmed || saved || saving}
+            disabled={!readyToSave}
             onClick={handleSave}
             className={[
               "flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all",
-              signed && confirmed && !saved
+              readyToSave
                 ? "bg-emerald-600 text-white shadow-emerald-200 hover:bg-emerald-700 active:scale-[0.98]"
                 : "cursor-not-allowed bg-slate-200 text-slate-500",
             ].join(" ")}>

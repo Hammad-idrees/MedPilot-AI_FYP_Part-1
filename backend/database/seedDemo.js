@@ -88,7 +88,8 @@ async function seedClinicalRecords(spec, patient, users, now) {
     await patientRecordService.saveDiagnosisReport(users.doctor.id, { patientId: patient.id, ...spec.diagnosis });
   }
   if (spec.prescription) {
-    await patientRecordService.savePrescriptionRecord(users.doctor.id, { patientId: patient.id, ...spec.prescription });
+    // fictional demo prescriptions: the demo doctor acknowledges any drug the safety rules cannot fully check
+    await patientRecordService.savePrescriptionRecord(users.doctor.id, { patientId: patient.id, uncheckedAcknowledged: true, ...spec.prescription });
   }
   if (spec.followUp) {
     const due = new Date(now.getTime() + spec.followUp.inDays * DAY_MS);

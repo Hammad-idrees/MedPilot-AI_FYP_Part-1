@@ -2,7 +2,7 @@ const prisma = require("../utils/prisma");
 const { ForbiddenError, NotFoundError, ConflictError } = require("../utils/errors");
 const { ageInYears } = require("../utils/labFlagging");
 const { resolveRenalFunction } = require("../utils/renalFunction");
-const { runSafetyCheck } = require("../utils/medicationSafety");
+const { runSafetyCheck, uncheckedItems } = require("../utils/medicationSafety");
 
 const MIN_OVERRIDE_REASON = 5;
 
@@ -90,7 +90,7 @@ const isAcknowledged = (overrides, id) => {
 
 // Re-runs the check on the final drug list and refuses critical flags that were not
 // acknowledged with a reason, so the rule cannot be bypassed by skipping the UI.
-async function reviewForSave(doctorUserId, { patientId, drugs, overrides, gfr, hepaticStatus, isPregnant }) {
+async function reviewForSave(doctorUserId, { patientId, drugs, overrides, gfr, hepaticStatus, isPregnant, uncheckedAcknowledged }) {
   const { result } = await checkPrescription(doctorUserId, {
     patientId,
     prescription: drugs,
@@ -107,9 +107,21 @@ async function reviewForSave(doctorUserId, { patientId, drugs, overrides, gfr, h
     });
   }
 
+  // Drugs the rules could not fully check need the prescriber's explicit acknowledgement, so "no flag" is never mistaken for "checked".
+  // Only a real `true` counts; the acknowledgement is stored with who gave it and what it covered.
+  const unchecked = uncheckedItems(result.summary);
+  if (unchecked && uncheckedAcknowledged !== true) {
+    throw new ConflictError("Some drugs could not be fully checked: acknowledge that you have checked them in another reference before saving", {
+      code: "UNACKNOWLEDGED_UNCHECKED",
+      unchecked,
+    });
+  }
+
+  const checkedAt = new Date().toISOString();
   return {
-    checkedAt: new Date().toISOString(),
+    checkedAt,
     summary: result.summary,
+    ...(unchecked ? { uncheckedAcknowledgement: { acknowledged: true, at: checkedAt, byDoctorId: doctorUserId, items: unchecked } } : {}),
     renal: { crcl: result.renal.crcl, source: result.renal.source },
     flags: result.flags.map(({ id, severity, message }) => ({
       id,
