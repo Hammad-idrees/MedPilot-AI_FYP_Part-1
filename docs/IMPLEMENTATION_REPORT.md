@@ -164,7 +164,8 @@ Not measured: the external differential-diagnosis model (not configured in this 
 - **Models** were trained on public datasets (women only for diabetes), not validated on local patients; the page says so and warns for out-of-range inputs.
 - **X-ray:** the network was only exercised on synthetic images and in unit tests, never on real chest films; scores near 50% on a synthetic image are the model's own operating point, and the page does not yet say so.
 - **OCR:** haemoglobin's unit was read as "P/6" on the sample report (staff can correct it on the review screen; whether a mangled unit should fall back to the catalogue's is undecided); about 4 GB and 6 to 11 s.
-- **KMS** was verified against an emulator, not a real AWS account; compose still passes static AWS keys (prefer a role).
+- **AWS KMS** is an optional deployment hardening step (keys held in a managed service instead of `.env`). It is **not used and not needed** for a local run; the project runs on the default
+  `KEY_PROVIDER=env`. The option was verified once against an AWS emulator (script in `backend/scripts/verifyKmsWithMoto.js`), never against a real account.
 - **PDF text extraction** is exact in PDFium only; Acrobat was not tried.
 - Alert delivery is in-app only; the audit log lives in the same database as the data it audits.
 
@@ -174,7 +175,7 @@ A "nurse / clinical staff" role (listed as a user class in the Mid-I report, no 
 
 ## 6. Decisions that are the owner's
 
-Whether 4 GB and 6 to 11 s for OCR is acceptable on the demo machine (options: a smaller default, a lighter model); whether to run the KMS provider in the demo (needs an AWS account);
+Whether 4 GB and 6 to 11 s for OCR is acceptable on the demo machine (options: a smaller default, a lighter model); (AWS KMS is out of scope: the demo runs on the default environment key provider);
 who clinically reviews the safety data; whether to push as one PR of about 55 commits or split it.
 
 ## 7. How to reproduce every number

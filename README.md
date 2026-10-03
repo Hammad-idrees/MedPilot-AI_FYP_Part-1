@@ -1,5 +1,7 @@
 # MedPilot AI
 
+**Run it on your own machine: [docs/RUN_LOCALLY.md](docs/RUN_LOCALLY.md)** (what is required, the environment variables, and how to plug in the two AI notebooks).
+
 Clinical decision support and diagnostic assistant for doctors: patient records, vitals and lab results with
 automatic abnormal-value flagging, AI-assisted differential diagnosis, medication safety checks and chest X-ray analysis.
 It supports clinicians; it does not replace their judgement, and it is built for academic demonstration with synthetic data.
