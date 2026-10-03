@@ -58,3 +58,8 @@ E2E_DEMO_PASSWORD='<...>' SESSIONS=50 ROUNDS=10 node load/sessions.js
 
 50 doctor sessions sign in together, then each loops over: own patients, alerts, a medication safety check, a risk assessment. It prints p50/p95/max per request type against
 the report's budgets and exits non-zero if any p95 is over budget or any request failed. Do not run it while other heavy jobs (the backend test suite, OCR) use the machine.
+
+The risk assessment sits behind two limiters (30 AI requests a minute per address, and one assessment per patient every 5 s). With 50 sessions on 13 patients most
+assessments would be refused instantly, which says nothing about the model, so the script counts refusals separately, leaves them out of the timings and **fails if more than 5% were refused**.
+For the run start the backend with `AI_RATE_LIMIT=100000 RISK_ASSESS_MIN_INTERVAL_MS=0 LOGIN_RATE_LIMIT=500 API_RATE_LIMIT=5000` (compose passes them through), then restore the defaults:
+the browser test of the 5 s throttle needs them.

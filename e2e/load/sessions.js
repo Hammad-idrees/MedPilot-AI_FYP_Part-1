@@ -10,6 +10,8 @@ const BUDGET_MS = { login: 10000, patients: 2000, alerts: 2000, medSafety: 5000,
 
 if (!PASSWORD) throw new Error("Set E2E_DEMO_PASSWORD");
 
+const REJECTED_LIMIT = 0.05; // share of risk assessments the limiters may refuse before the run is not a measurement of the model
+let riskRejected = 0;
 const samples = {};
 const errors = {};
 const record = (name, ms, ok, status) => {
@@ -59,8 +61,14 @@ async function work(index, token, patientIds) {
       headers: auth,
       body: JSON.stringify({ patientId, prescription: [{ drugName: "warfarin", dose: "5mg", frequency: "daily" }, { drugName: "aspirin", dose: "75mg", frequency: "daily" }] }),
     });
-    // one assessment per patient every 5 s is the server's own rule, so a 429 is the limiter working, not a failure
-    await timed("risk", `/api/predictive/patients/${patientId}/assess`, { method: "POST", headers: auth, body: "{}" }, (r) => r.ok || r.status === 429);
+    // A 429 here is a limiter answering instantly, not the risk model working: it is counted apart and kept out of the timings,
+    // and the run fails if more than a few percent were refused (see REJECTED_LIMIT).
+    const started = performance.now();
+    const response = await fetch(BASE + `/api/predictive/patients/${patientId}/assess`, { method: "POST", headers: auth, body: "{}" }).catch(() => null);
+    await response?.arrayBuffer().catch(() => {});
+    const elapsed = performance.now() - started;
+    if (response?.status === 429) riskRejected += 1;
+    else record("risk", elapsed, Boolean(response?.ok), response?.status ?? "network");
   }
 }
 
@@ -93,6 +101,15 @@ const percentile = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor(
     const verdict = p95 <= budget ? "within budget" : "OVER BUDGET";
     if (p95 > budget) failed = true;
     console.log(name.padEnd(12), String(sorted.length).padStart(6), percentile(sorted, 50).toFixed(0).padStart(8), p95.toFixed(0).padStart(8), sorted.at(-1).toFixed(0).padStart(8), String(budget).padStart(10), " ", verdict);
+  }
+  const riskAttempts = (samples.risk?.length ?? 0) + riskRejected;
+  const refusedShare = riskAttempts ? riskRejected / riskAttempts : 0;
+  console.log(`\nrisk assessments refused by a limiter (HTTP 429, not timed): ${riskRejected} of ${riskAttempts}`);
+  if (refusedShare > REJECTED_LIMIT) {
+    failed = true;
+    console.log("TOO MANY REFUSED: the risk timings above are not a measurement of 50 concurrent sessions. Start the backend with");
+    console.log("  AI_RATE_LIMIT=100000 RISK_ASSESS_MIN_INTERVAL_MS=0   (the per-patient 5 s throttle and the 30 a minute AI limit)");
+    console.log("for this run only, then restore the defaults.");
   }
   console.log("\nerrors:", Object.keys(errors).length ? JSON.stringify(errors) : "none");
   process.exit(failed || Object.keys(errors).length ? 1 : 0);

@@ -12,6 +12,8 @@ const ENCRYPTED_FIELDS = {
   Vitals: ["notes"],
   LabReport: ["labName", "notes"],
   Visit: ["summary", "plan"],
+  // a scanned report holds the printed name, CNIC and phone: the OCR text, the lab, the physician and the file name
+  LabDocument: ["rawText", "labName", "referringPhysician", "originalFileName"],
   RiskAssessment: ["inputs", "results"],
   Alert: ["message"],
   FollowUp: ["task"],

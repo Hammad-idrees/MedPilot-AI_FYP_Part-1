@@ -37,9 +37,7 @@ const getFile = async (req, res, next) => {
     const file = await labReportService.getReportFile(req.user, Number(req.params.id));
     res.type(file.mimeType);
     res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(file.originalFileName)}"`);
-    res.sendFile(file.absolutePath, (err) => {
-      if (err && !res.headersSent) next(err);
-    });
+    res.send(file.buffer);
   } catch (error) {
     next(error);
   }

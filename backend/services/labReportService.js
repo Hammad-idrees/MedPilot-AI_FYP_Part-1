@@ -5,7 +5,8 @@ const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { AppError, ValidationError } = require("../utils/errors");
 const clinicalDataService = require("./clinicalDataService");
-const { toClinicalResults, parseReportDate } = require("../utils/ocrLabMapping");
+const { toClinicalResults, readReportDate } = require("../utils/ocrLabMapping");
+const { encryptString, decryptString, isEncrypted } = require("../utils/encryption/fieldCrypto");
 
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads", "lab-reports");
 const EXTENSIONS = {
@@ -15,6 +16,39 @@ const EXTENSIONS = {
   "image/png": ".png",
   "image/webp": ".webp",
 };
+const FILE_CONTEXT = "LabDocument.file";
+
+// The scan itself is patient data (it prints the name, CNIC and phone), so it is stored encrypted like the text columns:
+// the file holds the same enc: string a column would, wrapping the file's base64. A scan stored before this existed is
+// plain bytes and is still served as they are.
+async function writeStoredFile(storedFileName, buffer) {
+  await fs.mkdir(UPLOAD_DIR, { recursive: true });
+  await fs.writeFile(path.join(UPLOAD_DIR, storedFileName), encryptString(buffer.toString("base64"), FILE_CONTEXT));
+}
+
+async function readStoredFile(storedFileName) {
+  const bytes = await fs.readFile(path.join(UPLOAD_DIR, path.basename(storedFileName)));
+  const head = bytes.subarray(0, 4).toString("utf8");
+  if (head !== "enc:") return bytes;
+  const text = bytes.toString("utf8");
+  return isEncrypted(text) ? Buffer.from(decryptString(text, FILE_CONTEXT), "base64") : bytes;
+}
+
+// Verifying one document twice at once (a double click) would otherwise leave two clinical reports and double the trend points.
+// Requests for the same document run one after another. This is per API process; several instances would need a row lock.
+const verifyTails = new Map();
+async function serialised(key, task) {
+  const previous = verifyTails.get(key) ?? Promise.resolve();
+  const current = previous.then(task);
+  const tail = current.catch(() => {});
+  verifyTails.set(key, tail);
+  try {
+    return await current;
+  } finally {
+    if (verifyTails.get(key) === tail) verifyTails.delete(key);
+  }
+}
+
 const FLAGS = { normal: "NORMAL", low: "LOW", high: "HIGH", unknown: "UNKNOWN" };
 
 function ocrBaseUrl() {
@@ -146,8 +180,7 @@ async function extractReport(uploaderId, patientId, file) {
   const ocr = await callOcr("/extract", { method: "POST", body: form });
 
   const storedFileName = `${crypto.randomUUID()}${EXTENSIONS[file.mimetype] || ""}`;
-  await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOAD_DIR, storedFileName), file.buffer);
+  await writeStoredFile(storedFileName, file.buffer);
 
   try {
     const report = await prisma.labDocument.create({
@@ -180,21 +213,31 @@ async function saveClinicalReport(patient, verifierId, { rows, labDate, labName,
   const { results, skipped } = toClinicalResults(rows);
   if (results.length === 0) return { saved: 0, skipped, reportId: null, alerts: null };
 
+  // A date that is printed but cannot be read must not become today's date: the results would be filed as the latest ones.
+  const when = readReportDate(labDate);
+  if (when.status === "unreadable") {
+    return { saved: 0, skipped, reportId: null, alerts: null, dateProblem: "unreadable", labDate: String(labDate).slice(0, 60) };
+  }
+
   const report = await clinicalDataService.persistLabReport(patient, verifierId, {
-    reportDate: parseReportDate(labDate, new Date()),
+    reportDate: when.date ?? new Date(),
     labName,
     notes: `Imported from scanned report ${fileName}`,
     source: "OCR",
     results,
   });
-  return { saved: results.length, skipped, reportId: report.id, alerts: report.alerts };
+  return { saved: results.length, skipped, reportId: report.id, alerts: report.alerts, ...(when.status === "missing" ? { dateAssumed: true } : {}) };
 }
 
 async function removeClinicalReport(reportId) {
   if (reportId) await prisma.labReport.deleteMany({ where: { id: reportId } });
 }
 
-async function verifyReport(reportId, { patientId, metadata, rows, verifiedById }) {
+function verifyReport(reportId, args) {
+  return serialised(reportId, () => verifyReportNow(reportId, args));
+}
+
+async function verifyReportNow(reportId, { patientId, metadata, rows, verifiedById }) {
   const existing = await prisma.labDocument.findUnique({
     where: { id: reportId },
     select: { id: true, patientId: true, clinicalReportId: true, originalFileName: true, labName: true, reportDate: true },
@@ -213,6 +256,7 @@ async function verifyReport(reportId, { patientId, metadata, rows, verifiedById 
         unit: r.unit ? String(r.unit).trim() : "",
         referenceRange: r.referenceRange ? String(r.referenceRange).trim() : "",
         confidence: finiteOrNull(r.confidence),
+        qualifier: r.qualifier || null,
       })),
     }),
   });
@@ -295,7 +339,7 @@ async function getReportFile(user, reportId) {
   if (user.role === "DOCTOR" && report.status !== "VERIFIED") throw new ValidationError("Lab report not found");
 
   return {
-    absolutePath: path.join(UPLOAD_DIR, path.basename(report.storedFileName)),
+    buffer: await readStoredFile(report.storedFileName),
     mimeType: report.mimeType,
     originalFileName: report.originalFileName,
   };

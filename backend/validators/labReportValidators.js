@@ -15,6 +15,7 @@ const verifyValidator = [
   body("rows.*.value").isString().trim().notEmpty().withMessage("Each row needs a value"),
   body("rows.*.unit").optional({ values: "null" }).isString(),
   body("rows.*.referenceRange").optional({ values: "null" }).isString(),
+  body("rows.*.qualifier").optional({ values: "null" }).isIn(["<", ">", "<=", ">="]).withMessage("qualifier must be <, >, <= or >="),
 ];
 
 const listValidator = [

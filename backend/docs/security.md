@@ -23,6 +23,9 @@ What protects patient data, where it lives in the code, and what it does not cov
 - **Columns:** see `utils/encryption/encryptedFields.js` (including alert messages and follow-up tasks, which name tests, drugs and diagnoses; alert
   de-duplication keys are stored only as a hash). Patient name, phone, CNIC, allergies, chronic diseases, current medications; diagnosis,
   prescription, X-ray, visit, risk-assessment text and JSON; free-text notes on vitals and lab reports.
+- **Scanned lab reports:** the OCR text, lab name, referring physician and original file name (`LabDocument`) are encrypted columns, and the scan itself is
+  stored as an `enc:` string (context `LabDocument.file`) in the `lab-uploads` volume. They print the patient's name, CNIC and phone. Scans and rows stored
+  before this change stay readable as they are; `scripts/encryptExistingData.js` converts the rows (not the old files: re-upload or encrypt them separately).
 - **Text that starts with `enc:`** typed by a user is encrypted like any other text; only the migration script treats such values as ciphertext.
 - **Not bound to the row:** the authenticated data is `Model.field`, not the row id, so someone with database write access could swap a value between
   two patients of the same column and it would still decrypt. Binding the id needs a two-step create and is left out.

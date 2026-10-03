@@ -21,10 +21,10 @@ const extractedRows = [
   { testCode: "VITD", testName: "Vitamin D (25-OH)", value: "18", numericValue: 18, unit: "ng/mL", status: "low", confidence: 0.8 },
 ];
 
-function ocrStub(rows) {
+function ocrStub(rows, rawText = "") {
   return jest.fn(async (url) => {
     const body = String(url).endsWith("/extract")
-      ? { metadata: { labName: "City Lab", labDate: "14/03/2026" }, confidence: 0.9, source: "pdf", rawText: "", rows }
+      ? { metadata: { labName: "City Lab", labDate: "14/03/2026" }, confidence: 0.9, source: "pdf", rawText, rows }
       : { rows };
     return { ok: true, status: 200, json: async () => body };
   });
@@ -42,7 +42,7 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
   const makeUser = (data) =>
     prisma.user.create({ data: { password: "x", phoneNumber: "0300", hospital: "H", ...data } });
 
-  async function uploadAndVerify(rows = extractedRows) {
+  async function uploadAndVerify(rows = extractedRows, { labDate = "14/03/2026" } = {}) {
     global.fetch = ocrStub(rows);
     const extracted = await request
       .post("/api/lab-reports/extract")
@@ -55,7 +55,7 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
       .put(`/api/lab-reports/${documentId}`)
       .set(auth("reception"))
       .send({
-        metadata: { labName: "City Lab", labDate: "14/03/2026" },
+        metadata: { labName: "City Lab", labDate },
         rows: rows.map((r) => ({ testName: r.testName, value: r.value, unit: r.unit })),
       });
     return { documentId, verified };
@@ -233,5 +233,115 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
     const del = await request.delete(`/api/lab-reports/${documentId}`).set(auth("reception"));
     expect(del.status).toBe(200);
     expect(await prisma.labReport.findUnique({ where: { id: verified.body.clinical.reportId } })).toBeNull();
+  });
+  describe("what the bridge refuses to guess", () => {
+    const hb = { testCode: "HGB", testName: "Hemoglobin", value: "13.2", numericValue: 13.2, unit: "g/dL", status: "normal", confidence: 0.9 };
+    const olderReports = () => prisma.labReport.count({ where: { patientId: ids.patient, source: "OCR" } });
+
+    test("a printed date in the form the OCR service really returns (12-Jan-2024) dates the clinical report", async () => {
+      const { verified } = await uploadAndVerify([hb], { labDate: "12-Jan-2024" });
+      expect(verified.body.clinical.saved).toBe(1);
+      const report = await prisma.labReport.findUnique({ where: { id: verified.body.clinical.reportId } });
+      expect(report.reportDate.toISOString().slice(0, 10)).toBe("2024-01-12");
+    });
+
+    test("a date that is printed but cannot be read is not replaced by today's date: nothing is saved and the reviewer is told", async () => {
+      const before = await olderReports();
+      const { verified } = await uploadAndVerify([hb], { labDate: "last tuesday" });
+      expect(verified.status).toBe(200);
+      expect(verified.body.clinical.saved).toBe(0);
+      expect(verified.body.clinical.reportId).toBeNull();
+      expect(verified.body.clinical.dateProblem).toBe("unreadable");
+      expect(verified.body.clinical.labDate).toBe("last tuesday");
+      expect(await olderReports()).toBe(before);
+    });
+
+    test("a report with no date at all is dated today, and says the date was assumed", async () => {
+      const { verified } = await uploadAndVerify([hb], { labDate: "" });
+      expect(verified.body.clinical.saved).toBe(1);
+      expect(verified.body.clinical.dateAssumed).toBe(true);
+    });
+
+    test("a value that is only a bound ('<' or '>') is left out with a reason instead of being saved as exact", async () => {
+      const bound = { ...hb, qualifier: ">", numericValue: 500, value: "500" };
+      const { verified } = await uploadAndVerify([bound]);
+      expect(verified.body.clinical.saved).toBe(0);
+      expect(verified.body.clinical.skipped).toEqual([{ testName: "Hemoglobin", reason: expect.stringMatching(/bound|exact/i) }]);
+    });
+
+    test("verifying one document twice at once leaves exactly one clinical report", async () => {
+      global.fetch = ocrStub([hb]);
+      const extracted = await request
+        .post("/api/lab-reports/extract")
+        .set(auth("reception"))
+        .field("patientId", String(ids.patient))
+        .attach("file", Buffer.from("%PDF-1.4 fake"), { filename: "double.pdf", contentType: "application/pdf" });
+      const documentId = extracted.body.report.id;
+      const before = await olderReports();
+      const send = () =>
+        request.put(`/api/lab-reports/${documentId}`).set(auth("reception")).send({ metadata: { labName: "City Lab", labDate: "14/03/2026" }, rows: [{ testName: "Hemoglobin", value: "13.2", unit: "g/dL" }] });
+      const [first, second] = await Promise.all([send(), send()]);
+      expect([first.status, second.status]).toEqual([200, 200]);
+      expect(await olderReports()).toBe(before + 1);
+      const document = await prisma.labDocument.findUnique({ where: { id: documentId } });
+      expect(await prisma.labReport.findUnique({ where: { id: document.clinicalReportId } })).not.toBeNull();
+    });
+  });
+
+  describe("scanned reports are encrypted at rest", () => {
+    const original = Buffer.from("%PDF-1.4 the scan of Muhammad Ali Khan, CNIC 35202-1111111-1");
+    const rawText = "Patient: Muhammad Ali Khan CNIC 35202-1111111-1 Phone 0300-1234567";
+
+    async function upload() {
+      global.fetch = ocrStub([], rawText);
+      const extracted = await request
+        .post("/api/lab-reports/extract")
+        .set(auth("reception"))
+        .field("patientId", String(ids.patient))
+        .attach("file", original, { filename: "Muhammad Ali Khan CBC.pdf", contentType: "application/pdf" });
+      expect(extracted.status).toBe(201);
+      return extracted.body.report.id;
+    }
+
+    test("the OCR text, lab name, physician and original file name are ciphertext in the database, plaintext through the API", async () => {
+      const id = await upload();
+      const [row] = await prisma.$queryRawUnsafe(`SELECT "rawText", "labName", "originalFileName" FROM "LabDocument" WHERE id = ${id}`);
+      for (const column of ["rawText", "labName", "originalFileName"]) expect(row[column]).toMatch(/^enc:/);
+      expect(JSON.stringify(row)).not.toMatch(/Muhammad|35202|City Lab/);
+
+      const stored = await prisma.labDocument.findUnique({ where: { id } });
+      expect(stored.rawText).toBe(rawText);
+      expect(stored.originalFileName).toBe("Muhammad Ali Khan CBC.pdf");
+    });
+
+    test("the stored scan is ciphertext on disk, and 'view original' still returns the original bytes", async () => {
+      const id = await upload();
+      const { storedFileName } = await prisma.labDocument.findUnique({ where: { id }, select: { storedFileName: true } });
+      const onDisk = await require("fs/promises").readFile(require("path").join(__dirname, "..", "uploads", "lab-reports", storedFileName));
+      expect(onDisk.equals(original)).toBe(false);
+      expect(onDisk.toString("utf8")).not.toContain("Muhammad");
+      expect(onDisk.toString("utf8")).toMatch(/^enc:/);
+
+      const served = await request.get(`/api/lab-reports/${id}/file`).set(auth("reception")).buffer(true).parse((res, done) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => done(null, Buffer.concat(chunks)));
+      });
+      expect(served.status).toBe(200);
+      expect(served.body.equals(original)).toBe(true);
+    });
+
+    test("a scan stored before encryption existed is still served", async () => {
+      const id = await upload();
+      const { storedFileName } = await prisma.labDocument.findUnique({ where: { id }, select: { storedFileName: true } });
+      await require("fs/promises").writeFile(require("path").join(__dirname, "..", "uploads", "lab-reports", storedFileName), original);
+      const served = await request.get(`/api/lab-reports/${id}/file`).set(auth("reception")).buffer(true).parse((res, done) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => done(null, Buffer.concat(chunks)));
+      });
+      expect(served.status).toBe(200);
+      expect(served.body.equals(original)).toBe(true);
+    });
   });
 });

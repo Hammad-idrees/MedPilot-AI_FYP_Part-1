@@ -313,12 +313,16 @@ where `status` per row is `normal | low | high | unknown`.
 #### `PUT /api/lab-reports/:id`
 
 - **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
-- **Body (JSON)**: `rows` (array of `{ testName, value, unit?, referenceRange? }`, required), `patientId` (optional, re-links the report), `metadata` (optional)
+- **Body (JSON)**: `rows` (array of `{ testName, value, unit?, referenceRange?, qualifier? }`, required; `qualifier` is `<`, `>`, `<=` or `>=` when the printed value is a bound), `patientId` (optional, re-links the report), `metadata` (optional)
 - Replaces the results with the reviewed rows, re-computes flags, marks the report `VERIFIED`.
 - Also writes the rows the clinical registry can judge into the patient's clinical labs as a `LabReport` with `source: "OCR"`
   (so flagging, trends, critical-lab alerts, lab interpretation and risk scoring see them). Units are converted only where the
   conversion is exact (for example mmol/L to mg/dL for glucose); anything else stays on the scanned report and is listed in
-  `clinical.skipped` with the reason. Verifying the same report again replaces its clinical report instead of adding a second one.
+  `clinical.skipped` with the reason (a value that is only a bound, `>500` or `<0.3`, is skipped, never saved as exact). Verifying the same report again
+  replaces its clinical report instead of adding a second one, and two verifications of one report at the same time run one after the other.
+- **Report date:** read from forms such as `14/03/2026`, `14-03-26`, `12-Jan-2024`, `January 12, 2024`. A date that is printed but cannot be read (or is in the
+  future) is **not** replaced by today's date: nothing is saved clinically and `clinical.dateProblem` is `"unreadable"` with `clinical.labDate` (correct the date and save again).
+  A report with no printed date is dated today and `clinical.dateAssumed` is `true`.
 - **Success**: `200` `{ message, report, clinical }` where `clinical` is
   `{ saved, skipped: [{ testName, reason }], reportId, alerts: { critical, failed, awaitingDoctor } | null }`
   (`reportId` is `null` and `alerts` is `null` when nothing could be saved clinically)
@@ -336,7 +340,7 @@ where `status` per row is `normal | low | high | unknown`.
 
 #### `GET /api/lab-reports/:id/file`
 
-- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (same access rules). Streams the original uploaded file.
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (same access rules). Returns the original uploaded file (decrypted; a scan stored before encryption is returned as it is).
 
 ### Literature search
 

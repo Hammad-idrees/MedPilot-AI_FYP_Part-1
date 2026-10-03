@@ -64,6 +64,11 @@ services:
       LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-}
       AI_RATE_LIMIT: ${AI_RATE_LIMIT:-}
       API_RATE_LIMIT: ${API_RATE_LIMIT:-}
+      # the per-patient pause between risk assessments (default 5000 ms); 0 only for the load test
+      RISK_ASSESS_MIN_INTERVAL_MS: ${RISK_ASSESS_MIN_INTERVAL_MS:-}
+    volumes:
+      # scanned lab reports (encrypted files): without this a rebuilt container loses every scan while the database rows stay
+      - lab-uploads:/app/uploads
     ports:
       - "127.0.0.1:5000:5000"
 
@@ -172,5 +177,6 @@ services:
 
 volumes:
   db-data:
+  lab-uploads:
   ocr-models:
   db-backups:

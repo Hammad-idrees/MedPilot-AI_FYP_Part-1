@@ -87,6 +87,8 @@ function normalizeUnit(unit) {
   return UNIT_ALIASES[compact] || compact;
 }
 
+const BOUND_QUALIFIERS = new Set(["<", ">", "<=", ">="]);
+
 function skip(row, reason) {
   return { testName: row.testName || row.testCode || "Unnamed test", reason };
 }
@@ -111,6 +113,11 @@ function toClinicalResults(rows) {
       skipped.push(skip(row, "no numeric value"));
       continue;
     }
+    // ">500" or "<0.3" is a limit, not a measurement: saved as 500 it would be flagged as an exact reading
+    if (BOUND_QUALIFIERS.has(row.qualifier)) {
+      skipped.push(skip(row, `value is a bound (${row.qualifier}${row.numericValue}), not an exact result`));
+      continue;
+    }
     const factor = mapping.factors[normalizeUnit(row.unit)];
     if (factor === undefined) {
       skipped.push(skip(row, `unit "${row.unit || "missing"}" cannot be converted safely to ${mapping.unit}`));
@@ -126,31 +133,59 @@ function toClinicalResults(rows) {
   return { results, skipped };
 }
 
-const DATE_PARTS = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-// OCR dates are free text. Day-first is assumed for slashes (the convention on local reports); anything
-// impossible, unparseable or in the future falls back so a bad scan cannot date a result wrongly.
-function parseReportDate(text, fallback) {
-  const raw = String(text ?? "").trim();
-  if (!raw) return fallback;
-
-  let year;
-  let month;
-  let day;
-  const iso = ISO_DATE.exec(raw);
-  const dmy = DATE_PARTS.exec(raw);
-  if (iso) [, year, month, day] = iso;
-  else if (dmy) [, day, month, year] = dmy;
-  else return fallback;
-
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-  const valid =
-    date.getUTCFullYear() === Number(year) &&
-    date.getUTCMonth() === Number(month) - 1 &&
-    date.getUTCDate() === Number(day);
-  if (!valid || date.getTime() > Date.now()) return fallback;
-  return date;
+// "Jan", "JAN", "January", "Sept": at least three letters that begin the month's name
+function monthNumber(word) {
+  const text = String(word).toLowerCase();
+  if (text.length < 3) return null;
+  const index = MONTHS.findIndex((name) => name.startsWith(text) || (text === "sept" && name === "september"));
+  return index === -1 ? null : index + 1;
 }
 
-module.exports = { toClinicalResults, parseReportDate, normalizeUnit, MAPPINGS };
+// Two-digit years are read as the nearest year that is not in the future (99 is 1999, 24 is 2024)
+function fullYear(text) {
+  if (text.length === 4) return Number(text);
+  const year = 2000 + Number(text);
+  return year > new Date().getUTCFullYear() ? year - 100 : year;
+}
+
+const SEP = "[/.\\-\\s]+";
+const PATTERNS = [
+  { re: /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/, pick: (m) => [m[1], m[2], m[3]] },
+  { re: new RegExp(`^(\\d{1,2})${SEP}(\\d{1,2})${SEP}(\\d{4}|\\d{2})$`), pick: (m) => [fullYear(m[3]), m[2], m[1]] },
+  { re: new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?${SEP}([a-z]{3,9})\\.?${SEP}(\\d{4}|\\d{2})$`, "i"), pick: (m) => [fullYear(m[3]), monthNumber(m[2]), m[1]] },
+  { re: new RegExp(`^([a-z]{3,9})\\.?${SEP}(\\d{1,2})(?:st|nd|rd|th)?${SEP}(\\d{4}|\\d{2})$`, "i"), pick: (m) => [fullYear(m[3]), monthNumber(m[1]), m[2]] },
+];
+
+/**
+ * OCR dates are free text. Day-first is assumed for numbers (the convention on local reports). Returns
+ *   { status: "read", date }        a real, past calendar date
+ *   { status: "missing", date: null }    nothing was printed
+ *   { status: "unreadable", date: null } something was printed but is not a usable date (impossible, unknown, in the future)
+ * so a bad scan can never silently date a result as today.
+ */
+function readReportDate(text) {
+  const raw = String(text ?? "").replace(/,/g, " ").replace(/\s+/g, " ").trim();
+  if (!raw) return { status: "missing", date: null };
+
+  for (const { re, pick } of PATTERNS) {
+    const match = re.exec(raw);
+    if (!match) continue;
+    const [year, month, day] = pick(match).map(Number);
+    if (!year || !month || !day) break;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    const valid = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+    if (valid && date.getTime() <= Date.now()) return { status: "read", date };
+    break;
+  }
+  return { status: "unreadable", date: null };
+}
+
+// The date, or `fallback` when none can be read.
+function parseReportDate(text, fallback) {
+  const { date } = readReportDate(text);
+  return date ?? fallback;
+}
+
+module.exports = { toClinicalResults, parseReportDate, readReportDate, normalizeUnit, MAPPINGS };

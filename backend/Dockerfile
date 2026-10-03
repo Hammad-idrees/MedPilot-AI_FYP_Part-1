@@ -9,7 +9,8 @@ RUN npm ci --omit=dev
 COPY prisma ./prisma
 RUN npx prisma generate
 COPY . .
-RUN chown -R node:node /app
+# the scanned lab reports live in a named volume (compose: lab-uploads); creating the folder here as node's makes the volume node's too
+RUN mkdir -p /app/uploads/lab-reports && chown -R node:node /app
 USER node
 
 ENV NODE_ENV=production

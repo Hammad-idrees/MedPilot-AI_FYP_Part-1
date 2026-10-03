@@ -42,6 +42,27 @@ describe("describeClinicalOutcome", () => {
     expect(outcome.headline).toMatch(/none of these results/i);
   });
 
+  test("a report date that could not be read means nothing was saved, and says what to do", () => {
+    const outcome = describeClinicalOutcome({
+      saved: 0,
+      skipped: [],
+      reportId: null,
+      alerts: null,
+      dateProblem: "unreadable",
+      labDate: "12 Foo 2024",
+    });
+    expect(outcome.tone).toBe("warn");
+    expect(outcome.headline).toMatch(/not saved/i);
+    expect(outcome.headline).toContain("12 Foo 2024");
+    expect(outcome.headline).toMatch(/correct the date|enter the date/i);
+  });
+
+  test("a report with no printed date says the date was assumed to be today", () => {
+    const outcome = describeClinicalOutcome({ saved: 2, skipped: [], reportId: 5, alerts: null, dateAssumed: true });
+    expect(outcome.tone).toBe("warn");
+    expect(outcome.notes.join(" ")).toMatch(/no date.*today/i);
+  });
+
   test("reports critical values and who was told", () => {
     const outcome = describeClinicalOutcome({ saved: 1, skipped: [], reportId: 2, alerts: { critical: 2, failed: 0, awaitingDoctor: 0 } });
     expect(outcome.notes).toEqual(["2 critical values raised an alert for the doctor."]);
