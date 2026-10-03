@@ -74,6 +74,15 @@ describe("X-ray results", () => {
     expect(screen.queryByText("Condition Probabilities")).toBeNull();
   });
 
+  test("classifier scores are explained: 50% is the model's own cut-off, not a 50% chance; MedGemma's are not", () => {
+    const { unmount } = renderStep({ pathologyScores: { Pneumonia: 52 }, notices: notices({ scoresSource: "classifier" }) });
+    expect(screen.getByTestId("xray-score-note")).toHaveTextContent("not probabilities");
+    expect(screen.getByTestId("xray-score-note")).toHaveTextContent("50%");
+    unmount();
+    renderStep({ pathologyScores: { Pneumonia: 52 }, notices: notices({ scoresSource: "medgemma" }) });
+    expect(screen.queryByTestId("xray-score-note")).toBeNull();
+  });
+
   test("the heat-map view can be switched to and shows the overlay image", () => {
     renderStep({ heatmap: PNG, notices: notices() });
     const button = screen.getByRole("button", { name: /Heatmap/ });

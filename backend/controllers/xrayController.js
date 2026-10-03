@@ -106,7 +106,7 @@ const analyze = async (req, res, next) => {
     const warnings = [];
     // Only messages this controller wrote deliberately (they carry a status) are shown; a raw network error is not.
     // and only a short, single-line piece of them
-    const reasonText = (error) => (error?.status ? String(error.message).replace(/s+/g, " ").slice(0, 200) : "the service could not be reached");
+    const reasonText = (error) => (error?.status ? String(error.message).replace(/\s+/g, " ").slice(0, 200) : "the service could not be reached");
     if (useWritten && written.status === "rejected") warnings.push(`Written findings are unavailable: ${reasonText(written.reason)}`);
     if (useHeatmap && heat.status === "rejected") {
       logger.warn("xray: heat map failed", { reason: heat.reason?.message });
@@ -124,9 +124,14 @@ const analyze = async (req, res, next) => {
     const response = { success: true, findings_source: writtenOk ? "medgemma" : "classifier", warnings };
     response.findings = writtenOk ? written.value.findings : heatmapService.summarise(heat.value);
     if (writtenOk && written.value.heatmap) response.heatmap = written.value.heatmap;
-    if (writtenOk && written.value.pathology_scores) response.pathology_scores = written.value.pathology_scores;
+    if (writtenOk && written.value.pathology_scores) {
+      response.pathology_scores = written.value.pathology_scores;
+      response.scores_source = "medgemma";
+    }
     if (heatOk) {
       response.heatmap = response.heatmap ?? heat.value.heatmap;
+      // the classifier's scores are calibrated so that 0.5 is each finding's own cut-off: they are not probabilities
+      if (!response.pathology_scores) response.scores_source = "classifier";
       response.pathology_scores = response.pathology_scores ?? heat.value.pathology_scores;
       response.top_findings = heat.value.top_findings;
       response.heatmap_target = heat.value.target;

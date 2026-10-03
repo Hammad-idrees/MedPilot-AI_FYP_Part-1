@@ -37,7 +37,7 @@ function ScoreBar({ label, pct }) {
 }
 
 /* ── Pathology scores panel ──────────────────────────────────────────────── */
-function PathologyScoresPanel({ pathologyScores }) {
+function PathologyScoresPanel({ pathologyScores, scoresSource }) {
   if (!pathologyScores || typeof pathologyScores !== "object") return null;
 
   const entries = Object.entries(pathologyScores).sort(([, a], [, b]) => Number(b) - Number(a));
@@ -68,6 +68,14 @@ function PathologyScoresPanel({ pathologyScores }) {
           <ScoreBar key={label} label={label} pct={pct} />
         ))}
       </div>
+
+      {scoresSource === "classifier" && (
+        <p data-testid="xray-score-note" className="border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
+          These scores are not probabilities. The classifier is calibrated so that 50% is its own cut-off for each finding: a score
+          above 50% means the model counts that finding as present, and a score near 50% means the image sits right at that cut-off.
+          The colours below are only a guide to the size of the score.
+        </p>
+      )}
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-5 py-3">
@@ -256,7 +264,7 @@ export function XrayViewerStep({
         {/* Right panel: scores + findings */}
         <div className="xl:col-span-2 flex flex-col gap-4">
           {/* Pathology scores — shown first when available */}
-          <PathologyScoresPanel pathologyScores={pathologyScores} />
+          <PathologyScoresPanel pathologyScores={pathologyScores} scoresSource={notices?.scoresSource} />
 
           {/* AI findings text */}
           <AiFindingsPanel findings={findings} />

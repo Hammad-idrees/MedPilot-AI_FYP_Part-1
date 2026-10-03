@@ -27,13 +27,13 @@ const heatmapBody = () => ({
 });
 
 // Both services behind one stub, each switchable: { written: 'ok' | 'down' | 'error', heat: 'ok' | 'down' | '401' | '422' | 'junk' }
-function stubServices({ written = "ok", heat = "ok" } = {}) {
+function stubServices({ written = "ok", heat = "ok", writtenScores } = {}) {
   return jest.fn(async (url) => {
     const target = String(url);
     if (target.startsWith("http://medgemma.test")) {
       if (written === "down") throw new TypeError("fetch failed");
-      if (written === "error") return { ok: false, status: 500, json: async () => ({ error: "model crashed" }) };
-      return { ok: true, status: 200, json: async () => ({ success: true, findings: "Right lower zone opacity." }) };
+      if (written === "error") return { ok: false, status: 500, json: async () => ({ error: "model  crashed\nbadly" }) };
+      return { ok: true, status: 200, json: async () => ({ success: true, findings: "Right lower zone opacity.", pathology_scores: writtenScores }) };
     }
     if (target.startsWith("http://xray.test")) {
       if (heat === "down") throw new TypeError("fetch failed");
@@ -96,6 +96,27 @@ describeDb("X-ray analysis: written findings and heat map (integration)", () => 
       warnings: [],
     });
     expect(res.body.disclaimer).toBeTruthy();
+  });
+
+  test("says which service the scores came from: the heat-map classifier's are not probabilities, MedGemma's may be", async () => {
+    global.fetch = stubServices();
+    expect((await analyze()).body.scores_source).toBe("classifier");
+
+    global.fetch = stubServices({ writtenScores: { Pneumonia: 80 } });
+    const both = await analyze();
+    expect(both.body.pathology_scores).toEqual({ Pneumonia: 80 });
+    expect(both.body.scores_source).toBe("medgemma");
+
+    delete process.env.XRAY_HEATMAP_URL;
+    global.fetch = stubServices();
+    expect((await analyze()).body.scores_source).toBeUndefined();
+  });
+
+  test("a failure message from the written service keeps its words and loses only the extra whitespace", async () => {
+    global.fetch = stubServices({ written: "error" });
+    const res = await analyze();
+    expect(res.status).toBe(200);
+    expect(res.body.warnings.join(" ")).toContain("Written findings are unavailable: model crashed badly");
   });
 
   test("the image goes to both services, the key only to the heat-map service, and nothing about the doctor", async () => {

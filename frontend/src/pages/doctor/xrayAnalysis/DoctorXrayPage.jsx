@@ -160,6 +160,7 @@ export function DoctorXrayPage() {
             findingsSource: data.findings_source ?? null,
             heatmapTarget: data.heatmap_target ?? null,
             heatmapBlank: data.heatmap_blank === true,
+            scoresSource: data.scores_source ?? null,
             model: data.heatmap_model ?? null,
             disclaimer: data.disclaimer ?? null,
           });
