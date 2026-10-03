@@ -518,10 +518,15 @@ medications are read server-side; nothing the client sends can add to or hide th
 - **What it does**: looks the name up in the US FDA drug-label database (openFDA) and returns a few sections of the manufacturer's label. **Only the drug
   name leaves the server**: never a patient id, name, allergy or condition, and the audit log records the route, not the query. Results are cached
   for a day (a name with no label for an hour).
-- **Success**: `200` — `{ drug, found, genericNames, brandNames, effectiveDate, url, sections: [{ key, title, text }], source, disclaimer, cached }`.
-  Sections, when present: boxed warning, contraindications, drug interactions, warnings and precautions, each cut to 2000 characters. `url` is a DailyMed
+- **Success**: `200` — `{ drug, found, exactMatch, genericNames, brandNames, effectiveDate, url, sections: [{ key, title, text, truncated, fullLength }], missingSections: [{ key, title }], source, disclaimer, cached }`.
+  Sections, when present: boxed warning, contraindications, drug interactions, warnings and precautions. Each is cut to 2000 characters, except the boxed
+  warning (8000); a cut section has `truncated: true` and `fullLength` (the length of the whole section) so the page can say it is only the start.
+  `missingSections` names the sections the label does not have, so their absence is shown rather than silently skipped. `url` is a DailyMed
   link built only from a validated set id. `found: false` means openFDA has no label for the name, which is not a finding of safety.
-- **Errors**: `502` the service could not be reached or answered badly, `503` it is rate limiting, `504` it was too slow. The page uses this only
+- **Which label**: the server asks openFDA for up to 10 labels and picks one whose generic, brand or substance name equals the name (case-insensitive),
+  preferring one with a boxed warning or interactions section. With no exact match it returns the first result with `exactMatch: false`: a closest
+  match, possibly a different product, shown as reference text only.
+- **Errors**: `502` the service could not be reached or answered badly, `503` it is rate limiting, `504` it was too slow (including a timeout while the answer was being read). The page uses this only
   for drugs in `unrecognised`; the text is reference information and is never turned into a flag or an all-clear.
 - Optional `OPENFDA_API_KEY` raises the limit from 240 requests a minute and 1000 a day per address.
 

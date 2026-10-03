@@ -6,6 +6,8 @@
 
 const MAX_NAME_LENGTH = 60;
 const MAX_SECTION_CHARS = 2000;
+const BOXED_WARNING_MAX_CHARS = 8000; // a boxed warning is the most serious text on a label: it is not shortened below this
+const RESULTS_REQUESTED = 10;
 const NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} .'\-/+]*$/u;
 
 // The sections worth showing a prescriber, in the order they are shown.
@@ -38,12 +40,17 @@ const clean = (text) =>
     .replace(/\s+/g, " ")
     .trim();
 
-function sectionText(value) {
+// The cleaned text of a label field, cut to `limit` characters. `truncated` and `fullLength` let the page say plainly when what
+// it shows is only the start of the section, so a partial list is never mistaken for the whole one.
+function sectionText(value, limit = MAX_SECTION_CHARS) {
   const parts = (Array.isArray(value) ? value : [value]).filter((part) => typeof part === "string");
   const text = clean(parts.join(" "));
   if (!text) return null;
-  return text.length > MAX_SECTION_CHARS ? `${text.slice(0, MAX_SECTION_CHARS - 1)}…` : text;
+  const truncated = text.length > limit;
+  return { text: truncated ? `${text.slice(0, limit - 1)}…` : text, truncated, fullLength: text.length };
 }
+
+const hasText = (value) => sectionText(value) !== null;
 
 const names = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === "string").map((v) => clean(v).slice(0, 80)).slice(0, 5) : []);
 
@@ -54,20 +61,46 @@ const effectiveDate = (value) => (/^\d{8}$/.test(String(value)) ? `${value.slice
 const SET_ID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const labelUrl = (setId) => (SET_ID.test(String(setId)) ? `https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=${setId}` : null);
 
+const sameName = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
+
+function namesMatchExactly(label, name) {
+  const openfda = label.openfda && typeof label.openfda === "object" ? label.openfda : {};
+  return ["generic_name", "brand_name", "substance_name"].some(
+    (field) => Array.isArray(openfda[field]) && openfda[field].some((value) => typeof value === "string" && sameName(value, name)),
+  );
+}
+
+// A phrase search can return a different product that merely contains the name (amoxicillin finds amoxicillin + clavulanate).
+// Prefer a label whose own generic, brand or substance name is the name asked for, and among those one that has the sections a
+// prescriber needs. With no exact match the first result is the closest one, and is marked as such.
+function pickLabel(results, name) {
+  const candidates = Array.isArray(results) ? results.filter((item) => item && typeof item === "object") : [];
+  const exact = candidates.filter((item) => namesMatchExactly(item, name));
+  if (exact.length > 0) {
+    return { label: exact.find((item) => hasText(item.boxed_warning) || hasText(item.drug_interactions)) || exact[0], exactMatch: true };
+  }
+  return { label: candidates[0] || null, exactMatch: false };
+}
+
 /** Turns an openFDA label response into what the page shows. `found` is false when openFDA has no label for the name. */
 function parseLabelResponse(body, name) {
-  const label = Array.isArray(body?.results) ? body.results.find((item) => item && typeof item === "object") : null;
+  const { label, exactMatch } = pickLabel(body?.results, name);
   if (!label) return { drug: name, found: false, sections: [] };
 
   const sections = [];
+  const missingSections = [];
   for (const { key, title, alternatives = [] } of SECTIONS) {
-    const text = [key, ...alternatives].map((field) => sectionText(label[field])).find(Boolean);
-    if (text) sections.push({ key, title, text });
+    const limit = key === "boxed_warning" ? BOXED_WARNING_MAX_CHARS : MAX_SECTION_CHARS;
+    const found = [key, ...alternatives].map((field) => sectionText(label[field], limit)).find(Boolean);
+    if (found) sections.push({ key, title, ...found });
+    else missingSections.push({ key, title });
   }
   const openfda = label.openfda && typeof label.openfda === "object" ? label.openfda : {};
   return {
     drug: name,
     found: true,
+    exactMatch,
+    missingSections,
     genericNames: names(openfda.generic_name),
     brandNames: names(openfda.brand_name),
     effectiveDate: effectiveDate(label.effective_time),
@@ -76,4 +109,4 @@ function parseLabelResponse(body, name) {
   };
 }
 
-module.exports = { normalizeDrugName, buildLabelQuery, parseLabelResponse, MAX_NAME_LENGTH, MAX_SECTION_CHARS, SECTIONS };
+module.exports = { normalizeDrugName, buildLabelQuery, parseLabelResponse, MAX_NAME_LENGTH, MAX_SECTION_CHARS, BOXED_WARNING_MAX_CHARS, RESULTS_REQUESTED, SECTIONS };

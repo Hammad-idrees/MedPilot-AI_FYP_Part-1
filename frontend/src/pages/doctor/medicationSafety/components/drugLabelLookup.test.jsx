@@ -6,6 +6,7 @@ vi.mock("../../../../features/medicationSafety/services/medicationSafetyService"
 
 import { getDrugLabel } from "../../../../features/medicationSafety/services/medicationSafetyService";
 import { DrugLabelLookup } from "./DrugLabelLookup";
+import { labelLookupName } from "./drugLabelName";
 
 const label = (over = {}) => ({
   drug: "ivermectin",
@@ -24,6 +25,22 @@ const label = (over = {}) => ({
 });
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("labelLookupName", () => {
+  test.each([
+    ["ivermectin", "ivermectin"],
+    ["  Mefenamic   acid ", "Mefenamic acid"],
+    ["Paracetamol (500 mg)", "Paracetamol"],
+    ["Amoxicillin 500mg", "Amoxicillin"],
+    ["co-amoxiclav 625 mg", "co-amoxiclav"],
+    ["Paracetamol/Codeine", "Paracetamol/Codeine"],
+    ["Metformin 500 mg (tablet)", "Metformin"],
+  ])("%j is sent as %j", (input, expected) => expect(labelLookupName(input)).toBe(expected));
+
+  test.each([[""], ["a"], ["x".repeat(61)], [null], [undefined], ["a&b"], ["Paracetamol, codeine"], ['x" OR 1=1'], ["(500 mg)"]])("%j is not sendable", (input) =>
+    expect(labelLookupName(input)).toBeNull(),
+  );
+});
 
 describe("FDA label lookup", () => {
   test("nothing is fetched until the doctor asks", () => {
@@ -80,6 +97,81 @@ describe("FDA label lookup", () => {
     finish(label());
     await waitFor(() => expect(screen.queryByRole("button", { name: "Looking up…" })).toBeNull());
     expect(getDrugLabel).toHaveBeenCalledTimes(1);
+  });
+
+  test("a shortened section says so inside its own panel, and a complete one does not", async () => {
+    getDrugLabel.mockResolvedValue(
+      label({
+        sections: [
+          { key: "drug_interactions", title: "Drug interactions", text: "Warfarin: monitor…", truncated: true, fullLength: 6477 },
+          { key: "contraindications", title: "Contraindications", text: "Hypersensitivity.", truncated: false, fullLength: 17 },
+        ],
+      }),
+    );
+    render(<DrugLabelLookup drug="warfarin" />);
+    fireEvent.click(screen.getByRole("button", { name: /Look up/ }));
+    await screen.findByText("Warfarin: monitor…");
+    const notices = screen.getAllByText(/Shortened: open the full label on DailyMed/);
+    expect(notices).toHaveLength(1);
+    expect(notices[0].closest("details")).toHaveTextContent("Drug interactions");
+    expect(screen.getByText("Hypersensitivity.").closest("details")).not.toHaveTextContent(/Shortened/);
+  });
+
+  test("a section the label lacks is shown as 'Not present in this label', not left out", async () => {
+    getDrugLabel.mockResolvedValue(
+      label({
+        sections: [{ key: "drug_interactions", title: "Drug interactions", text: "Warfarin: monitor INR." }],
+        missingSections: [
+          { key: "boxed_warning", title: "Boxed warning" },
+          { key: "contraindications", title: "Contraindications" },
+        ],
+      }),
+    );
+    render(<DrugLabelLookup drug="ivermectin" />);
+    fireEvent.click(screen.getByRole("button", { name: /Look up/ }));
+    await screen.findByText("Warfarin: monitor INR.");
+    const rows = screen.getAllByText(/Not present in this label/);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].parentElement).toHaveTextContent("Boxed warning");
+    expect(rows[1].parentElement).toHaveTextContent("Contraindications");
+  });
+
+  test("a label that is only the closest match says so, and is still reference text with the unchecked wording", async () => {
+    getDrugLabel.mockResolvedValue(label({ exactMatch: false, genericNames: ["AMOXICILLIN AND CLAVULANATE POTASSIUM"], brandNames: [] }));
+    render(<DrugLabelLookup drug="amoxicillin" />);
+    fireEvent.click(screen.getByRole("button", { name: /Look up/ }));
+    expect(await screen.findByText(/No label for exactly this name\. Closest match: AMOXICILLIN AND CLAVULANATE POTASSIUM/)).toBeInTheDocument();
+    expect(screen.getByText(/still unchecked/i)).toBeInTheDocument();
+    expect(screen.getByText(/not a safety check/)).toBeInTheDocument();
+  });
+
+  test("an exact match carries no 'closest match' warning", async () => {
+    getDrugLabel.mockResolvedValue(label({ exactMatch: true }));
+    render(<DrugLabelLookup drug="ivermectin" />);
+    fireEvent.click(screen.getByRole("button", { name: /Look up/ }));
+    await screen.findByText("Warfarin: monitor INR.");
+    expect(screen.queryByText(/Closest match/)).toBeNull();
+  });
+
+  test("says exactly what leaves for the FDA", () => {
+    render(<DrugLabelLookup drug="ivermectin" />);
+    expect(screen.getByText('Sends only the text "ivermectin" to the FDA.')).toBeInTheDocument();
+  });
+
+  test("a trailing strength or bracket is stripped before it is sent, and the doctor sees what will be sent", async () => {
+    getDrugLabel.mockResolvedValue(label());
+    render(<DrugLabelLookup drug="Paracetamol (500 mg)" />);
+    expect(screen.getByText('Sends only the text "Paracetamol" to the FDA.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Look up the FDA label for Paracetamol" }));
+    expect(getDrugLabel).toHaveBeenCalledWith("t", "Paracetamol");
+    await screen.findByText("Warfarin: monitor INR.");
+  });
+
+  test.each([["a&b"], ["x".repeat(61)], ["Paracetamol, codeine"], ["<b>"], [""]])("no button for %j, which the server would refuse", (drug) => {
+    const { container } = render(<DrugLabelLookup drug={drug} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(container).toBeEmptyDOMElement();
+    expect(getDrugLabel).not.toHaveBeenCalled();
   });
 
   test("a label with no usual sections tells the doctor to open the full label", async () => {
