@@ -47,6 +47,28 @@ function EditableCell({ value, editing, onChange }) {
 
 const FIELDS = ["testName", "value", "unit", "referenceRange"];
 
+// A unit that was not read from the report as printed has to be seen by the person verifying the row.
+function UnitCell({ row }) {
+  if (row.unitSource === "catalogue") {
+    return (
+      <span>
+        {row.unit}
+        <span data-testid="unit-from-catalogue" className="mt-0.5 block text-[10px] font-semibold text-amber-700">
+          Printed unit unreadable{row.printedUnit ? ` ("${row.printedUnit}")` : ""}: the usual unit for this test is shown. Confirm it against the report.
+        </span>
+      </span>
+    );
+  }
+  if (row.unitRecognised === false && !row.unit) {
+    return (
+      <span data-testid="unit-missing" className="text-[11px] font-semibold text-amber-700">
+        Unit not read: check the report
+      </span>
+    );
+  }
+  return row.unit || "—";
+}
+
 export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, editMode }) {
   const [editingCell, setEditingCell] = useState(null);
 
@@ -138,8 +160,11 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                           </span>
                         ) : field === "value" ? (
                           <span className={`font-semibold ${isAbnormal ? "text-red-700" : "text-slate-700"}`}>
+                            {row.qualifier ? `${row.qualifier} ` : ""}
                             {row.value}
                           </span>
+                        ) : field === "unit" ? (
+                          <UnitCell row={row} />
                         ) : (
                           row[field] || "—"
                         )}

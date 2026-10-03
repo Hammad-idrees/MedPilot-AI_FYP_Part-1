@@ -102,8 +102,15 @@ export function ReceptionistOcrPage() {
     });
   }, []);
 
+  // Editing a value or a unit makes what the scanner read about it (a < or > sign, a catalogue stand-in) stale
+  const STALE_AFTER_EDIT = {
+    value: { qualifier: null },
+    unit: { unitSource: null, printedUnit: "", unitRecognised: true },
+  };
   const updateRow = (itemId, rowIdx, field, val) =>
-    updateRows(itemId, (rows) => rows.map((r, i) => (i === rowIdx ? { ...r, [field]: val } : r)));
+    updateRows(itemId, (rows) =>
+      rows.map((r, i) => (i === rowIdx ? { ...r, [field]: val, ...(STALE_AFTER_EDIT[field] ?? {}) } : r)),
+    );
 
   const deleteRow = (itemId, rowIdx) =>
     updateRows(itemId, (rows) => rows.filter((_, i) => i !== rowIdx));
@@ -128,12 +135,13 @@ export function ReceptionistOcrPage() {
       const { report, clinical } = await verifyLabReport(token, selectedResult.reportId, {
         patientId: linkedPatient.id,
         metadata: selectedResult.metadata,
-        rows: rows.map(({ testName, value, unit, referenceRange, confidence }) => ({
+        rows: rows.map(({ testName, value, unit, referenceRange, confidence, qualifier }) => ({
           testName,
           value,
           unit: unit || "",
           referenceRange: referenceRange || "",
           confidence,
+          qualifier: qualifier || null,
         })),
       });
       // Server re-evaluates flags against the (possibly edited) values and ranges.

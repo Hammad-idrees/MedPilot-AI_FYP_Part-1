@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useAdminUsers } from "../../../features/adminUsers/hooks/useAdminUsers";
 import { useAdminUserUpdate } from "../../../features/adminUsers/hooks/useAdminUserMutations";
 import { MANAGED_ROLES, roleLabel } from "../../../features/adminUsers/roles";
+import { roleMeta } from "../../../features/adminUsers/roleMeta";
 
 // ── tiny shared primitives ────────────────────────────────────────────────────
 
@@ -143,33 +144,6 @@ const IconSave = I(
   </>,
 );
 
-const ROLE_META = {
-  DOCTOR: {
-    grad: "from-[#1E40AF] to-[#2563EB]",
-    badge: "bg-blue-50 text-blue-700 ring-blue-100",
-    label: "Doctor",
-  },
-  RECEPTIONIST: {
-    grad: "from-[#0369a1] to-[#0EA5E9]",
-    badge: "bg-sky-50  text-sky-700  ring-sky-100",
-    label: "Receptionist",
-  },
-  LAB_ADMIN: {
-    grad: "from-[#0f766e] to-[#14b8a6]",
-    badge: "bg-teal-50 text-teal-700 ring-teal-100",
-    label: "Lab admin",
-  },
-  RESEARCHER: {
-    grad: "from-[#6d28d9] to-[#8b5cf6]",
-    badge: "bg-violet-50 text-violet-700 ring-violet-100",
-    label: "Researcher",
-  },
-  STUDENT: {
-    grad: "from-[#b45309] to-[#f59e0b]",
-    badge: "bg-amber-50 text-amber-700 ring-amber-100",
-    label: "Student",
-  },
-};
 
 // ── main page ─────────────────────────────────────────────────────────────────
 export function AdminEditUserPage() {
@@ -204,7 +178,7 @@ export function AdminEditUserPage() {
   }, [users, search]);
 
   const selectedUser = byId.get(String(selectedUserId)) || null;
-  const meta = ROLE_META[selectedUser?.role] || ROLE_META.DOCTOR;
+  const meta = roleMeta(selectedUser?.role);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -349,7 +323,7 @@ export function AdminEditUserPage() {
                 </p>
               )}
               {filteredUsers.slice(0, 200).map((u) => {
-                const m = ROLE_META[u.role] || ROLE_META.DOCTOR;
+                const m = roleMeta(u.role);
                 const active = String(u.id) === String(selectedUserId);
                 return (
                   <button
