@@ -35,6 +35,9 @@ test.describe("chest X-ray analysis", () => {
     await expect(page.getByText("Heatmap view")).toBeVisible();
     await page.getByRole("button", { name: /Original/ }).click();
 
+    // the classifier's scores are not probabilities: the page says so, so a score near 50% is not read as a coin flip
+    await expect(page.getByTestId("xray-score-note")).toContainText("not probabilities");
+
     // what the map explains, and that it is a research aid
     await expect(page.getByText(/The heat map explains the finding/)).toBeVisible();
     await expect(page.getByText(/research|not a diagnosis|clinical judgement|clinical judgment/i).first()).toBeVisible();

@@ -149,8 +149,10 @@ test.describe("research and learning roles", () => {
 
     for (const name of PATIENT_NAMES) expect(raw).not.toContain(name);
     expect(raw).not.toContain("Demo Patient");
-    expect(raw).not.toMatch(/\d{5}-?\d{7}-?\d/); // a CNIC
-    expect(raw).not.toMatch(/\b03\d{9}\b|\+92\s?\d{3}/); // a phone number
+    // the hashed subject ids are random hex and can contain any run of digits: look for identifiers in everything else
+    const withoutSubjectIds = raw.replace(/"subjectId":\s*"[0-9a-f]+"/g, '"subjectId": ""');
+    expect(withoutSubjectIds).not.toMatch(/\d{5}-?\d{7}-?\d/); // a CNIC
+    expect(withoutSubjectIds).not.toMatch(/\b03\d{9}\b|\+92\s?\d{3}/); // a phone number
     expect(raw).not.toMatch(/"(fullName|name|cnic|phoneNumber|phone|email|address)"\s*:/i);
   });
 

@@ -68,7 +68,7 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 - **Found this session (important):** the risk service **answered 500 to every request** in the container. xgboost 3.x defaults `enable_categorical` to True and shap 0.52 refuses to
   explain such a model; the unpinned requirements pulled both in. The page degraded as designed ("Guideline results only") so nobody was told a wrong number, but no one could be scored.
   Fixed: categorical support is off in training and when a model loads (all inputs are numeric); a unit test builds the failing state.
-- **Measured:** 0.37 s for an assessment in the browser; p95 0.36 s with 50 concurrent sessions.
+- **Measured:** 0.37 s for one assessment in the browser; **p50 0.56 s, p95 1.06 s, max 1.5 s over 500 assessments from 50 concurrent sessions, none refused by a limiter** (an earlier figure of p95 0.36 s was wrong: most of those requests were refused instantly by the per-patient throttle and the AI rate limit and were counted as fast successes; the load script now counts refusals apart and fails above 5%).
 
 ### Module 5: medication safety, UC-10/11
 - Server-side interaction, allergy, contraindication and duplicate checks; renal and hepatic dosing; daily-maximum checks; a save gate that needs a written reason for critical flags; prescription PDF.
@@ -103,26 +103,26 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 
 | Suite | Result |
 |---|---|
-| Backend (Jest + Supertest, real Postgres, `--runInBand --coverage`) | **1227 pass, 52 suites**; coverage 92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines (CI thresholds 85/75/88/85) |
-| Frontend (Vitest) | **247 pass, 22 files**; ESLint 0 problems |
+| Backend (Jest + Supertest, real Postgres, `--runInBand --coverage`) | **1300 pass, 54 suites** (coverage 92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines was measured at 1227 tests and not re-measured; CI thresholds 85/75/88/85) |
+| Frontend (Vitest) | **291 pass, 24 files**; ESLint 0 problems |
 | Risk engine (pytest; trains models into a temp folder) | **91 pass** |
-| OCR service (pytest, engine stubbed) | **12 pass** |
+| OCR service (pytest, engine stubbed) | **104 pass** (12 before the review fixes) |
 | X-ray service (pytest, includes the real network) | **59 pass, 1 skipped** |
-| Browser tests (Playwright, real stack, reseeded from clean) | **87 pass, 0 fail** in 3.6 min (desktop and tablet projects, after `seedDemo --reset`, a backend restart and cleared sessions): auth 11, doctor workflow 13, medication safety 7, receptionist 6 (real OCR), risk assessment 6, X-ray 7, roles and administration 7, accessibility 15, responsive 15 |
+| Browser tests (Playwright, real stack, reseeded from clean) | **88 pass, 0 fail** in 3.8 min (desktop and tablet projects, rebuilt containers, after `seedDemo --reset`, a backend restart and cleared sessions): auth 11, doctor workflow 13, medication safety 8, receptionist 6 (real OCR), risk assessment 6, X-ray 7, roles and administration 7, accessibility 15, responsive 15 |
 | Load (50 concurrent doctor sessions, 10 rounds) | see below |
 
 **Response times against the report's budgets** (this machine: 12 cores, Docker VM about 7.5 GB; run with no other heavy job):
 
 | Requirement | Budget | Measured |
 |---|---|---|
-| Risk assessment | under 5 s | p50 0.21 s, p95 0.36 s with 50 concurrent sessions |
-| Medication safety check | under 5 s (differential diagnosis class) | p95 0.43 s with 50 concurrent sessions |
-| Alerts | under 2 s | p95 0.37 s |
-| Patient list | under 2 s | p95 0.32 s |
+| Risk assessment | under 5 s | p50 0.56 s, p95 1.06 s, max 1.5 s: 500 assessments, 50 concurrent sessions, 0 refused (run with `AI_RATE_LIMIT=100000 RISK_ASSESS_MIN_INTERVAL_MS=0`) |
+| Medication safety check | under 5 s (differential diagnosis class) | p95 0.58 s with 50 concurrent sessions |
+| Alerts | under 2 s | p95 0.50 s |
+| Patient list | under 2 s | p95 0.52 s |
 | X-ray analysis | under 15 s | about 3.4 s worst case (blank map, three Grad-CAM passes) after the thread fix; 27 s before it |
-| OCR | under 10 s | 6 to 11 s: borderline |
-| 50 concurrent sessions | no errors | 50 sessions, 2500 requests, **0 errors** |
-| Sign-in burst | not in the report | 50 simultaneous sign-ins: p50 3.0 s, p95 5.2 s (password hashing); a design note, not a requirement |
+| OCR | under 10 s | 6.6 to 7.7 s for a full-page scan (3 runs, no other load; earlier runs 6 to 11 s); about 4 GB resident: within budget here, still sensitive to the machine |
+| 50 concurrent sessions | no errors | 50 sessions, 2550 requests, **0 errors** |
+| Sign-in burst | not in the report | 50 simultaneous sign-ins: p50 3.4 s, p95 5.9 s (password hashing); a design note, not a requirement |
 
 Not measured: the external differential-diagnosis model (not configured in this stack), and any run on the real clinic hardware.
 

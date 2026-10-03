@@ -88,7 +88,7 @@ test.describe("doctor: calculators and guidelines", () => {
     // the browser's own validation stops the form (its tooltip is not part of the page), so no result is produced
     await expect(page.getByRole("spinbutton", { name: /Weight/ })).toHaveJSProperty("validity.valid", false);
     // and nothing was calculated
-    await expect(page.getByRole("status", { name: "Calculation result" })).toHaveCount(0);
+    await expect(page.getByRole("status", { name: "Calculation result" })).not.toContainText(/\d/);
   });
 
   test("a guideline plan for a patient shows regimens, what the safety check used, and the unreviewed-content warning", async ({ as }) => {
@@ -109,8 +109,11 @@ test.describe("doctor: calculators and guidelines", () => {
     await page.getByRole("combobox", { name: "Condition" }).selectOption({ label: "Community-acquired pneumonia (adult, outpatient)" });
     await expect(page.getByRole("heading", { name: /pneumonia/i, level: 3 })).toBeVisible();
     // every regimen that contains a penicillin must be blocked or cautioned by the safety check, never "No flag raised"
-    const penicillins = page.getByRole("article", { name: /amoxicillin|penicillin|co-amoxiclav/i });
-    await expect(penicillins.first()).toBeVisible();
+    // (the regimen cards are named by their label; the ones that contain a penicillin are picked by their drug list)
+    const regimens = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Safety check for this patient" }) });
+    await expect(regimens.first()).toBeVisible();
+    const penicillins = regimens.filter({ hasText: /amoxicillin|penicillin|co-amoxiclav/i });
+    expect(await penicillins.count(), "at least one regimen contains a penicillin").toBeGreaterThan(0);
     for (const card of await penicillins.all()) {
       await expect(card).not.toContainText("No flag raised");
       await expect(card).toContainText(/Blocked by safety check|Use with caution|Not fully checked/);

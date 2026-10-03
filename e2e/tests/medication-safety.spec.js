@@ -84,6 +84,15 @@ test.describe("medication safety", () => {
     await expect(page.getByText("No drug–drug interactions detected")).toHaveCount(0);
   });
 
+  test("a drug the rules know only partly (methotrexate has no dose range) is not called safe either, and its dose is named as unchecked", async ({ as }) => {
+    const page = await as("doctor");
+    await startPrescription(page, "Usman Tariq", "Methotrexate", "10mg");
+    await page.getByRole("button", { name: "Run Safety Check" }).click();
+    await expect(page.getByTestId("dose-unchecked")).toContainText("Methotrexate");
+    await expect(page.getByText("No Safety Issues Found")).toHaveCount(0);
+    await expect(page.getByText(/appears safe/)).toHaveCount(0);
+  });
+
   test("a drug the knowledge base does not know raises no flag, and the page does not call that safe", async ({ as }) => {
     const page = await as("doctor");
     await startPrescription(page, "Usman Tariq", "Zzzfakedrugol", "10mg");
