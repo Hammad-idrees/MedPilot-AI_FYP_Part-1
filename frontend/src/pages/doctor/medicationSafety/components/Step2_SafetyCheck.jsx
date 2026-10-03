@@ -1,4 +1,5 @@
 import { DrugLabelLookup } from "./DrugLabelLookup";
+import { labelLookupName } from "./drugLabelName";
 import { useEffect, useState } from "react";
 import { SEVERITY_META } from "./constants";
 
@@ -178,8 +179,13 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
   const { summary } = results;
   // drugs no check could look at: "no flags" for them is not "safe"
   const unrecognised = Array.isArray(summary.unrecognised) ? summary.unrecognised : Array.isArray(results.unrecognised) ? results.unrecognised : [];
+  const unrecognisedExisting = Array.isArray(summary.unrecognisedExisting) ? summary.unrecognisedExisting : [];
+  const doseUnchecked = Array.isArray(summary.doseUnchecked) ? summary.doseUnchecked : [];
+  const interactionUnchecked = Array.isArray(summary.interactionUnchecked) ? summary.interactionUnchecked : [];
   const notChecked = unrecognised.length > 0;
-  const needsReview = summary.total > 0 || notChecked;
+  // Only the server's own "safe" counts as an all-clear: anything it could not check keeps the page from saying so
+  const partlyChecked = summary.safe !== true;
+  const needsReview = summary.total > 0 || partlyChecked;
 
   return (
     <div className="space-y-5">
@@ -216,7 +222,7 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
               ? `${summary.critical} Critical Flag${summary.critical > 1 ? "s" : ""} — Review Required`
               : summary.total > 0
               ? `${summary.total} Warning${summary.total > 1 ? "s" : ""} — Review Recommended`
-              : notChecked
+              : partlyChecked
               ? "Not Fully Checked"
               : "No Safety Issues Found"}
           </p>
@@ -227,8 +233,8 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
               ? "All critical flags must be acknowledged with a clinical reason before proceeding."
               : summary.total > 0
               ? "Review the warnings below and acknowledge if clinically appropriate."
-              : notChecked
-              ? "Some drugs are not in the safety knowledge base, so no check was possible for them. No flag for them does not mean they are safe."
+              : partlyChecked
+              ? "Some checks could not be made for some of these drugs (listed below). No flag for them does not mean they are safe."
               : "The prescription appears safe based on available data."}
           </p>
         </div>
@@ -263,7 +269,29 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
           interaction, allergy, contraindication or dose check was possible. Check {unrecognised.length === 1 ? "it" : "them"} in another reference before prescribing.
         </p>
       )}
-      {notChecked && (
+      {unrecognisedExisting.length > 0 && (
+        <p role="note" data-testid="unrecognised-existing" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          Current medicines not checked: {unrecognisedExisting.join(", ")}. They are not in the safety knowledge base, so any interaction with the new
+          prescription could not be found. Check them in another reference.
+        </p>
+      )}
+      {doseUnchecked.length > 0 && (
+        <p role="note" data-testid="dose-unchecked" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          Dose not checked: {doseUnchecked.map((entry) => `${entry.drug} (${entry.reason})`).join("; ")}. Check the dose in another reference before prescribing.
+        </p>
+      )}
+      {interactionUnchecked.length > 0 && (
+        <p role="note" data-testid="interaction-unchecked" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          Interactions not checked for: {[...new Set(interactionUnchecked.map((entry) => entry.drug))].join(", ")}. The safety rules have no interaction
+          entries for {interactionUnchecked.length === 1 ? "this drug" : "these drugs"}, so no flag between them and the other medicines does not mean there is none.
+        </p>
+      )}
+      {partlyChecked && summary.total === 0 && !notChecked && unrecognisedExisting.length + doseUnchecked.length + interactionUnchecked.length === 0 && (
+        <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          The server could not confirm that every check was made for this prescription.
+        </p>
+      )}
+      {notChecked && unrecognised.some((name) => labelLookupName(name)) && (
         <div className="space-y-2" data-testid="label-lookups">
           {unrecognised.map((name) => (
             <DrugLabelLookup key={name} drug={name} />

@@ -123,7 +123,7 @@ describe("dosing", () => {
 
   test("topical and inhaled drugs skip every dose check, and unrelated routes that merely contain the letters do not", () => {
     const gel = { drugName: "Diclofenac", dose: "1 g", route: "Topical", frequency: "Four times daily" };
-    expect(dose([gel], { crcl: 20 })).toEqual({ rows: [], flags: [] });
+    expect(dose([gel], { crcl: 20 })).toEqual({ rows: [], flags: [], unchecked: [] });
     const clear = { drugName: "Amoxicillin", dose: "2 g", route: "Clear liquid by mouth", frequency: "Three times daily" };
     expect(dose([clear]).flags.length).toBeGreaterThan(0); // "clear" is not an ear route
     expect(dose([{ ...gel, route: "Oral", dose: "100 mg" }]).rows).toHaveLength(1);
@@ -131,7 +131,7 @@ describe("dosing", () => {
 
   test("an inhaled or topical dose is not compared with the oral reference range", () => {
     const inhaled = { drugName: "Salbutamol", dose: "100 mcg", route: "Inhaled", frequency: "As needed (PRN)" };
-    expect(dose([inhaled])).toEqual({ rows: [], flags: [] });
+    expect(dose([inhaled])).toEqual({ rows: [], flags: [], unchecked: [] });
     // the same drug by mouth is still checked
     expect(dose([{ ...inhaled, route: "Oral", dose: "100 mcg" }]).rows).toHaveLength(1);
   });
@@ -279,8 +279,12 @@ describe("duplicate therapy", () => {
 
 describe("runSafetyCheck", () => {
   test("a clean prescription is safe", () => {
-    const result = runSafetyCheck({ prescription: [rx("Paracetamol", "500 mg")], patient: { allergies: "", chronicDiseases: "" } });
-    expect(result.summary).toEqual({ total: 0, critical: 0, warning: 0, info: 0, unrecognised: [], safe: true });
+    const result = runSafetyCheck({ prescription: [{ ...rx("Paracetamol", "500 mg"), frequency: "Twice daily" }], patient: { allergies: "", chronicDiseases: "" } });
+    expect(result.summary).toEqual({
+      total: 0, critical: 0, warning: 0, info: 0,
+      unrecognised: [], unrecognisedExisting: [], doseUnchecked: [], interactionUnchecked: [],
+      safe: true,
+    });
   });
 
   test("counts flags by severity and lists the most severe first", () => {

@@ -370,25 +370,41 @@ function drawSafetySection(doc, review) {
   const { summary, flags = [] } = review;
   doc.moveDown(1);
   put(doc, "Safety review", MARGIN, doc.y, { bold: true, size: 11, color: "#0f172a" });
-  const unrecognised = Array.isArray(summary.unrecognised) ? summary.unrecognised.filter((name) => typeof name === "string") : [];
+  const names = (list) => (Array.isArray(list) ? list : []);
+  const unrecognised = names(summary.unrecognised).filter((name) => typeof name === "string");
+  const unrecognisedExisting = names(summary.unrecognisedExisting).filter((name) => typeof name === "string");
+  const named = (list) => names(list).filter((entry) => entry && typeof entry.drug === "string");
+  const doseUnchecked = named(summary.doseUnchecked);
+  const interactionUnchecked = named(summary.interactionUnchecked);
+  // Only an explicit "safe: true" is an all-clear: a review saved before these fields existed, or with anything unchecked, never is
+  const allChecked = summary.safe === true;
   put(
     doc,
     summary.total === 0
-      ? unrecognised.length > 0
-        ? "No flags were raised for the drugs the safety knowledge base covers."
-        : "No interaction, allergy, contraindication, duplication or dosing flags were raised."
+      ? allChecked
+        ? "No interaction, allergy, contraindication, duplication or dosing flags were raised."
+        : "No flags were raised, but not every check could be made (see below)."
       : `${summary.critical} critical, ${summary.warning} warning, ${summary.info} informational flag(s) were raised.`,
     MARGIN,
     doc.y,
     { size: 9, color: "#334155" },
   );
+  // not "safe": these checks were not made
+  const notChecked = (text) => put(doc, text, MARGIN, doc.y, { size: 9, color: "#b45309", width: doc.page.width - MARGIN * 2 });
   if (unrecognised.length > 0) {
-    // not "safe": these drugs were not checked at all
-    put(doc, `Not checked (not in the safety knowledge base): ${unrecognised.join(", ")}. No interaction, allergy, contraindication or dose check was possible for them.`, MARGIN, doc.y, {
-      size: 9,
-      color: "#b45309",
-      width: doc.page.width - MARGIN * 2,
-    });
+    notChecked(`Not checked (not in the safety knowledge base): ${unrecognised.join(", ")}. No interaction, allergy, contraindication or dose check was possible for them.`);
+  }
+  if (unrecognisedExisting.length > 0) {
+    notChecked(`Current medicines not checked (not in the safety knowledge base): ${unrecognisedExisting.join(", ")}. Interactions with them could not be found.`);
+  }
+  if (doseUnchecked.length > 0) {
+    notChecked(`Dose not checked: ${doseUnchecked.map((entry) => `${entry.drug} (${entry.reason})`).join("; ")}.`);
+  }
+  if (interactionUnchecked.length > 0) {
+    notChecked(`Interactions not checked for: ${[...new Set(interactionUnchecked.map((entry) => entry.drug))].join(", ")} (no interaction rules for them).`);
+  }
+  if (!allChecked && summary.total === 0 && unrecognised.length + unrecognisedExisting.length + doseUnchecked.length + interactionUnchecked.length === 0) {
+    notChecked("This review does not record that every check was made.");
   }
 
   flags

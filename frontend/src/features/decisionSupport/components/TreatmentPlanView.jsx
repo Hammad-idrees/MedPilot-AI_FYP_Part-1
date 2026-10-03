@@ -3,8 +3,30 @@ import { ReviewBanner } from "./ReviewBanner";
 const STATUS = {
   blocked: { label: "Blocked by safety check", chip: "bg-rose-700 text-white", edge: "border-rose-300" },
   caution: { label: "Use with caution", chip: "bg-amber-700 text-white", edge: "border-amber-300" },
+  unchecked: { label: "Not fully checked", chip: "bg-slate-700 text-white", edge: "border-amber-300" },
   clear: { label: "No flag raised", chip: "bg-emerald-600 text-white", edge: "border-slate-200" },
 };
+
+// What the safety check could not look at: shown whatever else it found, so "no flag" is never read as "checked".
+function NotChecked({ summary }) {
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const unrecognised = list(summary?.unrecognised);
+  const existing = list(summary?.unrecognisedExisting);
+  const dose = list(summary?.doseUnchecked);
+  const interactions = [...new Set(list(summary?.interactionUnchecked).map((entry) => entry.drug))];
+  if (unrecognised.length + existing.length + dose.length + interactions.length === 0) return null;
+  return (
+    <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">
+      <p className="font-bold">Not checked</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4">
+        {unrecognised.length > 0 && <li>Not in the safety knowledge base, so no check was made: {unrecognised.join(", ")}</li>}
+        {existing.length > 0 && <li>Current medicines not in the knowledge base: {existing.join(", ")}</li>}
+        {dose.length > 0 && <li>Dose not checked: {dose.map((entry) => `${entry.drug} (${entry.reason})`).join("; ")}</li>}
+        {interactions.length > 0 && <li>No interaction rules for: {interactions.join(", ")}</li>}
+      </ul>
+    </div>
+  );
+}
 
 const SEVERITY_TEXT = { critical: "text-rose-700", warning: "text-amber-700", info: "text-slate-600" };
 const LINE_LABEL = { first: "First line", alternative: "Alternative", "add-on": "Add-on" };
@@ -59,11 +81,15 @@ function Regimen({ regimen }) {
             ))}
           </ul>
         </div>
-      ) : (
+      ) : null}
+
+      <NotChecked summary={regimen.safety?.summary} />
+
+      {flags.length === 0 && regimen.status !== "unchecked" ? (
         <p className="mt-3 text-xs text-slate-500">
           The safety check raised no flag for this patient. That means nothing known to be wrong, not that it is proven safe.
         </p>
-      )}
+      ) : null}
 
       <Bullets title="Cautions" items={regimen.cautions} />
     </article>

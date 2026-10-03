@@ -155,7 +155,7 @@ async function treatmentPlan(doctorId, patientId, { conditionId, diagnosis, isPr
       when: regimen.when,
       drugs: regimen.drugs,
       cautions: regimen.cautions,
-      status: regimenStatus(flags),
+      status: regimenStatus(flags, results[i].summary),
       safety: { summary: results[i].summary, flags },
     };
   });

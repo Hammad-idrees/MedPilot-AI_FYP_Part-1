@@ -217,7 +217,9 @@ describeDb("decision support: calculators, treatment plans, lab interpretation (
       ).id;
       await labs(fresh, [{ testCode: "CREAT", value: 0.9 }]);
       const { plan: p } = (await plan({ conditionId: "type2-diabetes" }, fresh)).body;
-      expect(p.regimens.map((r) => r.status)).toEqual(["clear", "clear", "clear"]);
+      // empagliflozin is not in the safety knowledge base: it is "unchecked", never "clear"
+      expect(p.regimens.map((r) => r.status)).toEqual(["clear", "unchecked", "clear"]);
+      expect(p.regimens[1].safety.summary.unrecognised).toEqual(["empagliflozin"]);
       expect(p.regimens[0].drugs[0]).toMatchObject({ drugName: "Metformin", dose: "500 mg" });
       expect(p.guideline.relatedCalculators).toContain("egfr");
     });

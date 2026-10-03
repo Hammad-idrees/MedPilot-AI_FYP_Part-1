@@ -135,7 +135,7 @@ describeDb("medication safety (integration)", () => {
     });
 
     test("a clean prescription is safe", async () => {
-      const res = await check({ prescription: [{ drugName: "Paracetamol", dose: "500 mg", frequency: "Every 8h" }] });
+      const res = await check({ prescription: [{ drugName: "Atorvastatin", dose: "20 mg", frequency: "Once daily" }] });
       expect(res.body.result.summary.safe).toBe(true);
     });
 
@@ -197,7 +197,7 @@ describeDb("medication safety (integration)", () => {
     });
 
     test("a clean prescription saves without any override", async () => {
-      const res = await save({ drugs: [{ drugName: "Paracetamol", dose: "500 mg", frequency: "Every 8h" }] });
+      const res = await save({ drugs: [{ drugName: "Atorvastatin", dose: "20 mg", frequency: "Once daily" }] });
       expect(res.status).toBe(201);
       expect(JSON.parse(res.body.record.safetyReview).summary.safe).toBe(true);
     });

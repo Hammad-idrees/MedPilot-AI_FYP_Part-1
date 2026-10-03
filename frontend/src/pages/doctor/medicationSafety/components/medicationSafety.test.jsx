@@ -259,6 +259,33 @@ describe("Step 2: drugs the knowledge base does not know", () => {
     expect(screen.queryByTestId("unrecognised-drugs")).toBeNull();
   });
 
+  test("a dose that was not checked, an interaction that was not checked and an unknown current medicine are named, and the page is not green", () => {
+    const base = makeResult();
+    show({
+      ...base,
+      summary: {
+        ...base.summary,
+        safe: false,
+        unrecognised: [],
+        unrecognisedExisting: ["xyzcurrent"],
+        doseUnchecked: [{ drug: "Methotrexate", reason: "no reference dose range for this drug" }],
+        interactionUnchecked: [{ drug: "Rivaroxaban" }],
+      },
+    });
+    expect(screen.getByText("Not Fully Checked")).toBeInTheDocument();
+    expect(screen.queryByText("No Safety Issues Found")).toBeNull();
+    expect(screen.getByTestId("dose-unchecked")).toHaveTextContent("Dose not checked: Methotrexate (no reference dose range for this drug)");
+    expect(screen.getByTestId("interaction-unchecked")).toHaveTextContent("Interactions not checked for: Rivaroxaban");
+    expect(screen.getByTestId("unrecognised-existing")).toHaveTextContent("xyzcurrent");
+  });
+
+  test("a result the server did not confirm as safe is never shown as all clear, even with nothing listed", () => {
+    const base = makeResult();
+    show({ ...base, summary: { ...base.summary, safe: false, unrecognised: [] } });
+    expect(screen.getByText("Not Fully Checked")).toBeInTheDocument();
+    expect(screen.getByText(/could not confirm that every check was made/)).toBeInTheDocument();
+  });
+
   test("an unknown drug next to a critical flag keeps the critical banner and still lists the unchecked drug", () => {
     show(withUnrecognised(["zzzfakedrugol"], { interactions: [critical] }));
     expect(screen.getByText(/1 Critical Flag/)).toBeInTheDocument();

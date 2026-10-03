@@ -388,22 +388,41 @@ describe("prescription safety section", () => {
   const clean = { total: 0, critical: 0, warning: 0, info: 0 };
 
   test("a prescription of known drugs with no flags says so plainly", async () => {
-    const pdf = await draw({ summary: { ...clean, unrecognised: [] }, flags: [] });
+    const pdf = await draw({ summary: { ...clean, unrecognised: [], safe: true }, flags: [] });
     expect(pdf).toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
     expect(pdf).not.toContain("Not checked");
   });
 
   test("a drug that was not in the knowledge base is listed as not checked, and the page does not claim a clean check", async () => {
     const pdf = await draw({ summary: { ...clean, unrecognised: ["zzzfakedrugol"] }, flags: [] });
-    expect(pdf).toContain("No flags were raised for the drugs the safety knowledge base covers.");
+    expect(pdf).toContain("No flags were raised, but not every check could be made (see below).");
     expect(pdf).toContain("Not checked (not in the safety knowledge base):");
     expect(pdf).toContain("zzzfakedrugol");
     expect(pdf).not.toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
   });
 
-  test("a record saved before this field existed prints as before", async () => {
+  test("a record saved before the coverage fields existed no longer claims a clean check it never recorded", async () => {
     const pdf = await draw({ summary: clean, flags: [] });
-    expect(pdf).toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
+    expect(pdf).not.toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
+    expect(pdf).toContain("This review does not record that every check was made.");
+  });
+
+  test("a dose that was not checked, an interaction that was not checked and an unknown current medicine are each named", async () => {
+    const pdf = await draw({
+      summary: {
+        ...clean,
+        safe: false,
+        unrecognisedExisting: ["xyzcurrent"],
+        doseUnchecked: [{ drug: "Methotrexate", reason: "no reference dose range for this drug" }],
+        interactionUnchecked: [{ drug: "Rivaroxaban" }],
+      },
+      flags: [],
+    });
+    expect(pdf).toContain("Dose not checked: Methotrexate (no reference dose range for this drug).");
+    expect(pdf).toContain("Interactions not checked for: Rivaroxaban");
+    expect(pdf).toContain("Current medicines not checked");
+    expect(pdf).toContain("xyzcurrent");
+    expect(pdf).not.toContain("No interaction, allergy, contraindication, duplication or dosing flags were raised.");
   });
 
   test("a damaged unrecognised list cannot break the document", async () => {

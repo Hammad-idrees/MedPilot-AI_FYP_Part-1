@@ -14,6 +14,11 @@ const ALIASES = {
   calpol: "paracetamol",
   acetaminophen: "paracetamol",
   augmentin: "co amoxiclav",
+  hctz: "hydrochlorothiazide",
+  xarelto: "rivaroxaban",
+  eliquis: "apixaban",
+  pradaxa: "dabigatran",
+  septrin: "co trimoxazole",
   risek: "omeprazole",
   coumadin: "warfarin",
   glucophage: "metformin",
@@ -38,15 +43,37 @@ const ALIASES = {
   trimoxazole: "trimoxazole trimethoprim sulfamethoxazole",
 };
 
-const tokenize = (text) =>
+// What a drug's label shows is the alias expanded once (a brand becomes its generic name). Matching goes further, so that a
+// brand of a brand ("bactrim" is "co trimoxazole", which is trimethoprim plus sulfamethoxazole) and a combination product meet
+// the rules of every ingredient, without those extra words ending up in the label shown to the doctor or in flag ids.
+const INGREDIENTS = {
+  // co-amoxiclav is amoxicillin plus clavulanic acid
+  amoxiclav: ["amoxicillin"],
+};
+
+const normalise = (text) =>
   String(text || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(" ")
-    .filter(Boolean)
-    .flatMap((token) => (Object.hasOwn(ALIASES, token) ? ALIASES[token].split(" ") : [token]));
+    .filter(Boolean);
 
+const expandOnce = (token) => (Object.hasOwn(ALIASES, token) ? ALIASES[token].split(" ") : [token]);
+
+// Expands until nothing changes; a key is expanded once per chain, so a value that repeats its own key cannot loop.
+function expandDeep(token, seen = new Set()) {
+  const pieces = Object.hasOwn(ALIASES, token) && !seen.has(token) ? ALIASES[token].split(" ") : [token];
+  const next = new Set(seen).add(token);
+  const expanded = pieces.flatMap((piece) => (piece === token ? [piece] : expandDeep(piece, next)));
+  return [...new Set(expanded.flatMap((piece) => [piece, ...(INGREDIENTS[piece] ?? [])]))];
+}
+
+// Tokens used for matching.
+const tokenize = (text) => normalise(text).flatMap((token) => expandDeep(token));
+
+// Tokens used for the label: one level of aliasing only.
+const labelTokens = (text) => normalise(text).flatMap(expandOnce);
 // "nsaids" in a record should match the class "nsaid"; only the haystack side may be plural.
 const sameWord = (haystackWord, needleWord) =>
   haystackWord === needleWord ||
@@ -82,6 +109,6 @@ function mentionsAffirmatively(haystackText, needleText) {
 }
 
 // Normalised drug label used as the identity of a drug in flags and de-duplication.
-const drugLabel = (drug) => tokenize(drug?.drugName || drug?.name || "").join(" ");
+const drugLabel = (drug) => labelTokens(drug?.drugName || drug?.name || "").join(" ");
 
 module.exports = { tokenize, containsPhrase, mentionsAffirmatively, drugLabel };

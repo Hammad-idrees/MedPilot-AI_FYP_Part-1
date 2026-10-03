@@ -100,6 +100,27 @@ describe("TreatmentPlanView", () => {
     expect(text).toMatch(/No kidney function on record/);
   });
 
+  test("a regimen with nothing flagged but something unchecked is not shown as clear, and names what was not checked", () => {
+    const unchecked = regimen({
+      status: "unchecked",
+      safety: {
+        summary: {
+          safe: false,
+          unrecognised: ["ondansetron"],
+          doseUnchecked: [{ drug: "Clindamycin", reason: "no reference dose range for this drug" }],
+          interactionUnchecked: [{ drug: "Clindamycin" }],
+        },
+        flags: [],
+      },
+    });
+    render(<TreatmentPlanView plan={plan({ regimens: [unchecked] })} />);
+    const card = screen.getByRole("article", { name: /Amoxicillin: Not fully checked/ });
+    expect(within(card).queryByText("No flag raised")).toBeNull();
+    expect(card).toHaveTextContent("ondansetron");
+    expect(card).toHaveTextContent("Clindamycin");
+    expect(card).toHaveTextContent(/not checked/i);
+  });
+
   test("marks a blocked regimen and lists why", () => {
     const blocked = regimen({
       status: "blocked",

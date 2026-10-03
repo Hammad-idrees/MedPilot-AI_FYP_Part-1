@@ -38,10 +38,53 @@ function knownDrugTerms() {
   return knownTerms;
 }
 
-/** The prescribed drugs that none of the safety rules or dose limits know about. */
+// "Losartan/HCTZ", "Metformin + Sitagliptin", "A with B": each part is a drug of its own. Hyphens stay, so co-amoxiclav is one drug.
+const COMBINATION_SEPARATOR = /\s*[/+&,]\s*|\s+(?:with|and)\s+/i;
+const MAX_REPORTED_NAME = 100;
+
+/**
+ * The prescribed (or current) drugs that none of the safety rules or dose limits know about. A name with no Latin letters
+ * (Urdu, Cyrillic, punctuation) cannot be matched at all, so it is reported as written rather than dropped. Every part of a
+ * combination product has to be known: one known ingredient does not make the whole product known.
+ */
 function unrecognisedDrugs(drugs) {
   const terms = knownDrugTerms();
-  return labels(drugs).filter((name) => !terms.some((term) => containsPhrase(name, term)));
+  const unknown = new Set();
+  for (const drug of drugs) {
+    const written = String(drug?.drugName ?? drug?.name ?? "").trim();
+    if (!written) continue;
+    for (const part of written.split(COMBINATION_SEPARATOR).map((piece) => piece.trim()).filter(Boolean)) {
+      const label = tokenize(part).join(" ");
+      if (!label) unknown.add(part.slice(0, MAX_REPORTED_NAME));
+      else if (!terms.some((term) => containsPhrase(label, term))) unknown.add(label);
+    }
+  }
+  return [...unknown];
+}
+
+let interactionTerms = null;
+const interactionTermList = () => {
+  if (!interactionTerms) interactionTerms = [...new Set(ALL_INTERACTIONS.flatMap(({ a, b }) => [a, b]))];
+  return interactionTerms;
+};
+
+/**
+ * Newly prescribed, recognised drugs that no interaction rule mentions, when the patient takes anything else. The prescriber
+ * cannot be told "no interaction found" for a drug the rules never covered. Current medicines are not listed: a rule written
+ * for the new drug applies to them by name, and listing every current medicine without a rule would flag nearly every patient.
+ */
+function interactionUnchecked(newDrugs, existingMeds) {
+  const prescribed = newDrugs.filter((drug) => drugLabel(drug));
+  const others = prescribed.length + existingMeds.filter((drug) => drugLabel(drug)).length;
+  if (prescribed.length === 0 || others < 2) return [];
+  const terms = knownDrugTerms();
+  return prescribed
+    .filter((drug) => {
+      const label = drugLabel(drug);
+      const recognised = terms.some((term) => containsPhrase(label, term));
+      return recognised && !interactionTermList().some((term) => containsPhrase(label, term));
+    })
+    .map((drug) => ({ drug: drug.drugName ?? drug.name, source: "prescribed" }));
 }
 const hasDrug = (names, term) => names.some((name) => containsPhrase(name, term));
 
@@ -175,6 +218,10 @@ function runSafetyCheck({ prescription, existingMeds = [], patient = {}, renal =
 
   const allFlags = [...interactions, ...allergyFlags, ...contraindications, ...duplicates, ...dosing.flags];
   const unrecognised = unrecognisedDrugs(prescription);
+  // What could not be checked, kept apart from what was flagged: "no flag" only means "safe" when everything was checked.
+  const unrecognisedExisting = unrecognisedDrugs(existingMeds);
+  const doseUnchecked = dosing.unchecked;
+  const unchecked = interactionUnchecked(prescription, existingMeds);
 
   return {
     interactions,
@@ -185,14 +232,25 @@ function runSafetyCheck({ prescription, existingMeds = [], patient = {}, renal =
     dosing: dosing.rows,
     renal,
     unrecognised,
+    unrecognisedExisting,
+    doseUnchecked,
+    interactionUnchecked: unchecked,
     summary: {
       total: allFlags.length,
       critical: count(allFlags, "critical"),
       warning: count(allFlags, "warning"),
       info: count(allFlags, "info"),
       unrecognised,
-      // no flags AND every drug was one the knowledge base could check
-      safe: allFlags.length === 0 && unrecognised.length === 0,
+      unrecognisedExisting,
+      doseUnchecked,
+      interactionUnchecked: unchecked,
+      // no flags AND every drug was one the knowledge base could check, for its dose and for interactions
+      safe:
+        allFlags.length === 0 &&
+        unrecognised.length === 0 &&
+        unrecognisedExisting.length === 0 &&
+        doseUnchecked.length === 0 &&
+        unchecked.length === 0,
     },
     flags: allFlags.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)),
   };

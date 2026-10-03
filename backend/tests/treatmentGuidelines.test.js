@@ -248,4 +248,12 @@ describe("regimen status from safety flags", () => {
     expect(regimenStatus([{ severity: "warning" }])).toBe("caution");
     expect(regimenStatus([{ severity: "warning" }, { severity: "critical" }])).toBe("blocked");
   });
+
+  test("nothing flagged but something unchecked is 'unchecked', and a flag still outranks it", () => {
+    expect(regimenStatus([], { safe: false })).toBe("unchecked");
+    expect(regimenStatus([{ severity: "info" }], { safe: false })).toBe("unchecked");
+    expect(regimenStatus([], { safe: true })).toBe("clear");
+    expect(regimenStatus([{ severity: "warning" }], { safe: false })).toBe("caution");
+    expect(regimenStatus([{ severity: "critical" }], { safe: false })).toBe("blocked");
+  });
 });

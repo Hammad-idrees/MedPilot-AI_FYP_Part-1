@@ -84,10 +84,12 @@ const mightBePregnant = ({ age, sex }) => sex === "FEMALE" && Number.isFinite(ag
 // What the safety check found, in the words a doctor needs to choose between regimens.
 //   blocked  at least one critical flag: the regimen should not be used as written
 //   caution  warnings only
-//   clear    no flag raised (which is not a guarantee: see the data file header)
-function regimenStatus(flags) {
+//   unchecked  nothing was flagged but some drug could not be fully checked (unknown, no dose range, no interaction rules)
+//   clear    no flag raised and everything was checked (still not a guarantee: see the data file header)
+function regimenStatus(flags, summary = null) {
   if (flags.some((f) => f.severity === "critical")) return "blocked";
   if (flags.some((f) => f.severity === "warning")) return "caution";
+  if (summary && summary.safe === false) return "unchecked";
   return "clear";
 }
 

@@ -7,15 +7,19 @@ const DAILY_CRITICAL_FACTOR = 1.5;
 // word-start anchored, so "clear" or "linear" never count as an ear route
 const LOCAL_ROUTE = /(^|[^a-z])(inhal|nebul|topical|ophthalm|nasal|otic|ear|eye|cream|ointment|gel)/i;
 
-// Order matters: "twice weekly" before "twice", and every daily pattern before the bare "daily".
+// Order matters: weekly patterns before daily ones, "twice weekly" before "twice", and every daily word before the bare "daily".
+// Each entry maps the match to doses per day.
 const FREQUENCY_PATTERNS = [
-  [/twice\s+(a\s+)?week|2\s*x\s*week/i, 2 / 7],
-  [/(three|thrice)\s+(times\s+)?(a\s+)?week/i, 3 / 7],
-  [/week/i, 1 / 7],
-  [/twice|\bbd\b|\bbid\b|every\s*12/i, 2],
-  [/three|thrice|\btds\b|\btid\b|every\s*8/i, 3],
-  [/four|\bqid\b|\bqds\b|every\s*6/i, 4],
-  [/once|daily|\bod\b|\bqd\b|every\s*24/i, 1],
+  [/(\d+)\s*(?:x|times)\s*(?:a\s+|per\s+)?week/i, (m) => Number(m[1]) / 7],
+  [/twice\s+(a\s+)?week|2\s*x\s*week/i, () => 2 / 7],
+  [/(three|thrice)\s+(times\s+)?(a\s+)?week/i, () => 3 / 7],
+  [/week/i, () => 1 / 7],
+  [/every\s*(\d+)\s*(?:h|hr|hrs|hours?)\b/i, (m) => (Number(m[1]) > 0 ? 24 / Number(m[1]) : null)],
+  [/(\d+)\s*(?:x|times)\b/i, (m) => Number(m[1])],
+  [/twice|\bbd\b|\bbid\b|every\s*12/i, () => 2],
+  [/three|thrice|\btds\b|\btid\b|every\s*8/i, () => 3],
+  [/four|\bqid\b|\bqds\b|every\s*6/i, () => 4],
+  [/once|daily|\bod\b|\bqd\b|every\s*24/i, () => 1],
 ];
 
 const roundDose = (n) => Math.round(n * 100) / 100;
@@ -54,8 +58,11 @@ function convertDose({ value, unit }, targetUnit) {
 function dosesPerDay(frequency) {
   const text = frequency || "";
   if (/prn|as needed/i.test(text)) return null;
-  const hit = FREQUENCY_PATTERNS.find(([pattern]) => pattern.test(text));
-  return hit ? hit[1] : null;
+  for (const [pattern, perDay] of FREQUENCY_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return perDay(match);
+  }
+  return null;
 }
 
 // Heuristic scaling of the usual adult range for drugs flagged as renally cleared.
@@ -190,6 +197,9 @@ function hepaticFlags(drug, key, hepaticStatus, tag) {
 function evaluateDosing(prescription, { crcl = null, hepaticStatus = null } = {}) {
   const rows = [];
   const flags = [];
+  // Drugs whose dose could not be compared with anything: no reference range, an unreadable dose, or a frequency that
+  // cannot be turned into a daily total for a drug that has a daily limit.
+  const unchecked = [];
 
   prescription.forEach((drug, index) => {
     const tag = `@${index}:${fingerprint(drug)}`;
@@ -203,10 +213,17 @@ function evaluateDosing(prescription, { crcl = null, hepaticStatus = null } = {}
       const { row, flags: rangeFlags } = evaluateRange(drug, index, guideKey, crcl, tag);
       rows.push(row);
       flags.push(...rangeFlags);
+      if (row.status === "unknown") unchecked.push({ drug: drug.drugName, reason: "the dose could not be read" });
+    } else {
+      unchecked.push({ drug: drug.drugName, reason: "no reference dose range for this drug" });
     }
 
     const dailyKey = resolveKey(drug.drugName, Object.keys(DAILY_MAX_MG));
     if (dailyKey) flags.push(...dailyDoseFlags(drug, dailyKey, tag));
+    const readableFrequency = dosesPerDay(drug.frequency) != null || /prn|as needed/i.test(drug.frequency || "");
+    if (dailyKey && !readableFrequency && !unchecked.some((entry) => entry.drug === drug.drugName)) {
+      unchecked.push({ drug: drug.drugName, reason: "how often it is taken could not be read, so the daily total was not checked" });
+    }
 
     const renalKey = resolveKey(drug.drugName, Object.keys(RENAL_RULES));
     if (renalKey) flags.push(...renalFlags(drug, renalKey, crcl, tag));
@@ -215,7 +232,7 @@ function evaluateDosing(prescription, { crcl = null, hepaticStatus = null } = {}
     if (hepaticKey) flags.push(...hepaticFlags(drug, hepaticKey, hepaticStatus, tag));
   });
 
-  return { rows, flags };
+  return { rows, flags, unchecked };
 }
 
 module.exports = { parseDose, convertDose, dosesPerDay, renalScale, evaluateDosing };
