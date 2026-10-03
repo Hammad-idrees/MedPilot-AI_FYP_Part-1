@@ -103,12 +103,12 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 
 | Suite | Result |
 |---|---|
-| Backend (Jest + Supertest, real Postgres, `--runInBand --coverage`) | **1300 pass, 54 suites** (coverage 92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines was measured at 1227 tests and not re-measured; CI thresholds 85/75/88/85) |
-| Frontend (Vitest) | **291 pass, 24 files**; ESLint 0 problems |
+| Backend (Jest + Supertest, real Postgres, `--runInBand --coverage`) | **1307 pass, 55 suites** (coverage 92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines was measured at 1227 tests and not re-measured; CI thresholds 85/75/88/85) |
+| Frontend (Vitest) | **295 pass, 25 files**; ESLint 0 problems |
 | Risk engine (pytest; trains models into a temp folder) | **91 pass** |
 | OCR service (pytest, engine stubbed) | **104 pass** (12 before the review fixes) |
 | X-ray service (pytest, includes the real network) | **59 pass, 1 skipped** |
-| Browser tests (Playwright, real stack, reseeded from clean) | **88 pass, 0 fail** in 3.8 min (desktop and tablet projects, rebuilt containers, after `seedDemo --reset`, a backend restart and cleared sessions): auth 11, doctor workflow 13, medication safety 8, receptionist 6 (real OCR), risk assessment 6, X-ray 7, roles and administration 7, accessibility 15, responsive 15 |
+| Browser tests (Playwright, real stack, reseeded from clean) | **90 pass, 0 fail** in 3.8 min (desktop and tablet projects, rebuilt containers, after `seedDemo --reset`, a backend restart and cleared sessions): auth 11, doctor workflow 13, medication safety 10, receptionist 6 (real OCR), risk assessment 6, X-ray 7, roles and administration 7, accessibility 15, responsive 15 |
 | Load (50 concurrent doctor sessions, 10 rounds) | see below |
 
 **Response times against the report's budgets** (this machine: 12 cores, Docker VM about 7.5 GB; run with no other heavy job):
@@ -144,7 +144,7 @@ Not measured: the external differential-diagnosis model (not configured in this 
   `interactionUnchecked` (a prescribed drug no interaction rule mentions, when the patient takes anything else) and `unrecognisedExisting` (current medicines the rules do not know); `safe` needs all of them empty.
   A name with no Latin letters is reported as written; every part of a combination ("A/B", "A + B") must be known; HCTZ, Xarelto, Eliquis, Pradaxa, Septrin are aliased; "3 times daily" and "every 8 hours" are read;
   co-amoxiclav inherits the amoxicillin rules; the page, the prescription PDF (including old saved reviews) and the guideline treatment plans (new status "Not fully checked") use the server's `safe`, not their own arithmetic.
-  Not done: requiring an explicit acknowledgement before saving a prescription with unchecked drugs (a policy decision for the owner).
+  Also done on the owner's decision: saving a prescription with unchecked drugs needs a tick ("I have checked these in another reference") on the save step, enforced on the server (409 `UNACKNOWLEDGED_UNCHECKED` unless `uncheckedAcknowledged` is a real `true`); the acknowledgement (who, when, what) is stored in the safety review and printed on the PDF.
 - **openFDA lookup (reviewer: approve for security; two presentation issues).** Fixed: label sections are no longer silently shortened (a shortened section says so and points to DailyMed; the boxed warning allows 8000 characters;
   missing sections are shown as "Not present in this label"); the label is chosen by exact name match (amoxicillin no longer returns amoxicillin/clavulanate; insulin no longer returns a homeopathic product), otherwise "closest match" is stated;
   a timeout while reading the body is reported as a timeout; the lookup button only appears for names the server will accept. Open: the 30-a-minute limiter is per address and shared with other AI routes; one doctor can use up the
