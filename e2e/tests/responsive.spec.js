@@ -19,6 +19,12 @@ for (const { role, path, name } of PAGES) {
         return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, widest: offenders.slice(0, 3).join(", ") };
       });
       expect(scrollWidth, `${name} at ${width}px overflows (wide elements: ${widest})`).toBeLessThanOrEqual(innerWidth);
+      // the app shell clips sideways overflow inside <main>, so the document never widens: check main itself
+      const clipped = await page.evaluate(() => {
+        const main = document.querySelector("main");
+        return main ? main.scrollWidth - main.clientWidth : 0;
+      });
+      expect(clipped, `${name} at ${width}px has content cut off inside the page area (${clipped}px)`).toBeLessThanOrEqual(1);
     }
   });
 }

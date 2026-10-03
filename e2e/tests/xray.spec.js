@@ -52,7 +52,9 @@ test.describe("chest X-ray analysis", () => {
     const page = await as("doctor");
     await analyse(page);
     const save = page.getByRole("button", { name: "Save to Patient Record" });
-    await expect(save).toBeDisabled({ timeout: 60_000 });
+    // the results page (and its button) only exists once the analysis has finished
+    await expect(page.getByText("AI Pathology Scores")).toBeVisible({ timeout: 60_000 });
+    await expect(save).toBeDisabled();
 
     const patients = page.getByRole("combobox").first();
     const hamza = (await patients.locator("option").allInnerTexts()).find((option) => /Hamza Raza/.test(option));

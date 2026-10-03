@@ -87,7 +87,8 @@ test.describe("doctor: calculators and guidelines", () => {
     await page.getByRole("button", { name: "Calculate" }).click();
     // the browser's own validation stops the form (its tooltip is not part of the page), so no result is produced
     await expect(page.getByRole("spinbutton", { name: /Weight/ })).toHaveJSProperty("validity.valid", false);
-    await expect(page.getByRole("status", { name: "Calculation result" })).not.toContainText(/d/);
+    // and nothing was calculated
+    await expect(page.getByRole("status", { name: "Calculation result" })).toHaveCount(0);
   });
 
   test("a guideline plan for a patient shows regimens, what the safety check used, and the unreviewed-content warning", async ({ as }) => {
@@ -107,11 +108,13 @@ test.describe("doctor: calculators and guidelines", () => {
     await page.getByRole("combobox", { name: "Patient", exact: true }).selectOption({ label: "Mariam Aslam" });
     await page.getByRole("combobox", { name: "Condition" }).selectOption({ label: "Community-acquired pneumonia (adult, outpatient)" });
     await expect(page.getByRole("heading", { name: /pneumonia/i, level: 3 })).toBeVisible();
-    const amoxicillin = page.getByRole("article", { name: /amoxicillin/i });
-    if (await amoxicillin.count()) {
-      await expect(amoxicillin.first()).not.toContainText("No flag raised");
+    // every regimen that contains a penicillin must be blocked or cautioned by the safety check, never "No flag raised"
+    const penicillins = page.getByRole("article", { name: /amoxicillin|penicillin|co-amoxiclav/i });
+    await expect(penicillins.first()).toBeVisible();
+    for (const card of await penicillins.all()) {
+      await expect(card).not.toContainText("No flag raised");
+      await expect(card).toContainText(/Blocked by safety check|Use with caution|Not fully checked/);
     }
-    await expect(page.getByText(/penicillin/i).first()).toBeVisible();
   });
 });
 
@@ -161,7 +164,7 @@ test.describe("doctor: literature search", () => {
     const links = page.getByRole("link", { name: /pubmed|doi|view/i });
     await expect(page.getByText(/PubMed/).first()).toBeVisible();
     await expect(page.locator("article, li").filter({ hasText: /metformin/i }).first()).toBeVisible({ timeout: 30_000 });
-    expect(await links.count()).toBeGreaterThanOrEqual(0);
+    await expect(links.first()).toBeVisible();
   });
 
   test("the search words are sent to PubMed and nothing about the signed-in doctor is", async ({ as }) => {

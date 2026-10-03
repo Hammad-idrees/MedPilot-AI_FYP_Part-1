@@ -150,15 +150,19 @@ test.describe("medication safety", () => {
     expect(mariam, "Mariam Aslam is in the demo data").toBeTruthy();
 
     const drug = { drugName: "Amoxicillin", dose: "500mg", route: "Oral", frequency: "Once daily", duration: "7 days" };
+    // no acknowledgement at all: refused as a conflict, naming the flags
     const refused = await page.request.post("/api/patient-records/prescription", { headers, data: { patientId: mariam.id, drugs: [drug] } });
-    expect(refused.status()).toBeGreaterThanOrEqual(400);
-    expect(refused.status()).toBeLessThan(500);
+    expect(refused.status()).toBe(409);
+    const body = await refused.json();
+    expect(body.code ?? body.data?.code).toBe("UNACKNOWLEDGED_CRITICAL");
+    const flags = body.flags ?? body.data?.flags ?? [];
+    expect(flags.length).toBeGreaterThan(0);
 
+    // a reason that is too short does not count as an acknowledgement
     const tooShort = await page.request.post("/api/patient-records/prescription", {
       headers,
-      data: { patientId: mariam.id, drugs: [drug], overrides: [{ reason: "x" }] },
+      data: { patientId: mariam.id, drugs: [drug], overrides: Object.fromEntries(flags.map((flag) => [flag.id, "x"])) },
     });
-    expect(tooShort.status()).toBeGreaterThanOrEqual(400);
-    expect(tooShort.status()).toBeLessThan(500);
+    expect(tooShort.status()).toBe(409);
   });
 });

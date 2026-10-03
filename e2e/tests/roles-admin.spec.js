@@ -38,10 +38,13 @@ test.describe("audit log", () => {
     // filter by action: only denied requests remain
     await page.getByLabel("Action").selectOption("DENIED");
     await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page.getByRole("cell", { name: "DENIED" }).first()).toBeVisible();
-    const actions = await page.getByRole("row").evaluateAll((rows) => rows.slice(1).map((row) => row.cells[2]?.innerText.trim()));
-    expect(actions.length).toBeGreaterThan(0);
-    expect(new Set(actions)).toEqual(new Set(["DENIED"]));
+    // wait until the filtered list has replaced the unfiltered one: every row is DENIED
+    await expect
+      .poll(async () => {
+        const actions = await page.getByRole("row").evaluateAll((rows) => rows.slice(1).map((row) => row.cells[2]?.innerText.trim()));
+        return actions.length > 0 && actions.every((action) => action === "DENIED");
+      })
+      .toBe(true);
 
     // the log holds ids, routes and statuses: never a patient's name, CNIC or phone number
     await page.getByRole("button", { name: "Reset" }).click();
@@ -166,7 +169,7 @@ test.describe("research and learning roles", () => {
     const real = await page.request.get("/api/patients", { headers: { Authorization: `Bearer ${token}` } });
     const body = real.ok() ? await real.text() : "";
     for (const name of PATIENT_NAMES) expect(body).not.toContain(name);
-    for (const route of ["/doctor/patients", "/receptionist/patients/create", "/admin/audit-log"]) {
+    for (const route of ["/doctor/patient-profile", "/receptionist/patients/create", "/admin/audit-log"]) {
       await page.goto(route);
       await expect(page).not.toHaveURL(new RegExp(route.replace(/\//g, "\\/")));
     }
