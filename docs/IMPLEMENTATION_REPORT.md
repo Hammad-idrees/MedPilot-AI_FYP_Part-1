@@ -138,6 +138,21 @@ Not measured: the external differential-diagnosis model (not configured in this 
 8. OCR container ownership and memory; X-ray blank map; raw network errors reaching the doctor; X-ray service hardening (nine items); KMS silent fallbacks (four).
 9. Dead code and 14 npm advisories removed (`npm audit`: 0).
 
+### Independent reviews done afterwards (three reviewers; findings reproduced where possible, then fixed with tests)
+- **Medication safety, "unrecognised drug" change (healthcare reviewer: BLOCK).** Reproduced by running the check: methotrexate 10 mg once daily, rivaroxaban + clopidogrel, an Urdu-script "warfarin",
+  losartan/HCTZ, co-amoxiclav and a "3 times daily" frequency all came back `safe = true`. Fixed: the result now also reports `doseUnchecked` (no dose range, unreadable dose, unreadable frequency),
+  `interactionUnchecked` (a prescribed drug no interaction rule mentions, when the patient takes anything else) and `unrecognisedExisting` (current medicines the rules do not know); `safe` needs all of them empty.
+  A name with no Latin letters is reported as written; every part of a combination ("A/B", "A + B") must be known; HCTZ, Xarelto, Eliquis, Pradaxa, Septrin are aliased; "3 times daily" and "every 8 hours" are read;
+  co-amoxiclav inherits the amoxicillin rules; the page, the prescription PDF (including old saved reviews) and the guideline treatment plans (new status "Not fully checked") use the server's `safe`, not their own arithmetic.
+  Not done: requiring an explicit acknowledgement before saving a prescription with unchecked drugs (a policy decision for the owner).
+- **openFDA lookup (reviewer: approve for security; two presentation issues).** Fixed: label sections are no longer silently shortened (a shortened section says so and points to DailyMed; the boxed warning allows 8000 characters;
+  missing sections are shown as "Not present in this label"); the label is chosen by exact name match (amoxicillin no longer returns amoxicillin/clavulanate; insulin no longer returns a homeopathic product), otherwise "closest match" is stated;
+  a timeout while reading the body is reported as a timeout; the lookup button only appears for names the server will accept. Open: the 30-a-minute limiter is per address and shared with other AI routes; one doctor can use up the
+  1000-a-day anonymous openFDA quota (set `OPENFDA_API_KEY` in production).
+- **OCR service (reviewer: no critical issues).** Fixed: an unreadable printed unit ("P/6", "N/A") is replaced by the catalogue's unit and marked for the reviewer to confirm; `>` and `<` are kept as a qualifier and shown;
+  `nan`/`inf`/`1_000` are refused with 422; a decoded-pixel cap (40 MP) and a PDF dpi clamp; the scan runs off the event loop with a bounded queue; PDFs over the page limit say they were truncated; filenames are no longer logged.
+- **Also found while reading the X-ray controller:** an error message was "tidied" with `/s+/` instead of `/\s+/`, which collapsed the letter "s" in the service's message instead of whitespace. Fixed with a test.
+
 ---
 
 ## 4. Unproven or limited (be honest in the report)
