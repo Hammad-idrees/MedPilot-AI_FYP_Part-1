@@ -24,4 +24,5 @@ module.exports = {
   treatmentAdvice: wrap((req) => decisionSupportService.treatmentAdvice(req.user.id, patientId(req), req.body)),
   suggestTreatment: wrap((req) => decisionSupportService.suggestTreatment(req.user.id, patientId(req), req.body)),
   labInterpretation: wrap((req) => decisionSupportService.labInterpretation(req.user.id, patientId(req))),
+  labAiExplanation: wrap((req) => decisionSupportService.labAiExplanation(req.user.id, patientId(req))),
 };

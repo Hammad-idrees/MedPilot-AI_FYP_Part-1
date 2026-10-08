@@ -111,7 +111,7 @@ function UncheckedAcknowledgement({ items, acknowledged, onChange }) {
 }
 
 export function Step4_GeneratePrescription({
-  prescription, patient, adjustments, doctorName, overrides, renalInputs, unchecked = null,
+  prescription, patient, adjustments, doctorName, overrides, renalInputs, unchecked = null, aiResolution = null,
   onBack,
 }) {
   const { token } = useAuth();
@@ -142,6 +142,8 @@ export function Step4_GeneratePrescription({
       hepaticStatus: renalInputs.hepaticStatus,
       isPregnant: renalInputs.isPregnant,
       ...(gaps && uncheckedAcknowledged ? { uncheckedAcknowledged: true } : {}),
+      // brand names the AI identified: the server checks them again under their generic names before saving
+      ...(aiResolution && Object.keys(aiResolution).length ? { aiResolution } : {}),
     });
   };
 

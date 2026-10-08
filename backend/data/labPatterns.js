@@ -342,6 +342,150 @@ const RULES = [
     rationale: "A raised INR is expected and intended in a patient on warfarin within target; it matters when above target or when the patient is not anticoagulated. An INR of 4.5 or more, or any bleeding, needs same-day advice on reversal.",
     basis: "BSH guideline on warfarin management 2011",
   },
+
+  // ---- added with the extended test list: haematinics, vitamins, clotting, pancreas, muscle, urine ------
+  {
+    id: "low-ferritin",
+    title: "Low ferritin (iron deficiency)",
+    urgency: (c) => (c.low("HB") ? soon : routine),
+    when: (c) => (c.low("FERR") ? ["FERR", ...(c.low("HB") ? ["HB"] : [])] : null),
+    suggestedTests: [
+      "Full blood count with MCV if not recent",
+      "Look for the source: menstrual history, diet, stool for occult blood, coeliac serology",
+      "Men and postmenopausal women: gastrointestinal evaluation (endoscopy) for blood loss",
+      "Check the response to oral iron with a haemoglobin at 2-4 weeks",
+    ],
+    rationale: "A low ferritin is diagnostic of iron deficiency, with or without anaemia. A normal ferritin does not rule it out during inflammation (ferritin rises with infection, liver disease and cancer).",
+    basis: "BSG iron deficiency anaemia guideline 2021; WHO guideline on ferritin 2020",
+  },
+  {
+    id: "low-b12",
+    title: "Low vitamin B12",
+    urgency: (c) => (c.low("HB") || c.high("MCV") ? soon : routine),
+    when: (c) => (c.low("B12") ? ["B12", ...["HB", "MCV"].filter((x) => c.low(x) || c.high(x))] : null),
+    suggestedTests: [
+      "Full blood count and blood film (macrocytosis, hypersegmented neutrophils)",
+      "Intrinsic factor antibodies (pernicious anaemia)",
+      "Review metformin and proton pump inhibitors, which lower B12, and diet (strict vegetarian)",
+      "Neurological examination: numbness, unsteadiness or memory change need prompt replacement",
+    ],
+    rationale: "B12 deficiency causes anaemia and nerve damage that can become permanent. Long-term metformin is a common cause in diabetic patients.",
+    basis: "BSH guideline on cobalamin and folate disorders 2014",
+  },
+  {
+    id: "low-folate",
+    title: "Low folate",
+    urgency: routine,
+    when: (c) => (c.low("FOLATE") ? ["FOLATE"] : null),
+    suggestedTests: ["Vitamin B12 (treat B12 deficiency first if both are low)", "Full blood count with MCV", "Review diet, alcohol, pregnancy plans and drugs (methotrexate, anticonvulsants)"],
+    rationale: "Folate deficiency causes macrocytic anaemia; folate must not be given alone when B12 is also low, as it can worsen nerve damage.",
+    basis: "BSH guideline on cobalamin and folate disorders 2014",
+  },
+  {
+    id: "low-vitamin-d",
+    title: "Low vitamin D",
+    urgency: routine,
+    when: (c) => (c.low("VITD") ? ["VITD"] : null),
+    suggestedTests: ["Calcium, phosphate and alkaline phosphatase (osteomalacia)", "Parathyroid hormone if calcium is abnormal", "Repeat after 3 months of replacement"],
+    rationale: "Under 20 ng/mL is deficiency and 20-29 insufficiency. It is very common in Pakistan; bone pain, muscle weakness or a raised alkaline phosphatase suggest osteomalacia.",
+    basis: "Endocrine Society clinical practice guideline on vitamin D 2011",
+  },
+  {
+    id: "prolonged-clotting",
+    title: "Prolonged clotting time (PT or APTT)",
+    urgency: (c) => (c.value("APTT") >= 70 || c.value("PT") >= 30 ? urgent : soon),
+    when: (c) => {
+      const codes = ["PT", "APTT"].filter((x) => c.high(x));
+      return codes.length ? codes : null;
+    },
+    suggestedTests: [
+      "Assess for bleeding; review anticoagulants (warfarin raises PT, heparin raises APTT)",
+      "Liver function tests and vitamin K status",
+      "Platelets, fibrinogen and D-dimer if the patient is unwell (DIC)",
+      "Mixing study if the cause is unclear (factor deficiency or inhibitor)",
+    ],
+    rationale: "A prolonged PT points to warfarin, liver disease or vitamin K deficiency; a prolonged APTT to heparin, haemophilia or lupus anticoagulant. In an unwell patient, DIC must be excluded.",
+    basis: "BSH guideline on the investigation of a prolonged APTT 2014",
+  },
+  {
+    id: "raised-d-dimer",
+    title: "Raised D-dimer",
+    urgency: soon,
+    when: (c) => (c.high("DDIMER") ? ["DDIMER"] : null),
+    suggestedTests: [
+      "Clinical probability of venous thromboembolism (Wells score)",
+      "Compression ultrasound of the leg for suspected DVT; CT pulmonary angiography for suspected pulmonary embolism",
+      "Consider other causes: infection, recent surgery, pregnancy, cancer, DIC",
+    ],
+    rationale: "A raised D-dimer is sensitive but not specific: it rules out clot only when normal and the clinical probability is low. Raised values need clinical assessment, not treatment on their own.",
+    basis: "NICE guideline NG158: Venous thromboembolic diseases 2020",
+  },
+  {
+    id: "raised-pancreatic-enzymes",
+    title: "Raised pancreatic enzymes",
+    urgency: (c) => (c.ratio("LIPASE") >= 3 || c.ratio("AMYL") >= 3 ? urgent : routine),
+    when: (c) => {
+      const codes = ["LIPASE", "AMYL"].filter((x) => c.high(x));
+      return codes.length ? codes : null;
+    },
+    suggestedTests: [
+      "With upper abdominal pain: treat as possible acute pancreatitis (lipase or amylase over 3 times normal supports it)",
+      "Abdominal ultrasound for gallstones; triglycerides and calcium",
+      "Full blood count, creatinine and CRP for severity",
+    ],
+    rationale: "Lipase or amylase over 3 times the upper limit with typical pain diagnoses acute pancreatitis; smaller rises occur with kidney disease and other abdominal conditions.",
+    basis: "ACG Guideline: Management of Acute Pancreatitis 2024",
+  },
+  {
+    id: "raised-ck",
+    title: "Raised creatine kinase",
+    urgency: (c) => (c.ratio("CK") >= 5 ? urgent : routine),
+    when: (c) => (c.high("CK") ? ["CK"] : null),
+    suggestedTests: [
+      "Creatinine, potassium and urine dipstick for blood (rhabdomyolysis)",
+      "Review statins and recent exercise, injury or seizures",
+      "TSH (hypothyroidism raises CK)",
+      "Repeat after 1 week without strenuous exercise if mildly raised",
+    ],
+    rationale: "A CK over 5 times normal suggests significant muscle damage and risks kidney injury; mild rises are common after exercise or with statins.",
+    basis: "National Lipid Association statin safety task force 2014",
+  },
+  {
+    id: "low-magnesium",
+    title: "Low magnesium",
+    urgency: (c) => (c.value("MG") < 1.2 ? urgent : soon),
+    when: (c) => (c.low("MG") ? ["MG"] : null),
+    suggestedTests: ["Potassium and calcium (low magnesium makes both hard to correct)", "ECG if severe", "Review proton pump inhibitors, diuretics, alcohol and diarrhoea"],
+    rationale: "Low magnesium causes arrhythmias and resistant low potassium and calcium. Long-term PPIs and diuretics are common causes.",
+    basis: "Standard clinical practice",
+  },
+  {
+    id: "low-bicarbonate",
+    title: "Low bicarbonate (metabolic acidosis)",
+    urgency: (c) => (c.value("HCO3") < 15 ? urgent : soon),
+    when: (c) => (c.low("HCO3") ? ["HCO3"] : null),
+    suggestedTests: ["Anion gap from sodium, chloride and bicarbonate", "Glucose and ketones (diabetic ketoacidosis), lactate, creatinine", "Blood gas if the patient is unwell"],
+    rationale: "Diabetic ketoacidosis, kidney failure, sepsis (lactate) and severe diarrhoea are the common causes; metformin can rarely cause lactic acidosis.",
+    basis: "Standard clinical practice",
+  },
+  {
+    id: "albuminuria",
+    title: "Albumin in the urine (raised urine albumin-to-creatinine ratio)",
+    urgency: routine,
+    when: (c) => (c.high("UACR") ? ["UACR"] : null),
+    suggestedTests: ["Repeat to confirm (2 of 3 samples over 3-6 months)", "Creatinine and eGFR", "Blood pressure and glucose control; consider an ACE inhibitor or ARB and an SGLT2 inhibitor in diabetes"],
+    rationale: "Albuminuria is an early sign of kidney damage, especially in diabetes and hypertension, and predicts heart and kidney disease.",
+    basis: "KDIGO Clinical Practice Guideline for CKD 2024",
+  },
+  {
+    id: "eosinophilia",
+    title: "Raised eosinophils",
+    urgency: routine,
+    when: (c) => (c.high("EOS") ? ["EOS"] : null),
+    suggestedTests: ["Absolute eosinophil count", "Stool for ova and parasites (common in Pakistan)", "Review allergies, asthma, skin disease and new drugs"],
+    rationale: "Parasitic infection, allergy and drug reactions are the usual causes; very high or persistent counts need further investigation.",
+    basis: "Standard clinical practice",
+  },
 ];
 
 module.exports = { RULES };

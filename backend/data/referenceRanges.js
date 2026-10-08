@@ -57,6 +57,48 @@ const REFERENCE_RANGES = [
   r("TSH", "TSH", "mIU/L", "Endocrine", 0.4, 4.0, null, null),
   r("CRP", "C-reactive protein", "mg/L", "Inflammation", null, 5, null, null),
   r("TROP", "Troponin I", "ng/mL", "Cardiac", null, 0.04, null, 0.4),
+
+  // ---- added: tests the OCR service already reads, and common follow-up tests. Units match what Pakistani
+  //      laboratories usually report, so a scanned value is saved without conversion.
+
+  // Haematology: red cell indices, differential (as a percentage of white cells) and clotting
+  r("MCH", "Mean corpuscular haemoglobin", "pg", "Haematology", 27, 33, null, null),
+  r("MCHC", "Mean corpuscular haemoglobin concentration", "g/dL", "Haematology", 32, 36, null, null),
+  r("RDW", "Red cell distribution width", "%", "Haematology", 11.5, 14.5, null, null),
+  r("NEUT", "Neutrophils", "%", "Haematology", 40, 75, null, null),
+  r("LYMPH", "Lymphocytes", "%", "Haematology", 20, 45, null, null),
+  r("EOS", "Eosinophils", "%", "Haematology", 1, 6, null, null),
+  r("PT", "Prothrombin time", "sec", "Haematology", 11, 13.5, null, 30),
+  r("APTT", "Activated partial thromboplastin time", "sec", "Haematology", 25, 35, null, 70),
+  r("DDIMER", "D-dimer", "mg/L FEU", "Haematology", null, 0.5, null, null),
+
+  // Haematinics and vitamins
+  r("FERR", "Ferritin", "ng/mL", "Haematinics", 24, 336, null, null, "MALE"),
+  r("FERR", "Ferritin", "ng/mL", "Haematinics", 11, 307, null, null, "FEMALE"),
+  r("IRON", "Serum iron", "ug/dL", "Haematinics", 60, 170, null, null),
+  r("B12", "Vitamin B12", "pg/mL", "Haematinics", 200, 900, null, null),
+  r("FOLATE", "Folate (serum)", "ng/mL", "Haematinics", 3, 17, null, null),
+  r("VITD", "Vitamin D (25-OH)", "ng/mL", "Vitamins", 30, 100, null, 150),
+
+  // Liver and pancreas
+  r("DBIL", "Direct bilirubin", "mg/dL", "Liver", 0, 0.3, null, null),
+  r("GGT", "Gamma-glutamyl transferase", "U/L", "Liver", 9, 48, null, null),
+  r("TP", "Total protein", "g/dL", "Liver", 6.0, 8.3, null, null),
+  r("GLOB", "Globulin", "g/dL", "Liver", 2.0, 3.5, null, null),
+  r("LDH", "Lactate dehydrogenase", "U/L", "Liver", 140, 280, null, null),
+  r("AMYL", "Amylase", "U/L", "Pancreas", 30, 110, null, null),
+  r("LIPASE", "Lipase", "U/L", "Pancreas", 13, 60, null, null),
+
+  // Renal, electrolytes and urine
+  r("HCO3", "Bicarbonate", "mmol/L", "Electrolytes", 22, 29, 10, 40),
+  r("PHOS", "Phosphate", "mg/dL", "Electrolytes", 2.5, 4.5, 1.0, 9.0),
+  r("MG", "Magnesium", "mg/dL", "Electrolytes", 1.7, 2.2, 1.0, 4.0),
+  r("UACR", "Urine albumin-to-creatinine ratio", "mg/g", "Renal", null, 29, null, null),
+
+  // Endocrine and muscle
+  r("FT4", "Free T4", "ng/dL", "Endocrine", 0.8, 1.8, null, null),
+  r("CK", "Creatine kinase", "U/L", "Muscle", 39, 308, null, null, "MALE"),
+  r("CK", "Creatine kinase", "U/L", "Muscle", 26, 192, null, null, "FEMALE"),
 ];
 
 module.exports = { REFERENCE_RANGES };

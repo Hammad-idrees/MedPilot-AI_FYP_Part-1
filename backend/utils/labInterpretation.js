@@ -97,4 +97,28 @@ function interpretLabs(results, { now = new Date() } = {}) {
   return patterns.sort((a, b) => URGENCY_ORDER[a.urgency] - URGENCY_ORDER[b.urgency]);
 }
 
-module.exports = { interpretLabs, latestByTest, STALE_AFTER_DAYS, NEAR_DAYS };
+const ABNORMAL_ORDER = { CRITICAL_LOW: 0, CRITICAL_HIGH: 0, LOW: 1, HIGH: 1 };
+
+/**
+ * The newest abnormal results that no pattern or trend accounts for, critical first. Without this list a
+ * result no rule covers would be invisible here, and "no pattern found" could be misread as "all normal".
+ */
+function unexplainedAbnormal(results, { patterns = [], trends = [], now = new Date() } = {}) {
+  const explained = new Set([...patterns.flatMap((p) => p.findings.map((f) => f.testCode)), ...trends.map((t) => t.testCode)]);
+  return [...latestByTest(results).values()]
+    .filter((r) => r.flag in ABNORMAL_ORDER && !explained.has(r.testCode))
+    .sort((a, b) => ABNORMAL_ORDER[a.flag] - ABNORMAL_ORDER[b.flag] || String(a.testName).localeCompare(String(b.testName)))
+    .map((r) => ({
+      testCode: r.testCode,
+      testName: r.testName,
+      value: r.value,
+      unit: r.unit,
+      refLow: r.refLow ?? null,
+      refHigh: r.refHigh ?? null,
+      flag: r.flag,
+      reportDate: r.reportDate,
+      stale: now - new Date(r.reportDate) > STALE_AFTER_DAYS * DAY_MS,
+    }));
+}
+
+module.exports = { interpretLabs, latestByTest, unexplainedAbnormal, STALE_AFTER_DAYS, NEAR_DAYS };

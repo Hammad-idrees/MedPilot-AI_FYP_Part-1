@@ -18,7 +18,7 @@ const { tokenFor } = require("./helpers/session");
 const extractedRows = [
   { testCode: "HGB", testName: "Hemoglobin", value: "6.5", numericValue: 6.5, unit: "g/dL", status: "low", confidence: 0.9 },
   { testCode: "TRIG", testName: "Triglycerides", value: "2.0", numericValue: 2.0, unit: "mmol/L", status: "high", confidence: 0.9 },
-  { testCode: "VITD", testName: "Vitamin D (25-OH)", value: "18", numericValue: 18, unit: "ng/mL", status: "low", confidence: 0.8 },
+  { testCode: "T3", testName: "Total T3", value: "90", numericValue: 90, unit: "ng/dL", status: "normal", confidence: 0.8 },
 ];
 
 function ocrStub(rows, rawText = "") {
@@ -106,7 +106,7 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
 
     expect(verified.body.clinical.saved).toBe(2);
     expect(verified.body.clinical.skipped).toEqual([
-      { testName: "Vitamin D (25-OH)", reason: "not tracked in the clinical record" },
+      { testName: "Total T3", reason: "not tracked in the clinical record" },
     ]);
 
     const report = await prisma.labReport.findUnique({
@@ -165,7 +165,7 @@ describeDb("OCR lab documents flow into the clinical record (integration)", () =
 
   test("a document with nothing convertible still verifies and says nothing was saved clinically", async () => {
     const { verified } = await uploadAndVerify([
-      { testCode: "VITD", testName: "Vitamin D (25-OH)", value: "18", numericValue: 18, unit: "ng/mL", status: "low" },
+      { testCode: "T3", testName: "Total T3", value: "90", numericValue: 90, unit: "ng/dL", status: "normal" },
     ]);
     expect(verified.status).toBe(200);
     expect(verified.body.clinical).toMatchObject({ saved: 0, reportId: null });

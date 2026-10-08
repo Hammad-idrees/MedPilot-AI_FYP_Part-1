@@ -67,6 +67,8 @@ export function DoctorMedicationSafetyPage() {
     setOverrides({});
     setAdjustments({});
     setRenalInputs(INITIAL_RENAL_INPUTS);
+    setAiDrugCheck(null);
+    setAiResolution({});
     safety.reset();
     setStep(1);
   };
@@ -76,6 +78,9 @@ export function DoctorMedicationSafetyPage() {
 
   /* ── Step 2 state ── */
   const [overrides, setOverrides] = useState({});
+  // AI drug check: its answer, and the brand -> generic names the rules then check (sent with every check and the save)
+  const [aiDrugCheck, setAiDrugCheck] = useState(null);
+  const [aiResolution, setAiResolution] = useState({});
   const handleOverride = (flagId, reason) => setOverrides((o) => ({ ...o, [flagId]: reason }));
 
   /* ── Step 3 state ── */
@@ -107,10 +112,16 @@ export function DoctorMedicationSafetyPage() {
             gfr: renalInputs.gfr === "" ? undefined : Number(renalInputs.gfr),
             hepaticStatus: renalInputs.hepaticStatus,
             isPregnant: renalInputs.isPregnant,
+            ...(Object.keys(aiResolution).length ? { aiResolution } : {}),
           }
         : null,
-    [patientId, effectivePrescription, renalInputs],
+    [patientId, effectivePrescription, renalInputs, aiResolution],
   );
+
+  const handleAiDrugCheck = (answer) => {
+    setAiDrugCheck(answer);
+    setAiResolution((current) => ({ ...current, ...(answer?.aiResolution ?? {}) }));
+  };
 
   const runSafetyCheck = useCallback(() => {
     if (requestPayload) runCheck(requestPayload);
@@ -195,6 +206,9 @@ export function DoctorMedicationSafetyPage() {
             onRun={runSafetyCheck}
             overrides={overrides}
             onOverride={handleOverride}
+            requestPayload={requestPayload}
+            aiDrugCheck={aiDrugCheck}
+            onAiDrugCheck={handleAiDrugCheck}
             onBack={nav.back}
             onNext={nav.next}
           />
@@ -225,6 +239,7 @@ export function DoctorMedicationSafetyPage() {
             renalInputs={renalInputs}
             doctorName={user?.fullName}
             unchecked={uncheckedItems(safety.result?.summary)}
+            aiResolution={aiResolution}
             onBack={nav.back}
           />
         )}

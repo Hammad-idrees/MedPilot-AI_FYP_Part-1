@@ -33,5 +33,7 @@ router.post("/patients/:patientId/treatment-advice", aiLimiter, treatmentPlanVal
 router.post("/patients/:patientId/treatment-suggestion", aiLimiter, treatmentSuggestionValidator, validateRequest, controller.suggestTreatment);
 
 router.get("/patients/:patientId/lab-interpretation", patientScopedValidator, validateRequest, controller.labInterpretation);
+// AI explanation of all the results together (billed; only on the doctor's click)
+router.post("/patients/:patientId/lab-interpretation/ai", aiLimiter, patientScopedValidator, validateRequest, controller.labAiExplanation);
 
 module.exports = router;

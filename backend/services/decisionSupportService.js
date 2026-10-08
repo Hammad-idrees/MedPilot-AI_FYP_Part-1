@@ -5,7 +5,9 @@ const { ageInYears } = require("../utils/labFlagging");
 const { containsPhrase } = require("../utils/drugMatching");
 const { REVIEW_STATUS } = require("../data/treatmentGuidelines");
 const { findGuidelines, regimenStatus, checkApplicability, mightBePregnant } = require("../utils/treatmentPlan");
-const { interpretLabs } = require("../utils/labInterpretation");
+const { interpretLabs, unexplainedAbnormal } = require("../utils/labInterpretation");
+const { findTrends } = require("../utils/labTrends");
+const labAiService = require("./labAiService");
 const medicationSafetyService = require("./medicationSafetyService");
 const guidelineLibraryService = require("./guidelineLibraryService");
 const treatmentAiService = require("./treatmentAiService");
@@ -238,26 +240,57 @@ async function suggestTreatment(doctorId, patientId, body) {
  * Follow-up tests suggested by the patient's recorded results. Reads the newest result of every test
  * directly (not through the capped report list): newest report first, and the later entry first on a tie.
  */
+const TREND_WINDOW_DAYS = 365;
+const MAX_HISTORY_ROWS = 2000;
+const RESULT_FIELDS = { id: true, testCode: true, testName: true, value: true, unit: true, flag: true, refLow: true, refHigh: true, labReport: { select: { reportDate: true } } };
+const flatten = ({ labReport, ...r }) => ({ ...r, reportDate: labReport.reportDate });
+
 async function labInterpretation(doctorId, patientId) {
   await medicationSafetyService.loadPatientForDoctor(doctorId, patientId);
   const where = { labReport: { patientId: Number(patientId) } };
-  const [rows, resultCount] = await Promise.all([
+  const [rows, history, resultCount] = await Promise.all([
+    prisma.labResult.findMany({ where, orderBy: [{ labReport: { reportDate: "desc" } }, { id: "desc" }], distinct: ["testCode"], select: RESULT_FIELDS }),
+    // a year of history, for the trend rules
     prisma.labResult.findMany({
-      where,
+      where: { labReport: { patientId: Number(patientId), reportDate: { gte: new Date(Date.now() - TREND_WINDOW_DAYS * 24 * 60 * 60 * 1000) } } },
       orderBy: [{ labReport: { reportDate: "desc" } }, { id: "desc" }],
-      distinct: ["testCode"],
-      select: { id: true, testCode: true, testName: true, value: true, unit: true, flag: true, refLow: true, refHigh: true, labReport: { select: { reportDate: true } } },
+      take: MAX_HISTORY_ROWS,
+      select: RESULT_FIELDS,
     }),
     prisma.labResult.count({ where }),
   ]);
-  const latest = rows.map(({ labReport, ...r }) => ({ ...r, reportDate: labReport.reportDate }));
+  const latest = rows.map(flatten);
+  const patterns = interpretLabs(latest);
+  const trends = findTrends(history.map(flatten));
+  const abnormalCount = latest.filter((r) => ["LOW", "HIGH", "CRITICAL_LOW", "CRITICAL_HIGH"].includes(r.flag)).length;
   return {
     patientId: Number(patientId),
     resultCount,
-    patterns: interpretLabs(latest),
+    testCount: latest.length,
+    abnormalCount,
+    patterns,
+    trends,
+    otherAbnormal: unexplainedAbnormal(latest, { patterns, trends }),
     reviewStatus: REVIEW_STATUS,
     disclaimer: PLAN_DISCLAIMER_LAB,
   };
 }
 
-module.exports = { listGuidelines, calculatorInputs, treatmentPlan, treatmentAdvice, suggestTreatment, labInterpretation };
+/** C: an AI explanation of the patient's results as a whole, on the doctor's request. The rule output above stays the base. */
+async function labAiExplanation(doctorId, patientId) {
+  const interpretation = await labInterpretation(doctorId, patientId);
+  if (interpretation.resultCount === 0) throw new ValidationError("This patient has no lab results to explain.");
+  const latest = (
+    await prisma.labResult.findMany({
+      where: { labReport: { patientId: Number(patientId) } },
+      orderBy: [{ labReport: { reportDate: "desc" } }, { id: "desc" }],
+      distinct: ["testCode"],
+      select: RESULT_FIELDS,
+    })
+  ).map(flatten);
+  const explanation = await labAiService.explainLabs(doctorId, patientId, { latest, interpretation });
+  logger.info("Lab AI explanation generated", { patientId, doctorId });
+  return { explanation };
+}
+
+module.exports = { listGuidelines, calculatorInputs, treatmentPlan, treatmentAdvice, suggestTreatment, labInterpretation, labAiExplanation };

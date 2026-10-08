@@ -18,6 +18,8 @@ import { ExtractedResultsTable } from "./components/ExtractedResultsTable";
 import { ResultsSummary } from "./components/ResultsSummary";
 import { ActionBar } from "./components/ActionBar";
 import { ClinicalOutcomeNotice } from "./components/ClinicalOutcomeNotice";
+import { AiReaderChoice } from "./components/AiReaderChoice";
+import { AiReadingSummary } from "./components/AiReadingSummary";
 
 let _uid = 1;
 const uid = () => String(_uid++);
@@ -37,6 +39,8 @@ export function ReceptionistOcrPage() {
   const [saveError, setSaveError] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
   const [savedSet, setSavedSet] = useState(new Set());
+  // optional AI reader for the next scan: "off", "text" or "vision"
+  const [aiMode, setAiMode] = useState("off");
   const processingRef = useRef(false);
 
   const addFiles = useCallback((files) => {
@@ -77,13 +81,14 @@ export function ReceptionistOcrPage() {
     setItemErrors((prev) => ({ ...prev, [item.id]: null }));
 
     try {
-      const { report } = await extractLabReport(token, { file: item.file, patientId: linkedPatient.id });
+      const { report } = await extractLabReport(token, { file: item.file, patientId: linkedPatient.id, aiMode });
       setOcrResults((prev) => ({
         ...prev,
         [item.id]: {
           reportId: report.id,
           metadata: report.metadata,
           confidence: report.confidence,
+          ai: report.ai,
           rows: report.rows,
         },
       }));
@@ -94,7 +99,7 @@ export function ReceptionistOcrPage() {
     } finally {
       processingRef.current = false;
     }
-  }, [selectedIdx, queueItems, linkedPatient, token]);
+  }, [selectedIdx, queueItems, linkedPatient, token, aiMode]);
 
   const updateRows = useCallback((itemId, updater) => {
     setOcrResults((prev) => {
@@ -228,6 +233,9 @@ export function ReceptionistOcrPage() {
             {selectedItem && (
               <>
                 {(selectedItem.status === "pending" || selectedItem.status === "error") && (
+                  <AiReaderChoice value={aiMode} onChange={setAiMode} disabled={selectedItem.status === "processing"} />
+                )}
+                {(selectedItem.status === "pending" || selectedItem.status === "error") && (
                   <button
                     type="button"
                     onClick={processSelected}
@@ -277,6 +285,7 @@ export function ReceptionistOcrPage() {
               <>
                 <ProcessingStatus status={processingStatus} message={itemErrors[selectedItem.id]} />
                 {selectedResult && <ReportMetadataPanel metadata={selectedResult.metadata} />}
+                {selectedResult?.ai ? <AiReadingSummary ai={selectedResult.ai} rows={selectedResult.rows} /> : null}
 
                 {selectedResult && (
                   <ExtractedResultsTable

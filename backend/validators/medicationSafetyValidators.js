@@ -31,6 +31,21 @@ const drugNameRule = (field) =>
 
 const optionalText = (field, max) => body(field).optional({ values: "null" }).isString().isLength({ max }).withMessage(`${field} must be text up to ${max} characters`);
 
+// Brand names the AI identified: { "Augmentin": "amoxicillin + clavulanic acid" }. The server applies an entry only to
+// a drug its rules do not recognise (medicationSafetyService.applyResolution), so this can add checks, never remove them.
+const aiResolutionRule = body("aiResolution")
+  .optional({ values: "null" })
+  .custom((value) => {
+    const isPlainObject = value && typeof value === "object" && !Array.isArray(value);
+    if (!isPlainObject) throw new Error("aiResolution must be an object of drug name to generic name");
+    const entries = Object.entries(value);
+    if (entries.length > MAX_DRUGS) throw new Error(`aiResolution can hold at most ${MAX_DRUGS} entries`);
+    if (entries.some(([key, generic]) => key.length > 100 || typeof generic !== "string" || generic.length > 200)) {
+      throw new Error("Each aiResolution entry must map a drug name to a generic name of up to 200 characters");
+    }
+    return true;
+  });
+
 const checkPrescriptionValidator = [
   patientIdRule,
   body("prescription").isArray({ min: 1, max: MAX_DRUGS }).withMessage(`prescription must contain 1-${MAX_DRUGS} drugs`),
@@ -40,6 +55,7 @@ const checkPrescriptionValidator = [
   gfrRule,
   hepaticRule,
   pregnancyRule,
+  aiResolutionRule,
 ];
 
 // Override reasons become part of the stored record and the PDF, so keys and values are bounded.
@@ -77,6 +93,7 @@ const savePrescriptionValidator = [
   gfrRule,
   hepaticRule,
   pregnancyRule,
+  aiResolutionRule,
 ];
 
 const prescriptionIdValidator = [
@@ -87,4 +104,4 @@ const drugLabelValidator = [
   query("drug").isString().withMessage("drug is required").bail().trim().isLength({ min: 2, max: 60 }).withMessage("drug must be 2 to 60 characters"),
 ];
 
-module.exports = { checkPrescriptionValidator, savePrescriptionValidator, prescriptionIdValidator, drugLabelValidator };
+module.exports = { checkPrescriptionValidator, savePrescriptionValidator, prescriptionIdValidator, drugLabelValidator, aiDrugCheckValidator: checkPrescriptionValidator };

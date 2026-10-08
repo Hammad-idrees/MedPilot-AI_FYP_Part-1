@@ -1,4 +1,7 @@
-const { Prisma } = require("@prisma/client");
+const { withoutPrismaDotenv } = require("../prismaEnvGuard");
+
+// loading Prisma reads backend/.env; under test that must not leak into the run (see utils/prismaEnvGuard.js)
+const { Prisma } = withoutPrismaDotenv(() => require("@prisma/client"));
 const { encryptString, decryptString, blindIndex } = require("./fieldCrypto");
 const { ENCRYPTED_FIELDS, BLIND_INDEXES } = require("./encryptedFields");
 

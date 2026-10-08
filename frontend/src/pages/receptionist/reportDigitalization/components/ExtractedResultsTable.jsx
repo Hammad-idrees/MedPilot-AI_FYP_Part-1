@@ -69,12 +69,41 @@ function UnitCell({ row }) {
   return row.unit || "—";
 }
 
+// How the AI reading compared with the OCR for one row (only when the AI reader was used for this scan).
+function AiCheckCell({ row, onUseAi }) {
+  if (row.aiCheck === "agree") {
+    return <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">✓ AI agrees</span>;
+  }
+  if (row.aiCheck === "accepted") {
+    return <span className="text-[11px] font-semibold text-violet-700">AI value used</span>;
+  }
+  if (row.aiCheck === "disagree") {
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <span className="text-[11px] font-semibold text-amber-800">
+          AI read <span className="font-bold">{row.aiValue}</span>
+        </span>
+        {onUseAi ? (
+          <button type="button" onClick={onUseAi} className="rounded-md bg-violet-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-violet-700">
+            Use AI value
+          </button>
+        ) : null}
+      </span>
+    );
+  }
+  if (row.aiCheck === "ai_only") {
+    return <span className="text-[11px] font-semibold text-violet-700">Found only by AI: check</span>;
+  }
+  return <span className="text-[11px] text-slate-400">Not seen by AI</span>;
+}
+
 export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, editMode }) {
   const [editingCell, setEditingCell] = useState(null);
 
   if (!rows) return null;
 
   const needsReview = rows.filter((r) => r.confidence != null && r.confidence < LOW_CONFIDENCE).length;
+  const aiUsed = rows.some((r) => r.aiCheck);
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -117,6 +146,7 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                 <th className="px-4 py-2.5">Unit</th>
                 <th className="px-4 py-2.5">Reference Range</th>
                 <th className="px-4 py-2.5">Status</th>
+                {aiUsed && <th className="px-4 py-2.5">AI check</th>}
                 {editMode && <th className="px-2 py-2.5 w-8" />}
               </tr>
             </thead>
@@ -126,7 +156,9 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                 const lowConfidence = row.confidence != null && row.confidence < LOW_CONFIDENCE;
                 const cellKey = (field) => `${row.id}-${field}`;
 
-                const rowClass = isAbnormal
+                const rowClass = row.aiCheck === "disagree" || row.aiCheck === "ai_only"
+                  ? "bg-violet-50/50 hover:bg-violet-50/70"
+                  : isAbnormal
                   ? "bg-red-50/40 hover:bg-red-50/60"
                   : lowConfidence
                     ? "bg-amber-50/40 hover:bg-amber-50/60"
@@ -174,6 +206,22 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                     <td className="px-4 py-3">
                       <StatusBadge status={row.status} />
                     </td>
+
+                    {aiUsed && (
+                      <td className="px-4 py-3">
+                        <AiCheckCell
+                          row={row}
+                          onUseAi={
+                            onUpdate && row.aiCheck === "disagree"
+                              ? () => {
+                                  onUpdate(idx, "value", row.aiValue);
+                                  onUpdate(idx, "aiCheck", "accepted");
+                                }
+                              : null
+                          }
+                        />
+                      </td>
+                    )}
 
                     {editMode && (
                       <td className="px-2 py-3">

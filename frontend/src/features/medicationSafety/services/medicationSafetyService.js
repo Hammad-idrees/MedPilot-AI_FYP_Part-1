@@ -8,7 +8,10 @@ export async function runSafetyCheck(token, payload) {
   });
 }
 
-export const downloadPrescriptionPdf = (token, prescriptionId) =>
+// AI check of the drugs the rules do not recognise (billed: only on the doctor's click). Same payload as the safety check.
+export const aiCheckDrugs = (token, payload) => httpRequest("/medication-safety/ai-check", { method: "POST", token, body: payload });
+
+export const downloadPrescriptionPdf =(token, prescriptionId) =>
   httpDownload(`/medication-safety/prescriptions/${prescriptionId}/pdf`, { token });
 
 export const getDrugLabel = (token, drug) =>

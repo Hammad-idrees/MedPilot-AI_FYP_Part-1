@@ -45,9 +45,23 @@ describe("toClinicalResults", () => {
   });
 
   test("skips a test the registry does not know, saying why", () => {
-    const { results, skipped } = toClinicalResults([row({ testCode: "VITD", testName: "Vitamin D", unit: "ng/mL" })]);
+    const { results, skipped } = toClinicalResults([row({ testCode: "T3", testName: "Total T3", unit: "ng/dL" })]);
     expect(results).toEqual([]);
-    expect(skipped).toEqual([{ testName: "Vitamin D", reason: "not tracked in the clinical record" }]);
+    expect(skipped).toEqual([{ testName: "Total T3", reason: "not tracked in the clinical record" }]);
+  });
+
+  test("the vitamins and haematinics the scanner reads are now tracked, converting SI units", () => {
+    const { results, skipped } = toClinicalResults([
+      row({ testCode: "VITD", testName: "Vitamin D", unit: "nmol/L", numericValue: 50 }),
+      row({ testCode: "B12", testName: "Vitamin B12", unit: "pmol/L", numericValue: 148 }),
+      row({ testCode: "FERR", testName: "Ferritin", unit: "ng/mL", numericValue: 8 }),
+    ]);
+    expect(skipped).toEqual([]);
+    expect(results.map((r) => [r.testCode, r.unit, Math.round(r.value)])).toEqual([
+      ["VITD", "ng/mL", 20],
+      ["B12", "pg/mL", 201],
+      ["FERR", "ng/mL", 8],
+    ]);
   });
 
   test("skips a row whose unit cannot be converted safely rather than mis-flagging it", () => {

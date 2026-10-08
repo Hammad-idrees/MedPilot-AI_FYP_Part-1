@@ -41,6 +41,25 @@ const MAPPINGS = {
   CA: { code: "CA", unit: "mg/dL", factors: { "mg/dl": 1, "mmol/l": MG_DL_PER_MMOL.calcium } },
   TSH: { code: "TSH", unit: "mIU/L", factors: { "miu/l": 1 } },
   CRP: { code: "CRP", unit: "mg/L", factors: { "mg/l": 1 } },
+  // read by the OCR service and now tracked in the clinical record
+  MCH: { code: "MCH", unit: "pg", factors: { pg: 1 } },
+  MCHC: { code: "MCHC", unit: "g/dL", factors: { "g/dl": 1, "g/l": 0.1 } },
+  RDW: { code: "RDW", unit: "%", factors: { "%": 1 } },
+  NEUT: { code: "NEUT", unit: "%", factors: { "%": 1 } },
+  LYMPH: { code: "LYMPH", unit: "%", factors: { "%": 1 } },
+  EOS: { code: "EOS", unit: "%", factors: { "%": 1 } },
+  DBIL: { code: "DBIL", unit: "mg/dL", factors: { "mg/dl": 1, "umol/l": 1 / 17.1 } },
+  GGT: { code: "GGT", unit: "U/L", factors: { "u/l": 1 } },
+  TP: { code: "TP", unit: "g/dL", factors: { "g/dl": 1, "g/l": 0.1 } },
+  GLOB: { code: "GLOB", unit: "g/dL", factors: { "g/dl": 1, "g/l": 0.1 } },
+  HCO3: { code: "HCO3", unit: "mmol/L", factors: { "mmol/l": 1 } },
+  PHOS: { code: "PHOS", unit: "mg/dL", factors: { "mg/dl": 1, "mmol/l": 3.097 } },
+  MG: { code: "MG", unit: "mg/dL", factors: { "mg/dl": 1, "mmol/l": 2.431 } },
+  FT4: { code: "FT4", unit: "ng/dL", factors: { "ng/dl": 1, "pmol/l": 1 / 12.87 } },
+  VITD: { code: "VITD", unit: "ng/mL", factors: { "ng/ml": 1, "nmol/l": 1 / 2.496 } },
+  B12: { code: "B12", unit: "pg/mL", factors: { "pg/ml": 1, "pmol/l": 1.355 } },
+  FERR: { code: "FERR", unit: "ng/mL", factors: { "ng/ml": 1 } },
+  IRON: { code: "IRON", unit: "ug/dL", factors: { "ug/dl": 1, "umol/l": 5.585 } },
 };
 
 // Spelling variants seen on Pakistani and international reports, reduced to one key per unit.

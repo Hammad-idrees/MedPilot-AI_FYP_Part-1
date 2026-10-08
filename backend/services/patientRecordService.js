@@ -57,7 +57,7 @@ async function saveDiagnosisReport(doctorUserId, payload) {
 }
 
 async function savePrescriptionRecord(doctorUserId, payload) {
-  const { patientId, drugs, notes, overrides, gfr, hepaticStatus, isPregnant, uncheckedAcknowledged } = payload;
+  const { patientId, drugs, notes, overrides, gfr, hepaticStatus, isPregnant, uncheckedAcknowledged, aiResolution } = payload;
 
   if (!patientId) throw new ValidationError("patientId is required");
   if (!Array.isArray(drugs) || drugs.length === 0)
@@ -76,6 +76,7 @@ async function savePrescriptionRecord(doctorUserId, payload) {
     hepaticStatus,
     isPregnant,
     uncheckedAcknowledged,
+    aiResolution,
   });
 
   const record = await prisma.prescriptionRecord.create({

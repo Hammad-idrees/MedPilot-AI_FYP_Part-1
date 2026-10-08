@@ -4,6 +4,8 @@ const reportIdParam = param("id").isInt({ min: 1 }).withMessage("Report id must 
 
 const extractValidator = [
   body("patientId").isInt({ min: 1 }).withMessage("patientId must be a positive integer"),
+  // optional AI reader, chosen per scan: off (default), text (AI clean-up of the OCR text) or vision (AI second reader)
+  body("aiMode").optional({ values: "falsy" }).isIn(["off", "text", "vision"]).withMessage("aiMode must be off, text or vision"),
 ];
 
 const verifyValidator = [

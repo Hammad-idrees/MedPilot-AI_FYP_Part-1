@@ -1,98 +1,11 @@
-import { ArrowDown, ArrowUp, BookMarked, CalendarDays, Clock, Info, Microscope, Siren, TestTubes } from "lucide-react";
+import { BookMarked, Info, Microscope, TestTubes } from "lucide-react";
 import { Alert } from "../../../components/ui/Alert";
 import { getLabInterpretation } from "../services/decisionSupportService";
 import { useRequest } from "../hooks/useRequest";
 import { ReviewBanner } from "./ReviewBanner";
-
-// How soon to act. Shown with an icon and words, never colour alone.
-const PRIORITY = {
-  urgent: { label: "Review today", icon: Siren, chip: "bg-rose-600 text-white", rail: "bg-rose-500" },
-  soon: { label: "Review within days", icon: Clock, chip: "bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-200", rail: "bg-amber-400" },
-  routine: { label: "Routine review", icon: CalendarDays, chip: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200", rail: "bg-slate-300" },
-};
-
-const STATUS = {
-  CRITICAL_LOW: { label: "Critically low", icon: ArrowDown, cls: "bg-rose-600 text-white", dot: "bg-rose-600" },
-  CRITICAL_HIGH: { label: "Critically high", icon: ArrowUp, cls: "bg-rose-600 text-white", dot: "bg-rose-600" },
-  LOW: { label: "Low", icon: ArrowDown, cls: "bg-amber-100 text-amber-800", dot: "bg-amber-500" },
-  HIGH: { label: "High", icon: ArrowUp, cls: "bg-amber-100 text-amber-800", dot: "bg-amber-500" },
-  NORMAL: { label: "Normal", icon: null, cls: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
-};
-
-const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
-
-/**
- * Where a value sits against its normal range: a grey track with the normal zone in green and a marker
- * for the patient's value. Drawn only when the range is known.
- */
-function RangeBar({ value, refLow, refHigh, dotCls }) {
-  const v = num(value);
-  const lo = num(refLow);
-  const hi = num(refHigh);
-  if (v === null || (lo === null && hi === null)) return null;
-
-  // a scale wide enough to show the normal zone with room either side, and the value
-  const low = lo ?? 0;
-  const high = hi ?? low * 2;
-  const span = Math.max(high - low, Math.abs(high) * 0.1, 1e-6);
-  let min = low - span * 0.6;
-  let max = high + span * 0.6;
-  min = Math.min(min, v - span * 0.1);
-  max = Math.max(max, v + span * 0.1);
-  if (lo !== null && lo >= 0) min = Math.max(min, 0);
-  const pct = (x) => ((x - min) / (max - min)) * 100;
-
-  return (
-    <div className="mt-2" aria-hidden="true">
-      <div className="relative h-2 rounded-full bg-slate-100">
-        <div className="absolute inset-y-0 rounded-full bg-emerald-200" style={{ left: `${pct(low)}%`, width: `${pct(high) - pct(low)}%` }} />
-        <div
-          className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ${dotCls}`}
-          style={{ left: `${Math.min(98, Math.max(2, pct(v)))}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function rangeText(f) {
-  const lo = num(f.refLow);
-  const hi = num(f.refHigh);
-  if (lo !== null && hi !== null) return `Normal ${lo}–${hi} ${f.unit || ""}`;
-  if (hi !== null) return `Normal below ${hi} ${f.unit || ""}`;
-  if (lo !== null) return `Normal above ${lo} ${f.unit || ""}`;
-  return null;
-}
-
-function ResultRow({ f }) {
-  const status = STATUS[f.flag] ?? { label: f.flag.replaceAll("_", " ").toLowerCase(), icon: null, cls: "bg-slate-100 text-slate-700", dot: "bg-slate-500" };
-  const Icon = status.icon;
-  const range = rangeText(f);
-  return (
-    <li className="rounded-xl bg-white p-3.5 ring-1 ring-inset ring-slate-200" aria-label={`${f.testName}: ${f.value} ${f.unit || ""}, ${status.label}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="text-sm font-medium text-slate-700">{f.testName}</span>
-        <span className="flex items-baseline gap-2">
-          <span className="text-lg font-bold tabular-nums text-slate-900">{f.value}</span>
-          <span className="text-xs text-slate-500">{f.unit}</span>
-          <span className={`inline-flex items-center gap-0.5 self-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>
-            {Icon ? <Icon size={11} strokeWidth={3} aria-hidden="true" /> : null}
-            {status.label}
-          </span>
-        </span>
-      </div>
-      <RangeBar value={f.value} refLow={f.refLow} refHigh={f.refHigh} dotCls={status.dot} />
-      <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-slate-500">
-        <span>{range}</span>
-        <span>
-          {fmtDate(f.reportDate)}
-          {f.stale ? <span className="ml-1 font-semibold text-amber-700">· over 3 months old</span> : null}
-        </span>
-      </div>
-    </li>
-  );
-}
+import { LabAiExplanation, OtherAbnormal, TrendCard } from "./LabInsights";
+import { PRIORITY } from "./labResultMeta";
+import { ResultRow } from "./labResultParts";
 
 export function LabPatternCard({ pattern }) {
   const priority = PRIORITY[pattern.urgency] ?? PRIORITY.routine;
@@ -157,19 +70,27 @@ export function LabPatternCard({ pattern }) {
   );
 }
 
-function Summary({ patterns }) {
-  const count = (u) => patterns.filter((p) => p.urgency === u).length;
-  const items = [
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// The whole picture at a glance: how many tests, how many abnormal, and what the rules found.
+function Summary({ data }) {
+  const items = [...data.patterns, ...(data.trends ?? []).filter((t) => t.tone !== "improving")];
+  const count = (u) => items.filter((p) => p.urgency === u).length;
+  const chips = [
     ["urgent", count("urgent")],
     ["soon", count("soon")],
     ["routine", count("routine")],
   ].filter(([, n]) => n > 0);
+  const facts = [
+    data.testCount != null ? plural(data.testCount, "test") : null,
+    data.abnormalCount != null ? `${data.abnormalCount} abnormal` : null,
+    plural(data.patterns.length, "pattern"),
+    plural((data.trends ?? []).length, "trend"),
+  ].filter(Boolean);
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
-      <span className="mr-1 text-sm text-slate-600">
-        {patterns.length === 1 ? "1 pattern found in the latest results:" : `${patterns.length} patterns found in the latest results:`}
-      </span>
-      {items.map(([u, n]) => {
+      <span className="mr-1 text-sm text-slate-600">Latest results: {facts.join(" · ")}</span>
+      {chips.map(([u, n]) => {
         const p = PRIORITY[u];
         const Icon = p.icon;
         return (
@@ -181,6 +102,10 @@ function Summary({ patterns }) {
       })}
     </div>
   );
+}
+
+function SubHeading({ children }) {
+  return <h4 className="pt-1 text-sm font-semibold uppercase tracking-wider text-slate-500">{children}</h4>;
 }
 
 /** What the patient's latest lab results suggest, and the tests that usually come next. Loads when shown. */
@@ -206,25 +131,39 @@ export function LabInterpretationPanel({ patientId, showHeading = true }) {
       ) : null}
 
       {data ? (
-        <>
-          {data.patterns.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
-              {data.resultCount === 0
-                ? "No lab results are recorded for this patient."
-                : "The latest results show no pattern that needs further tests."}
-            </p>
-          ) : (
-            <>
-              <Summary patterns={data.patterns} />
-              <div className="space-y-4">
-                {data.patterns.map((p) => (
-                  <LabPatternCard key={p.id} pattern={p} />
+        data.resultCount === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">No lab results are recorded for this patient.</p>
+        ) : (
+          <>
+            <Summary data={data} />
+            <LabAiExplanation patientId={patientId} />
+
+            {data.trends?.length ? (
+              <div className="space-y-3">
+                <SubHeading>Trends over time</SubHeading>
+                {data.trends.map((t) => (
+                  <TrendCard key={t.id} trend={t} />
                 ))}
               </div>
-            </>
-          )}
-          <ReviewBanner reviewStatus={data.reviewStatus}>{data.disclaimer}</ReviewBanner>
-        </>
+            ) : null}
+
+            <div className="space-y-4">
+              <SubHeading>Patterns in the latest results</SubHeading>
+              {data.patterns.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
+                  {data.otherAbnormal?.length
+                    ? "No pattern rule matches the latest results. The abnormal results are listed below."
+                    : "The latest results show no pattern that needs further tests."}
+                </p>
+              ) : (
+                data.patterns.map((p) => <LabPatternCard key={p.id} pattern={p} />)
+              )}
+            </div>
+
+            <OtherAbnormal results={data.otherAbnormal} />
+            <ReviewBanner reviewStatus={data.reviewStatus}>{data.disclaimer}</ReviewBanner>
+          </>
+        )
       ) : null}
     </section>
   );

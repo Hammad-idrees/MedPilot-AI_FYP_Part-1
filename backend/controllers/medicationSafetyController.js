@@ -2,12 +2,22 @@ const prisma = require("../utils/prisma");
 const medicationSafetyService = require("../services/medicationSafetyService");
 const { renderPrescriptionPdf } = require("../services/prescriptionPdfService");
 const drugLabelService = require("../services/drugLabelService");
+const medicationAiService = require("../services/medicationAiService");
 const { ForbiddenError, NotFoundError } = require("../utils/errors");
 
 const check = async (req, res, next) => {
   try {
     const { result } = await medicationSafetyService.checkPrescription(req.user.id, req.body);
     res.json({ result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// AI check of the drugs the rules do not recognise (billed: only on the doctor's click)
+const aiDrugCheck = async (req, res, next) => {
+  try {
+    res.json(await medicationAiService.checkUnknownDrugs(req.user.id, req.body));
   } catch (err) {
     next(err);
   }
@@ -45,4 +55,4 @@ const prescriptionPdf = async (req, res, next) => {
   }
 };
 
-module.exports = { check, drugLabel, prescriptionPdf };
+module.exports = { check, aiDrugCheck, drugLabel, prescriptionPdf };

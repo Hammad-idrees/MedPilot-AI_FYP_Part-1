@@ -1,3 +1,4 @@
+import { AiDrugCheck } from "./AiDrugCheck";
 import { DrugLabelLookup } from "./DrugLabelLookup";
 import { labelLookupName } from "./drugLabelName";
 import { useEffect, useState } from "react";
@@ -124,7 +125,19 @@ function Section({ title, icon, flags, overrides, onOverride, emptyMsg }) {
   );
 }
 
-export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, overrides, onOverride, onBack, onNext }) {
+export function Step2_SafetyCheck({
+  prescription,
+  existingMeds,
+  safety,
+  onRun,
+  overrides,
+  onOverride,
+  requestPayload = null,
+  aiDrugCheck = null,
+  onAiDrugCheck = null,
+  onBack,
+  onNext,
+}) {
   useEffect(() => {
     onRun();
   }, [onRun]);
@@ -290,6 +303,15 @@ export function Step2_SafetyCheck({ prescription, existingMeds, safety, onRun, o
         <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
           The server could not confirm that every check was made for this prescription.
         </p>
+      )}
+      {Array.isArray(results.resolutions) && results.resolutions.length > 0 && (
+        <p role="note" data-testid="checked-as" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">
+          Checked by the rules under the generic name the AI identified:{" "}
+          {results.resolutions.map((r) => `${r.entered} → ${r.checkedAs}`).join("; ")}.
+        </p>
+      )}
+      {onAiDrugCheck && (notChecked || aiDrugCheck) && (
+        <AiDrugCheck payload={requestPayload} result={aiDrugCheck} onResult={onAiDrugCheck} />
       )}
       {notChecked && unrecognised.some((name) => labelLookupName(name)) && (
         <div className="space-y-2" data-testid="label-lookups">

@@ -14,3 +14,5 @@ export const getTreatmentAdvice = (token, patientId, selection) => post(`/patien
 export const suggestTreatment = (token, patientId, selection) => post(`/patients/${encodeURIComponent(patientId)}/treatment-suggestion`, token, selection);
 
 export const getLabInterpretation = (token, patientId) => get(`/patients/${encodeURIComponent(patientId)}/lab-interpretation`, token);
+// AI explanation of all the results together (billed: only on the doctor's click)
+export const explainLabsWithAi = (token, patientId) => post(`/patients/${encodeURIComponent(patientId)}/lab-interpretation/ai`, token, {});
