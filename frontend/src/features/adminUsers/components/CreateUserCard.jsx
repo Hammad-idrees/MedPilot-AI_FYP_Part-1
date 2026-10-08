@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Alert } from "../../../components/ui/Alert";
 import { Input } from "../../../components/ui/Input";
 import { useAdminUserCreate } from "../hooks/useAdminUserCreate";
@@ -28,7 +28,7 @@ function IconReceptionist() {
 function SectionDivider({ label }) {
   return (
     <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </span>
       <div className="h-px flex-1 bg-slate-100" />
@@ -38,7 +38,7 @@ function SectionDivider({ label }) {
 
 function FieldIcon({ children }) {
   return (
-    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
       {children}
     </span>
   );
@@ -97,7 +97,10 @@ function IconStethoscope() {
 }
 
 function IconInput({ label, icon, id, type = "text", value, onChange, required, error, placeholder }) {
-  const inputId = id || label?.toLowerCase().replace(/\s+/g, "-");
+  // Five of these cards share a page, so an id made from the label alone ("full-name") would repeat and every label would
+  // point at the first card's field.
+  const generatedId = useId();
+  const inputId = id || generatedId;
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="text-[12.5px] font-medium text-slate-700">
@@ -150,6 +153,22 @@ const roleMeta = {
     bgGlow: "bg-sky-300/20",
   },
 };
+
+const staffMeta = (title, subtitle, badge) => ({
+  title,
+  subtitle,
+  badge,
+  icon: <IconReceptionist />,
+  accent: "slate",
+  gradFrom: "from-[#334155]",
+  gradTo: "to-[#64748B]",
+  borderColor: "border-slate-200",
+  bgGlow: "bg-slate-300/20",
+});
+
+roleMeta.LAB_ADMIN = staffMeta("Create Lab Administrator", "Can review the audit log and lab reference ranges.", "Lab admin");
+roleMeta.RESEARCHER = staffMeta("Create Researcher", "Read-only access to the de-identified dataset.", "Researcher");
+roleMeta.STUDENT = staffMeta("Create Student", "Read-only access to fictional demo patients.", "Student");
 
 export function CreateUserCard({ role }) {
   const { create, isLoading, error, fieldErrors, success, clearStatus } =
@@ -337,7 +356,7 @@ export function CreateUserCard({ role }) {
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
               canSubmit && !isLoading
                 ? `bg-linear-to-r ${meta.gradFrom} ${meta.gradTo} hover:opacity-90 focus-visible:ring-blue-500`
-                : "cursor-not-allowed bg-slate-200 text-slate-400 shadow-none",
+                : "cursor-not-allowed bg-slate-200 text-slate-500 shadow-none",
             ].join(" ")}
           >
             {isLoading ? (

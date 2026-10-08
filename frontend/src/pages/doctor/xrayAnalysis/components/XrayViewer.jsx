@@ -103,7 +103,7 @@ export function XrayViewer({
 
         {/* Zoom */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             Zoom
           </span>
           <button
@@ -129,7 +129,7 @@ export function XrayViewer({
 
         {/* Brightness */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             Bright
           </span>
           <input
@@ -144,7 +144,7 @@ export function XrayViewer({
 
         {/* Contrast */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             Contrast
           </span>
           <input

@@ -1,6 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import { usePatients } from "../../../features/patients/hooks/usePatients";
+import {
+  deleteLabReport,
+  extractLabReport,
+  verifyLabReport,
+} from "../../../features/labReports/services/labReportsService";
+import { exportLabReportPdf } from "../../../features/labReports/utils/exportLabReportPdf";
 import { ReceptionistTopNavbar } from "../dashboard/components/ReceptionistTopNavbar";
 import { UploadZone } from "./components/UploadZone";
 import { UploadQueue } from "./components/UploadQueue";
@@ -11,59 +17,25 @@ import { ProcessingStatus } from "./components/ProcessingStatus";
 import { ExtractedResultsTable } from "./components/ExtractedResultsTable";
 import { ResultsSummary } from "./components/ResultsSummary";
 import { ActionBar } from "./components/ActionBar";
+import { ClinicalOutcomeNotice } from "./components/ClinicalOutcomeNotice";
 
 let _uid = 1;
 const uid = () => String(_uid++);
 
-function buildDemoOcrResult() {
-  const templates = [
-    {
-      metadata: {
-        reportType: "Complete Blood Count (CBC)",
-        labName: "MedLab Diagnostics",
-        labDate: new Date().toLocaleDateString("en-PK"),
-        referringPhysician: "Dr. Ahsan Raza",
-      },
-      confidence: 91,
-      rows: [
-        { id: uid(), testName: "Hemoglobin", value: "10.2", unit: "g/dL", referenceRange: "12–17", status: "low" },
-        { id: uid(), testName: "WBC Count", value: "12.8", unit: "×10³/μL", referenceRange: "4.5–11", status: "high" },
-        { id: uid(), testName: "Platelets", value: "198", unit: "×10³/μL", referenceRange: "150–400", status: "normal" },
-        { id: uid(), testName: "RBC Count", value: "3.9", unit: "×10⁶/μL", referenceRange: "4.2–5.4", status: "low" },
-        { id: uid(), testName: "Hematocrit (HCT)", value: "36", unit: "%", referenceRange: "38–50", status: "low" },
-        { id: uid(), testName: "MCV", value: "82", unit: "fL", referenceRange: "80–100", status: "normal" },
-      ],
-    },
-    {
-      metadata: {
-        reportType: "Lipid Profile",
-        labName: "CityPath Labs",
-        labDate: new Date().toLocaleDateString("en-PK"),
-        referringPhysician: "Dr. Nadia Shah",
-      },
-      confidence: 78,
-      rows: [
-        { id: uid(), testName: "Total Cholesterol", value: "224", unit: "mg/dL", referenceRange: "<200", status: "high" },
-        { id: uid(), testName: "LDL Cholesterol", value: "148", unit: "mg/dL", referenceRange: "<130", status: "high" },
-        { id: uid(), testName: "HDL Cholesterol", value: "42", unit: "mg/dL", referenceRange: ">40", status: "normal" },
-        { id: uid(), testName: "Triglycerides", value: "185", unit: "mg/dL", referenceRange: "<150", status: "high" },
-        { id: uid(), testName: "VLDL", value: "37", unit: "mg/dL", referenceRange: "<30", status: "high" },
-      ],
-    },
-  ];
-  return templates[Math.floor(Math.random() * templates.length)];
-}
-
 export function ReceptionistOcrPage() {
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const { patients, isLoading: patientsLoading } = usePatients();
 
   const [queueItems, setQueueItems] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(null);
   const [linkedPatient, setLinkedPatient] = useState(null);
+  // item.id -> { reportId, metadata, confidence, rows }
   const [ocrResults, setOcrResults] = useState({});
+  const [itemErrors, setItemErrors] = useState({});
   const [editMode, setEditMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [savedSet, setSavedSet] = useState(new Set());
   const processingRef = useRef(false);
 
@@ -77,59 +49,134 @@ export function ReceptionistOcrPage() {
   }, [selectedIdx]);
 
   const removeItem = useCallback((idx) => {
-    setQueueItems((prev) => {
-      const next = prev.filter((_, i) => i !== idx);
-      return next;
-    });
+    const item = queueItems[idx];
+    const reportId = item ? ocrResults[item.id]?.reportId : null;
+    // Discard the unreviewed draft on the server; verified reports stay in the patient's record.
+    if (reportId && !savedSet.has(item.id)) {
+      deleteLabReport(token, reportId).catch(() => {});
+    }
+    setQueueItems((prev) => prev.filter((_, i) => i !== idx));
     setSelectedIdx((prev) => {
       if (prev === null) return null;
       if (prev === idx) return null;
       if (prev > idx) return prev - 1;
       return prev;
     });
-  }, []);
+  }, [queueItems, ocrResults, savedSet, token]);
+
+  const setItemStatus = (itemId, status) =>
+    setQueueItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, status } : it)));
 
   const processSelected = useCallback(async () => {
-    if (selectedIdx === null || processingRef.current) return;
+    if (selectedIdx === null || processingRef.current || !linkedPatient) return;
     const item = queueItems[selectedIdx];
     if (!item || item.status === "processed" || item.status === "processing") return;
 
     processingRef.current = true;
+    setItemStatus(item.id, "processing");
+    setItemErrors((prev) => ({ ...prev, [item.id]: null }));
 
-    setQueueItems((prev) =>
-      prev.map((it, i) => (i === selectedIdx ? { ...it, status: "processing" } : it)),
-    );
+    try {
+      const { report } = await extractLabReport(token, { file: item.file, patientId: linkedPatient.id });
+      setOcrResults((prev) => ({
+        ...prev,
+        [item.id]: {
+          reportId: report.id,
+          metadata: report.metadata,
+          confidence: report.confidence,
+          rows: report.rows,
+        },
+      }));
+      setItemStatus(item.id, "processed");
+    } catch (e) {
+      setItemErrors((prev) => ({ ...prev, [item.id]: e?.message || "OCR processing failed" }));
+      setItemStatus(item.id, "error");
+    } finally {
+      processingRef.current = false;
+    }
+  }, [selectedIdx, queueItems, linkedPatient, token]);
 
-    await new Promise((r) => setTimeout(r, 2200));
-
-    const result = buildDemoOcrResult(item.file);
-
-    setQueueItems((prev) =>
-      prev.map((it, i) => (i === selectedIdx ? { ...it, status: "processed" } : it)),
-    );
-    setOcrResults((prev) => ({ ...prev, [item.id]: result }));
-    processingRef.current = false;
-  }, [selectedIdx, queueItems]);
-
-  const updateRow = useCallback((itemId, rowIdx, field, val) => {
+  const updateRows = useCallback((itemId, updater) => {
     setOcrResults((prev) => {
       const result = prev[itemId];
       if (!result) return prev;
-      const rows = result.rows.map((r, i) => (i === rowIdx ? { ...r, [field]: val } : r));
-      return { ...prev, [itemId]: { ...result, rows } };
+      return { ...prev, [itemId]: { ...result, rows: updater(result.rows) } };
     });
   }, []);
 
+  // Editing a value or a unit makes what the scanner read about it (a < or > sign, a catalogue stand-in) stale
+  const STALE_AFTER_EDIT = {
+    value: { qualifier: null },
+    unit: { unitSource: null, printedUnit: "", unitRecognised: true },
+  };
+  const updateRow = (itemId, rowIdx, field, val) =>
+    updateRows(itemId, (rows) =>
+      rows.map((r, i) => (i === rowIdx ? { ...r, [field]: val, ...(STALE_AFTER_EDIT[field] ?? {}) } : r)),
+    );
+
+  const deleteRow = (itemId, rowIdx) =>
+    updateRows(itemId, (rows) => rows.filter((_, i) => i !== rowIdx));
+
+  const addRow = (itemId) =>
+    updateRows(itemId, (rows) => [
+      ...rows,
+      { id: `new-${uid()}`, testName: "", value: "", unit: "", referenceRange: "", status: "unknown", confidence: null },
+    ]);
+
   const handleSave = async () => {
-    if (!selectedItem || !linkedPatient) return;
+    if (!selectedItem || !selectedResult || !linkedPatient) return;
+    const rows = selectedResult.rows.filter((r) => r.testName.trim() || r.value.trim());
+    if (rows.some((r) => !r.testName.trim() || !r.value.trim())) {
+      setSaveError("Every row needs both a test name and a value. Fill them in or delete the row.");
+      return;
+    }
+
     setIsSaving(true);
-    await new Promise((r) => setTimeout(r, 1200));
-    setSavedSet((prev) => new Set([...prev, selectedItem.id]));
-    setIsSaving(false);
+    setSaveError(null);
+    try {
+      const { report, clinical } = await verifyLabReport(token, selectedResult.reportId, {
+        patientId: linkedPatient.id,
+        metadata: selectedResult.metadata,
+        rows: rows.map(({ testName, value, unit, referenceRange, confidence, qualifier }) => ({
+          testName,
+          value,
+          unit: unit || "",
+          referenceRange: referenceRange || "",
+          confidence,
+          qualifier: qualifier || null,
+        })),
+      });
+      // Server re-evaluates flags against the (possibly edited) values and ranges.
+      setOcrResults((prev) => ({
+        ...prev,
+        [selectedItem.id]: { ...prev[selectedItem.id], metadata: report.metadata, rows: report.rows, clinical },
+      }));
+      setSavedSet((prev) => new Set([...prev, selectedItem.id]));
+      setEditMode(false);
+    } catch (e) {
+      const fieldErrors = e?.data?.errors?.map((err) => err.message).join(", ");
+      setSaveError(fieldErrors || e?.message || "Failed to save lab report");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleExport = () => {
-    window.alert("PDF export will be implemented when the backend endpoint is available.");
+  const handleExport = async () => {
+    if (!selectedItem || !selectedResult) return;
+    setIsExporting(true);
+    setSaveError(null);
+    try {
+      await exportLabReportPdf({
+        result: selectedResult,
+        patient: linkedPatient,
+        sourceFileName: selectedItem.file.name,
+        verified: savedSet.has(selectedItem.id),
+      });
+    } catch (e) {
+      setSaveError(`PDF export failed: ${e?.message || "unknown error"}`);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const selectedItem = selectedIdx !== null ? queueItems[selectedIdx] : null;
@@ -141,7 +188,7 @@ export function ReceptionistOcrPage() {
     <div className="min-h-screen bg-slate-50">
       <ReceptionistTopNavbar user={user} onLogout={logout} />
 
-      <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8">
+      <main className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8">
         <div className="mb-7">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-blue-600 to-indigo-600 shadow-md shadow-blue-200">
@@ -165,7 +212,10 @@ export function ReceptionistOcrPage() {
             <UploadQueue
               items={queueItems}
               onRemove={removeItem}
-              onSelect={setSelectedIdx}
+              onSelect={(idx) => {
+                setSelectedIdx(idx);
+                setSaveError(null);
+              }}
               selectedIdx={selectedIdx}
             />
             <PatientLinker
@@ -177,7 +227,7 @@ export function ReceptionistOcrPage() {
 
             {selectedItem && (
               <>
-                {selectedItem.status === "pending" && (
+                {(selectedItem.status === "pending" || selectedItem.status === "error") && (
                   <button
                     type="button"
                     onClick={processSelected}
@@ -186,13 +236,17 @@ export function ReceptionistOcrPage() {
                       "flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold shadow-md transition-all",
                       linkedPatient
                         ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 active:scale-[0.98]"
-                        : "cursor-not-allowed bg-slate-200 text-slate-400",
+                        : "cursor-not-allowed bg-slate-200 text-slate-500",
                     ].join(" ")}
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
-                    {linkedPatient ? "Run OCR Processing" : "Link a patient first"}
+                    {!linkedPatient
+                      ? "Link a patient first"
+                      : selectedItem.status === "error"
+                        ? "Retry OCR Processing"
+                        : "Run OCR Processing"}
                   </button>
                 )}
 
@@ -206,7 +260,7 @@ export function ReceptionistOcrPage() {
           <div className="flex flex-col gap-5 lg:col-span-2">
             {!selectedItem && (
               <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-slate-200 bg-white py-24 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-500">
                   <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -214,21 +268,23 @@ export function ReceptionistOcrPage() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-slate-600">No report selected</p>
-                  <p className="mt-1 text-xs text-slate-400">Upload a file and select it from the queue to begin.</p>
+                  <p className="mt-1 text-xs text-slate-500">Upload a file and select it from the queue to begin.</p>
                 </div>
               </div>
             )}
 
             {selectedItem && (
               <>
-                <ProcessingStatus status={processingStatus} />
+                <ProcessingStatus status={processingStatus} message={itemErrors[selectedItem.id]} />
                 {selectedResult && <ReportMetadataPanel metadata={selectedResult.metadata} />}
 
                 {selectedResult && (
                   <ExtractedResultsTable
                     rows={selectedResult.rows}
-                    editMode={editMode}
+                    editMode={editMode && !isSaved}
                     onUpdate={(rowIdx, field, val) => updateRow(selectedItem.id, rowIdx, field, val)}
+                    onDeleteRow={(rowIdx) => deleteRow(selectedItem.id, rowIdx)}
+                    onAddRow={() => addRow(selectedItem.id)}
                   />
                 )}
 
@@ -242,7 +298,14 @@ export function ReceptionistOcrPage() {
                     onSave={handleSave}
                     disabled={!linkedPatient || isSaved}
                     isSaving={isSaving}
+                    isExporting={isExporting}
                   />
+                )}
+
+                {saveError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                    {saveError}
+                  </div>
                 )}
 
                 {isSaved && (
@@ -253,11 +316,13 @@ export function ReceptionistOcrPage() {
                     Saved to {linkedPatient?.fullName}'s record successfully.
                   </div>
                 )}
+
+                {isSaved && <ClinicalOutcomeNotice clinical={selectedResult?.clinical} />}
               </>
             )}
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

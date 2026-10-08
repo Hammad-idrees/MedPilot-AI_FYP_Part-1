@@ -145,8 +145,8 @@ export function ReceptionistQuickActionCard({
   const arrowClass = isPrimary
     ? "text-white/70 group-hover:text-white"
     : action === "delete"
-      ? "text-slate-400 group-hover:text-rose-600"
-      : "text-slate-400 group-hover:text-blue-600";
+      ? "text-slate-500 group-hover:text-rose-600"
+      : "text-slate-500 group-hover:text-blue-600";
 
   return (
     <button type="button" onClick={onClick} className={cardClass}>

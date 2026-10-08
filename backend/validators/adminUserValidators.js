@@ -5,8 +5,8 @@ const adminUserIdParam = [param("id").isInt().withMessage("User id must be an in
 const listUsersValidator = [
   query("role")
     .optional()
-    .isIn(["DOCTOR", "RECEPTIONIST"])
-    .withMessage("role must be DOCTOR or RECEPTIONIST"),
+    .isIn(["DOCTOR", "RECEPTIONIST", "LAB_ADMIN", "RESEARCHER", "STUDENT"])
+    .withMessage("role must be DOCTOR, RECEPTIONIST, LAB_ADMIN, RESEARCHER or STUDENT"),
 ];
 
 const updateUserValidator = [

@@ -37,7 +37,7 @@ function ScoreBar({ label, pct }) {
 }
 
 /* ── Pathology scores panel ──────────────────────────────────────────────── */
-function PathologyScoresPanel({ pathologyScores }) {
+function PathologyScoresPanel({ pathologyScores, scoresSource }) {
   if (!pathologyScores || typeof pathologyScores !== "object") return null;
 
   const entries = Object.entries(pathologyScores).sort(([, a], [, b]) => Number(b) - Number(a));
@@ -55,7 +55,7 @@ function PathologyScoresPanel({ pathologyScores }) {
         </div>
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">AI Pathology Scores</p>
-          <p className="text-sm font-bold text-slate-900">Condition Probabilities</p>
+          <p className="text-sm font-bold text-slate-900">Screening scores</p>
         </div>
         <span className="ml-auto rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-600 ring-1 ring-indigo-100">
           {entries.length} condition{entries.length !== 1 ? "s" : ""}
@@ -68,6 +68,14 @@ function PathologyScoresPanel({ pathologyScores }) {
           <ScoreBar key={label} label={label} pct={pct} />
         ))}
       </div>
+
+      {scoresSource === "classifier" && (
+        <p data-testid="xray-score-note" className="border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
+          These scores are not probabilities. The classifier is calibrated so that 50% is its own cut-off for each finding: a score
+          above 50% means the model counts that finding as present, and a score near 50% means the image sits right at that cut-off.
+          The colours below are only a guide to the size of the score.
+        </p>
+      )}
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-5 py-3">
@@ -87,7 +95,7 @@ function PathologyScoresPanel({ pathologyScores }) {
 }
 
 /* ── Small result banner ─────────────────────────────────────────────────── */
-function AnalysisBanner({ fileName, hasHeatmap, hasScores }) {
+function AnalysisBanner({ fileName, hasHeatmap, hasScores, title }) {
   const now = new Date().toLocaleString("en-GB", {
     day: "2-digit", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit",
@@ -104,7 +112,7 @@ function AnalysisBanner({ fileName, hasHeatmap, hasScores }) {
           </div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Analysis Complete</p>
-            <h2 className="text-base font-extrabold text-slate-900">MedGemma X-ray Report</h2>
+            <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -128,9 +136,42 @@ function AnalysisBanner({ fileName, hasHeatmap, hasScores }) {
   );
 }
 
+/* ── What the heat map is, and what did not work ─────────────────────────── */
+function AnalysisNotices({ notices }) {
+  const warnings = notices?.warnings ?? [];
+  const showMapNote = Boolean(notices?.heatmapTarget || notices?.disclaimer);
+  if (warnings.length === 0 && !showMapNote) return null;
+
+  return (
+    <div className="flex flex-col gap-2" data-testid="xray-notices">
+      {warnings.map((warning) => (
+        <div key={warning} role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800">
+          {warning}
+        </div>
+      ))}
+      {showMapNote && (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+          {notices.heatmapTarget && (
+            <p>
+              The heat map explains the finding <strong className="text-slate-800">{notices.heatmapTarget}</strong>
+              {notices.model ? ` (${notices.model})` : ""}. Warmer colours mark the parts of the (square, centre-cropped) image that raised that score.
+            </p>
+          )}
+          {notices.heatmapBlank && (
+            <p className="mt-1 font-semibold text-amber-700">
+              Nothing in this image raised any finding's score, so the map is blank. A blank map does not mean the image is normal.
+            </p>
+          )}
+          {notices.disclaimer && <p className="mt-1 text-slate-500">{notices.disclaimer}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Main ────────────────────────────────────────────────────────────────── */
 export function XrayViewerStep({
-  imageUrl, findings, heatmap, pathologyScores, fileName, onReset,
+  imageUrl, findings, heatmap, pathologyScores, notices, fileName, onReset,
   selectedPatientId, onSaveReport, savingReport, reportSaved, saveError,
 }) {
   const hasBoxes = Array.isArray(findings) && findings.some((f) => f.box);
@@ -143,7 +184,10 @@ export function XrayViewerStep({
         fileName={fileName}
         hasHeatmap={!!heatmap}
         hasScores={!!pathologyScores && Object.keys(pathologyScores).length > 0}
+        title={notices?.findingsSource === "classifier" ? "X-ray screening scores" : "MedGemma X-ray Report"}
       />
+
+      <AnalysisNotices notices={notices} />
 
       {/* Sub-header row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -205,7 +249,7 @@ export function XrayViewerStep({
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-bold text-slate-700">Scan viewer</span>
-              <span className="text-[10px] text-slate-400">Adjust brightness &amp; contrast below</span>
+              <span className="text-[10px] text-slate-500">Adjust brightness &amp; contrast below</span>
             </div>
             <XrayViewer
               imageUrl={imageUrl}
@@ -220,7 +264,7 @@ export function XrayViewerStep({
         {/* Right panel: scores + findings */}
         <div className="xl:col-span-2 flex flex-col gap-4">
           {/* Pathology scores — shown first when available */}
-          <PathologyScoresPanel pathologyScores={pathologyScores} />
+          <PathologyScoresPanel pathologyScores={pathologyScores} scoresSource={notices?.scoresSource} />
 
           {/* AI findings text */}
           <AiFindingsPanel findings={findings} />

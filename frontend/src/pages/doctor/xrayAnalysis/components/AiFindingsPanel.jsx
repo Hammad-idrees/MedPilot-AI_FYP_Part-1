@@ -121,7 +121,7 @@ function FindingRow({ text, index }) {
         </div>
         {hasDetail && (
           <ChevronDown
-            className={`mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${open ? "rotate-180 text-blue-500" : ""}`}
+            className={`mt-0.5 h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${open ? "rotate-180 text-blue-500" : ""}`}
           />
         )}
       </button>
@@ -190,7 +190,7 @@ function SectionBlock({ section, delay }) {
           </span>
         </div>
         <ChevronDown
-          className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 ${collapsed ? "rotate-180 text-blue-500" : ""}`}
+          className={`h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200 ${collapsed ? "rotate-180 text-blue-500" : ""}`}
         />
       </button>
 

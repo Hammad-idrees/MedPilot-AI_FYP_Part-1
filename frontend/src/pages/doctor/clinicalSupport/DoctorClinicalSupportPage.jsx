@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Alert } from "../../../components/ui/Alert";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
+import { usePatientLabReports } from "../../../features/clinicalData/hooks/usePatientLabReports";
 import { useRunClinicalDiagnosis } from "../../../features/clinicalSupport/hooks/useRunClinicalDiagnosis";
 import { useSaveDiagnosis } from "../../../features/patientRecords/hooks/useSaveDiagnosis";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
@@ -19,15 +21,27 @@ export function DoctorClinicalSupportPage() {
     refresh,
   } = useMyAssignedPatients();
   const { support, isLoading: running, error, runDiagnosis, reset } = useRunClinicalDiagnosis();
-  const { save: saveDiag, saving: savingDiag, saved: savedDiag, error: saveError, reset: resetSave } = useSaveDiagnosis();
+  const { save: saveDiag, saving: savingDiag, saved: savedDiag, reportId: savedReportId, error: saveError, reset: resetSave } = useSaveDiagnosis();
+
+  // The guided interview hands over what it collected through router state.
+  const prefill = useLocation().state?.interview;
 
   const [patientId, setPatientId] = useState("");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
-  const [chiefComplaint, setChiefComplaint] = useState("");
-  const [symptomsText, setSymptomsText] = useState("");
+  const [chiefComplaint, setChiefComplaint] = useState(prefill?.chiefComplaint ?? "");
+  const [symptomsText, setSymptomsText] = useState(prefill?.symptomsText ?? "");
   const [vitals, setVitals] = useState("");
-  const [additionalNotes, setAdditionalNotes] = useState("");
+  const [additionalNotes, setAdditionalNotes] = useState(prefill?.additionalNotes ?? "");
+  // Lab reports the doctor chose to give the AI: none by default.
+  const [selectedLabReportIds, setSelectedLabReportIds] = useState([]);
+  const labReports = usePatientLabReports(patientId);
+
+  // The report sits below the form: bring it into view when a run starts and when its answer arrives.
+  const reportRef = useRef(null);
+  useEffect(() => {
+    if (running || support || error) reportRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [running, support, error]);
 
   const patientOptions = useMemo(
     () =>
@@ -48,6 +62,7 @@ export function DoctorClinicalSupportPage() {
     const patient = patients.find((p) => String(p.id) === value);
     setAge(patient ? calculateAge(patient.dateOfBirth) : "");
     setGender(patient?.gender || "");
+    setSelectedLabReportIds([]);
     reset();
     resetSave();
   };
@@ -84,13 +99,14 @@ export function DoctorClinicalSupportPage() {
       symptoms,
       vitals: vitals.trim(),
       additionalNotes: additionalNotes.trim(),
+      labReportIds: selectedLabReportIds,
     });
   };
 
   return (
     <div className="min-h-screen bg-(--bg)">
       <DoctorTopNavbar user={user} onLogout={logout} />
-      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 md:px-8 md:py-8">
+      <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <ClinicalHeader onRefresh={refresh} loadingPatients={loadingPatients} patientId={patientId} />
 
         {patientsError ? (
@@ -99,37 +115,42 @@ export function DoctorClinicalSupportPage() {
           </Alert>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <PatientPresentationForm
-            patientOptions={patientOptions}
-            patientId={patientId}
-            selectedPatient={selectedPatient}
-            onPatientChange={onPatientChange}
-            age={age}
-            setAge={setAge}
-            gender={gender}
-            setGender={setGender}
-            chiefComplaint={chiefComplaint}
-            setChiefComplaint={setChiefComplaint}
-            symptomsText={symptomsText}
-            setSymptomsText={setSymptomsText}
-            vitals={vitals}
-            setVitals={setVitals}
-            additionalNotes={additionalNotes}
-            setAdditionalNotes={setAdditionalNotes}
-            onSubmit={onSubmit}
-            canRun={canRun}
-            running={running}
-          />
+        <PatientPresentationForm
+          patientOptions={patientOptions}
+          patientId={patientId}
+          selectedPatient={selectedPatient}
+          onPatientChange={onPatientChange}
+          age={age}
+          setAge={setAge}
+          gender={gender}
+          setGender={setGender}
+          chiefComplaint={chiefComplaint}
+          setChiefComplaint={setChiefComplaint}
+          symptomsText={symptomsText}
+          setSymptomsText={setSymptomsText}
+          vitals={vitals}
+          setVitals={setVitals}
+          additionalNotes={additionalNotes}
+          setAdditionalNotes={setAdditionalNotes}
+          labReports={labReports}
+          selectedLabReportIds={selectedLabReportIds}
+          setSelectedLabReportIds={setSelectedLabReportIds}
+          onSubmit={onSubmit}
+          canRun={canRun}
+          running={running}
+        />
 
+        <div ref={reportRef} className="scroll-mt-6">
           <DiagnosisResultsPanel
             running={running}
             error={error}
             support={support}
             patientId={patientId}
+            patientName={selectedPatient?.fullName}
             onSave={handleSaveDiagnosis}
             saving={savingDiag}
             saved={savedDiag}
+            savedReportId={savedReportId}
             saveError={saveError}
           />
         </div>

@@ -60,15 +60,16 @@ export function ReceptionistHeroCarousel({ onRefresh, isRefreshing }) {
 
   // Progress bar via DOM ref — no setState in rAF
   useEffect(() => {
-    if (paused || !fillRef.current) return undefined;
+    const fill = fillRef.current;
+    if (paused || !fill) return undefined;
 
-    fillRef.current.style.width = "0%";
+    fill.style.width = "0%";
     startRef.current = performance.now();
 
     const tick = (now) => {
-      if (!fillRef.current || !startRef.current) return;
+      if (!startRef.current) return;
       const pct = Math.min((now - startRef.current) / SLIDE_INTERVAL_MS, 1);
-      fillRef.current.style.width = `${pct * 100}%`;
+      fill.style.width = `${pct * 100}%`;
       if (pct < 1) rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -76,7 +77,7 @@ export function ReceptionistHeroCarousel({ onRefresh, isRefreshing }) {
 
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (fillRef.current) fillRef.current.style.width = "0%";
+      fill.style.width = "0%";
     };
   }, [index, paused]);
 

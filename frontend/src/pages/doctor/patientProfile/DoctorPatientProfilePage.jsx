@@ -3,9 +3,12 @@ import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
 import { usePatientRecords } from "../../../features/patientRecords/hooks/usePatientRecords";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
+import { ClinicalDataPanel } from "./components/ClinicalDataPanel";
+import { LabInterpretationPanel } from "../../../features/decisionSupport/components/LabInterpretationPanel";
+import { LabReportCard } from "./components/LabReportCard";
 import {
   User, FileText, Pill, Activity,
-  ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine,
+  ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine, HeartPulse, FlaskConical,
 } from "lucide-react";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -38,7 +41,7 @@ function fmtTime(dateStr) {
 function InfoChip({ label, value, accent }) {
   return (
     <div className={`rounded-xl border px-3 py-2 ${accent || "border-slate-100 bg-slate-50"}`}>
-      <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+      <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">{label}</p>
       <p className="mt-0.5 text-sm font-bold text-slate-800 leading-tight">{value || "—"}</p>
     </div>
   );
@@ -63,7 +66,7 @@ function PatientInfoCard({ patient }) {
           </p>
         </div>
         <div className="ml-auto text-right">
-          <p className="text-[10px] text-slate-400">Registered</p>
+          <p className="text-[10px] text-slate-500">Registered</p>
           <p className="text-xs font-semibold text-slate-600">{fmt(patient.createdAt)}</p>
         </div>
       </div>
@@ -73,6 +76,7 @@ function PatientInfoCard({ patient }) {
         <InfoChip label="CNIC"           value={patient.cnic} />
         <InfoChip label="Phone"          value={patient.phoneNumber} />
         <InfoChip label="Weight"         value={patient.weight ? `${patient.weight} kg` : null} />
+        <InfoChip label="Height"         value={patient.heightCm ? `${patient.heightCm} cm` : null} />
         {patient.allergies && (
           <InfoChip label="Allergies"    value={patient.allergies}
             accent="border-red-100 bg-red-50" />
@@ -85,7 +89,7 @@ function PatientInfoCard({ patient }) {
 
       {meds.length > 0 && (
         <div className="border-t border-slate-100 px-4 pb-4">
-          <p className="mb-2 mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+          <p className="mb-2 mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">
             Current Medications
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -101,8 +105,18 @@ function PatientInfoCard({ patient }) {
   );
 }
 
-function ConfBadge({ value }) {
-  const pct = Math.round((value || 0) * 100);
+const LIKELIHOOD_BADGE = {
+  high: { label: "High", cls: "bg-emerald-100 text-emerald-700" },
+  moderate: { label: "Medium", cls: "bg-amber-100 text-amber-700" },
+  low: { label: "Low", cls: "bg-slate-100 text-slate-500" },
+};
+
+// Claude diagnoses carry a confidence level. Older records carry a percentage (0-100), or a fraction (0-1).
+function ConfBadge({ value, likelihood }) {
+  const band = LIKELIHOOD_BADGE[likelihood];
+  if (band) return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${band.cls}`}>{band.label} confidence</span>;
+  const n = Number(value) || 0;
+  const pct = Math.min(100, Math.round(n > 1 ? n : n * 100));
   const color = pct >= 70 ? "bg-emerald-100 text-emerald-700" : pct >= 40 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500";
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${color}`}>{pct}%</span>;
 }
@@ -125,14 +139,14 @@ function DiagnosisReportCard({ report }) {
             <p className="text-xs text-slate-500">
               {report.symptomsText} · {fmtTime(report.createdAt)}
             </p>
-            <p className="text-[11px] text-slate-400">by Dr. {report.doctor?.fullName}</p>
+            <p className="text-[11px] text-slate-500">by Dr. {report.doctor?.fullName}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
             {report.differentials?.length || 0} differentials
           </span>
-          {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+          {open ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
         </div>
       </button>
 
@@ -140,7 +154,7 @@ function DiagnosisReportCard({ report }) {
         <div className="border-t border-slate-100 px-5 py-4 space-y-3">
           {report.vitals && (
             <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Vitals</p>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Vitals</p>
               <p className="mt-0.5 text-sm text-slate-700">{report.vitals}</p>
             </div>
           )}
@@ -164,7 +178,7 @@ function DiagnosisReportCard({ report }) {
                     {d.reasoning && <p className="text-xs text-slate-500 mt-0.5 max-w-md">{d.reasoning}</p>}
                   </div>
                 </div>
-                <ConfBadge value={d.confidence} />
+                <ConfBadge value={d.confidence} likelihood={d.likelihood} />
               </div>
             ))}
           </div>
@@ -196,7 +210,7 @@ function PrescriptionCard({ record }) {
               {record.drugs?.length || 0} drug{(record.drugs?.length || 0) !== 1 ? "s" : ""} prescribed
             </p>
             <p className="text-xs text-slate-500">{fmtTime(record.createdAt)}</p>
-            <p className="text-[11px] text-slate-400">by Dr. {record.doctor?.fullName}</p>
+            <p className="text-[11px] text-slate-500">by Dr. {record.doctor?.fullName}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -212,7 +226,7 @@ function PrescriptionCard({ record }) {
               </span>
             )}
           </div>
-          {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+          {open ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
         </div>
       </button>
 
@@ -232,7 +246,7 @@ function PrescriptionCard({ record }) {
             <tbody className="divide-y divide-slate-50">
               {(record.drugs || []).map((d, i) => (
                 <tr key={i} className="hover:bg-slate-50/50">
-                  <td className="px-4 py-2.5 text-xs text-slate-400">{i + 1}</td>
+                  <td className="px-4 py-2.5 text-xs text-slate-500">{i + 1}</td>
                   <td className="px-4 py-2.5 font-bold text-slate-900">{d.drugName}</td>
                   <td className="px-4 py-2.5 font-semibold text-blue-700">{d.dose}</td>
                   <td className="px-4 py-2.5 text-slate-600">{d.route}</td>
@@ -276,7 +290,7 @@ function XrayReportCard({ report }) {
               {report.imageName || "Chest X-ray"}
             </p>
             <p className="text-xs text-slate-500">{fmtTime(report.createdAt)}</p>
-            <p className="text-[11px] text-slate-400">by Dr. {report.doctor?.fullName}</p>
+            <p className="text-[11px] text-slate-500">by Dr. {report.doctor?.fullName}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -285,7 +299,7 @@ function XrayReportCard({ report }) {
               {scores.length} condition{scores.length !== 1 ? "s" : ""} scored
             </span>
           )}
-          {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+          {open ? <ChevronUp size={16} className="text-slate-500" /> : <ChevronDown size={16} className="text-slate-500" />}
         </div>
       </button>
 
@@ -293,14 +307,14 @@ function XrayReportCard({ report }) {
         <div className="border-t border-slate-100 px-5 py-4 space-y-4">
           {/* Findings */}
           <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-            <p className="mb-1 text-[9px] font-bold uppercase tracking-widest text-slate-400">AI Findings</p>
+            <p className="mb-1 text-[9px] font-bold uppercase tracking-widest text-slate-500">AI Findings</p>
             <p className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed">{report.findings}</p>
           </div>
 
           {/* Pathology scores */}
           {scores.length > 0 && (
             <div>
-              <p className="mb-2 text-[9px] font-bold uppercase tracking-widest text-slate-400">Pathology Scores</p>
+              <p className="mb-2 text-[9px] font-bold uppercase tracking-widest text-slate-500">Pathology Scores</p>
               <div className="space-y-2">
                 {scores.map(([label, pct]) => {
                   const value = Math.min(100, Math.max(0, Number(pct) || 0));
@@ -332,7 +346,7 @@ function EmptyHistory({ label }) {
     <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 py-12 text-center">
       <Activity size={28} className="mb-3 text-slate-300" />
       <p className="text-sm font-semibold text-slate-500">No {label} saved yet</p>
-      <p className="mt-0.5 text-xs text-slate-400">Records will appear here once saved from the relevant module.</p>
+      <p className="mt-0.5 text-xs text-slate-500">Records will appear here once saved from the relevant module.</p>
     </div>
   );
 }
@@ -357,8 +371,10 @@ export function DoctorPatientProfilePage() {
 
   const TABS = [
     { id: "diagnoses",     label: "Diagnosis Reports", icon: <FileText size={14} />,  count: data?.diagnoses?.length },
+    { id: "labs",          label: "Lab Reports",       icon: <FlaskConical size={14} />, count: data?.labReports?.length },
     { id: "prescriptions", label: "Prescriptions",     icon: <Pill size={14} />,       count: data?.prescriptions?.length },
     { id: "xrays",         label: "X-ray Reports",     icon: <ScanLine size={14} />,   count: data?.xrayReports?.length },
+    { id: "clinical",      label: "Vitals & Labs",     icon: <HeartPulse size={14} /> },
   ];
 
   return (
@@ -386,7 +402,7 @@ export function DoctorPatientProfilePage() {
                   Patient Profile
                 </h1>
                 <p className="mt-1 text-sm text-blue-100/80">
-                  View saved diagnosis reports, prescriptions and X-ray records for your assigned patients.
+                  View saved records, vitals, lab results and visit history for your assigned patients.
                 </p>
               </div>
             </div>
@@ -395,6 +411,7 @@ export function DoctorPatientProfilePage() {
             <div className="flex flex-wrap gap-2">
               {[
                 { icon: <FileText size={13} />, label: "Diagnoses" },
+                { icon: <FlaskConical size={13} />, label: "Lab Reports" },
                 { icon: <Pill size={13} />,     label: "Prescriptions" },
                 { icon: <ScanLine size={13} />, label: "X-ray Reports" },
               ].map(({ icon, label }) => (
@@ -410,7 +427,7 @@ export function DoctorPatientProfilePage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="mb-3 text-sm font-bold text-slate-800">Select a patient</p>
           <div className="relative mb-3">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -422,7 +439,7 @@ export function DoctorPatientProfilePage() {
           {loadingPatients ? (
             <div className="h-10 animate-pulse rounded-xl bg-slate-100" />
           ) : filteredPatients.length === 0 ? (
-            <p className="py-3 text-center text-xs text-slate-400">No assigned patients found</p>
+            <p className="py-3 text-center text-xs text-slate-500">No assigned patients found</p>
           ) : (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {filteredPatients.map((p) => {
@@ -491,14 +508,14 @@ export function DoctorPatientProfilePage() {
                 </div>
 
                 {/* Tabs */}
-                <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+                <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1">
                   {TABS.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setTab(t.id)}
                       className={[
-                        "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all",
+                        "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-all",
                         tab === t.id
                           ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200"
                           : "text-slate-500 hover:text-slate-700",
@@ -530,6 +547,20 @@ export function DoctorPatientProfilePage() {
                   </div>
                 )}
 
+                {tab === "labs" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical size={15} className="text-teal-500" />
+                      <p className="text-sm font-bold text-slate-700">
+                        {(data.labReports || []).length} verified lab report{(data.labReports || []).length !== 1 ? "s" : ""}
+                      </p>
+                    </div>
+                    {(data.labReports || []).length === 0
+                      ? <EmptyHistory label="lab reports" />
+                      : data.labReports.map((r) => <LabReportCard key={r.id} report={r} />)}
+                  </div>
+                )}
+
                 {tab === "prescriptions" && (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2">
@@ -541,6 +572,13 @@ export function DoctorPatientProfilePage() {
                     {data.prescriptions.length === 0
                       ? <EmptyHistory label="prescriptions" />
                       : data.prescriptions.map((r) => <PrescriptionCard key={r.id} record={r} />)}
+                  </div>
+                )}
+
+                {tab === "clinical" && (
+                  <div className="space-y-6">
+                    <ClinicalDataPanel patientId={patientId} />
+                    <LabInterpretationPanel patientId={patientId} />
                   </div>
                 )}
 

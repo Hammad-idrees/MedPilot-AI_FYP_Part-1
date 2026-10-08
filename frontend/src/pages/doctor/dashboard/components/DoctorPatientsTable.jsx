@@ -22,13 +22,13 @@ function calculateAge(dob) {
 
 const BLOOD_COLORS = {
   "A+": "bg-red-50 text-red-700 ring-red-100",
-  "A-": "bg-red-50 text-red-600 ring-red-100",
+  "A-": "bg-red-50 text-red-700 ring-red-100",
   "B+": "bg-blue-50 text-blue-700 ring-blue-100",
   "B-": "bg-blue-50 text-blue-600 ring-blue-100",
   "AB+": "bg-purple-50 text-purple-700 ring-purple-100",
   "AB-": "bg-purple-50 text-purple-600 ring-purple-100",
   "O+": "bg-emerald-50 text-emerald-700 ring-emerald-100",
-  "O-": "bg-emerald-50 text-emerald-600 ring-emerald-100",
+  "O-": "bg-emerald-50 text-emerald-700 ring-emerald-100",
 };
 
 function BloodBadge({ value }) {
@@ -72,7 +72,7 @@ function PatientRow({ patient }) {
           </div>
           <div>
             <div className="text-sm font-semibold text-slate-900">{patient.fullName}</div>
-            <div className="text-[10px] text-slate-400">ID #{patient.id}</div>
+            <div className="text-[10px] text-slate-500">ID #{patient.id}</div>
           </div>
         </div>
       </td>
@@ -80,7 +80,7 @@ function PatientRow({ patient }) {
       {/* Age / Gender */}
       <td className="px-3 py-3 text-xs text-slate-600">
         <span className="font-medium text-slate-800">{age != null ? `${age} yrs` : "—"}</span>
-        <span className="ml-1.5 text-slate-400">{patient.gender || "—"}</span>
+        <span className="ml-1.5 text-slate-500">{patient.gender || "—"}</span>
       </td>
 
       {/* Blood group */}
@@ -108,7 +108,7 @@ function PatientRow({ patient }) {
             </span>
           )}
           {!hasAllergies && !hasChronic && (
-            <span className="text-[10px] text-slate-400">None flagged</span>
+            <span className="text-[10px] text-slate-500">None flagged</span>
           )}
         </div>
       </td>
@@ -162,7 +162,7 @@ export function DoctorPatientsTable({ patients = [], isLoading }) {
               {["Patient", "Age / Sex", "Blood", "Flags", "Actions"].map((h) => (
                 <th
                   key={h}
-                  className="px-3 py-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 first:pl-4 last:pr-4"
+                  className="px-3 py-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-500 first:pl-4 last:pr-4"
                 >
                   {h}
                 </th>
@@ -174,7 +174,7 @@ export function DoctorPatientsTable({ patients = [], isLoading }) {
               [0, 1, 2].map((i) => <SkeletonRow key={i} />)
             ) : patients.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-10 text-center text-sm text-slate-400">
+                <td colSpan={5} className="py-10 text-center text-sm text-slate-500">
                   No assigned patients yet.
                 </td>
               </tr>

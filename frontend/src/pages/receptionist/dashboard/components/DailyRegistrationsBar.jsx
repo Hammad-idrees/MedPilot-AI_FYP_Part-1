@@ -28,7 +28,7 @@ function CustomTooltip({ active, payload, label }) {
       <p className="text-xs font-bold text-slate-500">{label}</p>
       <p className="mt-0.5 text-lg font-extrabold text-blue-600">
         {val}
-        <span className="ml-1 text-xs font-semibold text-slate-400">
+        <span className="ml-1 text-xs font-semibold text-slate-500">
           patient{val !== 1 ? "s" : ""}
         </span>
       </p>
@@ -71,11 +71,11 @@ export function DailyRegistrationsBar({ patients, isLoading }) {
         <div className="flex flex-wrap gap-2">
           <div className="flex flex-col items-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-1.5">
             <span className="text-base font-extrabold leading-none text-blue-700">{total}</span>
-            <span className="text-[10px] font-medium text-blue-500">this week</span>
+            <span className="text-[10px] font-medium text-blue-700">this week</span>
           </div>
           <div className="flex flex-col items-center rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-1.5">
             <span className="text-base font-extrabold leading-none text-indigo-700">{today}</span>
-            <span className="text-[10px] font-medium text-indigo-500">today</span>
+            <span className="text-[10px] font-medium text-indigo-700">today</span>
           </div>
         </div>
       </div>

@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
-import { DOSE_GUIDE } from "../data/drugDatabase";
+import { useEffect } from "react";
+import { SEVERITY_META } from "./constants";
+
+const HEPATIC_OPTIONS = ["Normal", "Mild impairment", "Moderate impairment", "Severe impairment"];
+const RECHECK_DELAY_MS = 500;
 
 function calcAge(dob) {
   if (!dob) return null;
@@ -11,171 +14,216 @@ function calcAge(dob) {
   return age >= 0 ? age : null;
 }
 
-function getDoseGuide(drugName) {
-  const key = drugName.toLowerCase().replace(/\s+/g, "");
-  for (const [k, v] of Object.entries(DOSE_GUIDE)) {
-    if (key.includes(k)) return { key: k, ...v };
-  }
-  return null;
-}
-
-function parseDoseNumber(doseStr) {
-  const m = String(doseStr).match(/[\d.]+/);
-  return m ? parseFloat(m[0]) : null;
-}
-
 function StatusPill({ status }) {
-  if (status === "ok") return (
-    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">Within range</span>
-  );
-  if (status === "high") return (
-    <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700">Above max</span>
-  );
-  if (status === "low") return (
-    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">Below min</span>
-  );
-  return <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500">No reference</span>;
+  const styles = {
+    ok: ["bg-emerald-100 text-emerald-700", "Within range"],
+    high: ["bg-red-100 text-red-700", "Above max"],
+    low: ["bg-amber-100 text-amber-700", "Below min"],
+  };
+  const [cls, label] = styles[status] || ["bg-slate-100 text-slate-500", "No reference"];
+  return <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${cls}`}>{label}</span>;
 }
 
-function DrugDosageRow({ item, gfr, adjustments, onAdjust }) {
-  const guide = getDoseGuide(item.drugName);
-  const proposed = parseDoseNumber(item.dose);
-  const unit = guide?.unit || "";
-
-  const recommended = useMemo(() => {
-    if (!guide) return null;
-    let min = guide.adultMin;
-    let max = guide.adultMax;
-    if (guide.renalAdjust && gfr) {
-      const g = Number(gfr);
-      if (!isNaN(g) && g < 30) { min = Math.round(min * 0.5); max = Math.round(max * 0.5); }
-      else if (!isNaN(g) && g < 60) { min = Math.round(min * 0.75); max = Math.round(max * 0.75); }
-    }
-    return { min, max };
-  }, [guide, gfr]);
-
-  const status = useMemo(() => {
-    if (!recommended || proposed == null) return "unknown";
-    if (proposed >= recommended.min && proposed <= recommended.max) return "ok";
-    if (proposed > recommended.max) return "high";
-    return "low";
-  }, [recommended, proposed]);
-
-  const suggestion = useMemo(() => {
-    if (status === "high" && recommended) return `Suggested: ${recommended.max} ${unit}`;
-    if (status === "low"  && recommended) return `Suggested: ${recommended.min} ${unit}`;
-    return null;
-  }, [status, recommended, unit]);
-
-  const currentAdj = adjustments[item.id] ?? item.dose;
-
+function DrugFlags({ flags }) {
+  if (flags.length === 0) return null;
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3">
-        <div>
-          <p className="text-sm font-extrabold text-slate-900">{item.drugName}</p>
-          <p className="text-xs text-slate-500">{item.route} · {item.frequency} · {item.duration}</p>
-        </div>
-        <StatusPill status={status} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
-        {/* Proposed */}
-        <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proposed Dose</p>
-          <p className={`mt-1 text-xl font-extrabold ${status === "high" ? "text-red-600" : status === "low" ? "text-amber-600" : "text-slate-900"}`}>
-            {item.dose}
+    <div className="space-y-1.5 border-t border-slate-100 px-4 py-3">
+      {flags.map((f) => {
+        const meta = SEVERITY_META[f.severity] || SEVERITY_META.info;
+        return (
+          <p key={f.id} className={`rounded-lg border px-3 py-1.5 text-xs ${meta.card}`}>
+            <span className={`mr-2 rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${meta.pill}`}>{meta.label}</span>
+            {f.message}
           </p>
-          {status !== "ok" && status !== "unknown" && (
-            <p className={`mt-0.5 text-[11px] font-semibold ${status === "high" ? "text-red-500" : "text-amber-500"}`}>
-              {status === "high" ? "Exceeds maximum" : "Below minimum"}
-            </p>
-          )}
-        </div>
-
-        {/* Recommended */}
-        <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Recommended Range</p>
-          {recommended ? (
-            <>
-              <p className="mt-1 text-xl font-extrabold text-emerald-700">
-                {recommended.min}–{recommended.max} {unit}
-              </p>
-              <p className="mt-0.5 text-[11px] text-emerald-600">{guide?.note}</p>
-            </>
-          ) : (
-            <p className="mt-1 text-sm text-slate-400">No reference data available</p>
-          )}
-        </div>
-
-        {/* Adjustment */}
-        <div className="rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Adjusted Dose</p>
-          <div className="mt-1 flex items-center gap-2">
-            <input
-              type="text"
-              value={currentAdj}
-              onChange={(e) => onAdjust(item.id, e.target.value)}
-              className="w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-200"
-            />
-          </div>
-          {suggestion && (
-            <button type="button" onClick={() => onAdjust(item.id, suggestion.replace("Suggested: ", ""))}
-              className="mt-1.5 text-[11px] font-semibold text-blue-600 hover:underline">
-              {suggestion} — Apply
-            </button>
-          )}
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 }
 
-export function Step3_DosagePreview({ prescription, patient, adjustments, onAdjust, onBack, onNext }) {
+function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
+  const currentAdj = adjustments[item.id] ?? item.dose;
+  const status = row?.status || "unknown";
+  const suggestion =
+    row && (status === "high" || status === "low")
+      ? `${status === "high" ? row.recommended.max : row.recommended.min} ${row.unit}`
+      : null;
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3">
+        <div>
+          <p className="text-sm font-extrabold text-slate-900">{item.drugName}</p>
+          <p className="text-xs text-slate-500">
+            {item.route} · {item.frequency} · {item.duration}
+          </p>
+        </div>
+        <StatusPill status={status} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Proposed Dose</p>
+          <p className="mt-1 text-xl font-extrabold text-slate-900">{item.dose}</p>
+        </div>
+
+        <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-4 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Recommended Range</p>
+          {row ? (
+            <>
+              <p className="mt-1 text-xl font-extrabold text-emerald-700">
+                {row.recommended.min}–{row.recommended.max} {row.unit}
+              </p>
+              <p className="mt-0.5 text-[11px] text-emerald-600">
+                {row.renalAdjusted ? "Adjusted for renal function. " : ""}
+                {row.note}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-slate-500">No reference data available</p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Adjusted Dose</p>
+          <input
+            type="text"
+            value={currentAdj}
+            onChange={(e) => onAdjust(item.id, e.target.value)}
+            className="mt-1 w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-400"
+          />
+          {suggestion && (
+            <button
+              type="button"
+              onClick={() => onAdjust(item.id, suggestion)}
+              className="mt-1.5 text-[11px] font-semibold text-blue-600 hover:underline"
+            >
+              Suggested: {suggestion} — Apply
+            </button>
+          )}
+        </div>
+      </div>
+      <DrugFlags flags={flags} />
+    </div>
+  );
+}
+
+export function Step3_DosagePreview({
+  prescription,
+  patient,
+  adjustments,
+  onAdjust,
+  overrides,
+  safety,
+  onRun,
+  renalInputs,
+  onRenalInputs,
+  onBack,
+  onNext,
+}) {
+  // Any change to a dose, the GFR or the hepatic status is re-checked by the server.
+  useEffect(() => {
+    const timer = setTimeout(onRun, RECHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [onRun]);
+
+  const result = safety.result;
   const age = calcAge(patient?.dateOfBirth);
-  const [gfr, setGfr] = useState(patient?.gfr ?? "");
-  const [hepatic, setHepatic] = useState(patient?.hepaticStatus ?? "Normal");
+  const derived = result?.renal?.source === "lab" ? result.renal.crcl : null;
+
+  // A dose change can raise a critical flag that Step 2 never showed.
+  const unacknowledged = (result?.flags || []).filter((f) => f.severity === "critical" && !overrides[f.id]);
+  const blocked = safety.isLoading || safety.stale || !result || unacknowledged.length > 0;
 
   return (
     <div className="space-y-5">
-      {/* Patient parameters banner */}
       <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-4">
-        {[
-          { label: "Age",     value: age != null ? `${age} yrs` : "—" },
-          { label: "Weight",  value: patient?.weight ? `${patient.weight} kg` : "—" },
-          { label: "GFR (mL/min)", value: <input type="number" min={0} max={120} value={gfr} onChange={(e) => setGfr(e.target.value)} placeholder="Enter GFR" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-sm outline-none focus:border-blue-400" /> },
-          { label: "Hepatic Status", value: <select value={hepatic} onChange={(e) => setHepatic(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-sm outline-none focus:border-blue-400">
-              {["Normal","Mild impairment","Moderate impairment","Severe impairment"].map((o) => <option key={o}>{o}</option>)}
-            </select> },
-        ].map(({ label, value }) => (
-          <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
-            <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
-            <div className="mt-1 text-sm font-bold text-slate-800">{value}</div>
-          </div>
-        ))}
+        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Age</p>
+          <div className="mt-1 text-sm font-bold text-slate-800">{age != null ? `${age} yrs` : "—"}</div>
+        </div>
+        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Weight</p>
+          <div className="mt-1 text-sm font-bold text-slate-800">{patient?.weight ? `${patient.weight} kg` : "—"}</div>
+        </div>
+        <label className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Creatinine clearance (mL/min)</p>
+          <input
+            type="number"
+            min={0}
+            max={250}
+            value={renalInputs.gfr}
+            onChange={(e) => onRenalInputs({ ...renalInputs, gfr: e.target.value })}
+            placeholder={derived != null ? `${derived} (from labs)` : "Enter if known"}
+            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm font-bold text-slate-800 outline-none focus:border-blue-400"
+          />
+        </label>
+        <label className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Hepatic status</p>
+          <select
+            value={renalInputs.hepaticStatus}
+            onChange={(e) => onRenalInputs({ ...renalInputs, hepaticStatus: e.target.value })}
+            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm font-bold text-slate-800 outline-none focus:border-blue-400"
+          >
+            {HEPATIC_OPTIONS.map((option) => (
+              <option key={option}>{option}</option>
+            ))}
+          </select>
+        </label>
       </div>
 
-      {/* Per-drug dosage rows */}
+      {patient?.gender && patient.gender !== "MALE" && (
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm">
+          <input
+            type="checkbox"
+            checked={renalInputs.isPregnant}
+            onChange={(e) => onRenalInputs({ ...renalInputs, isPregnant: e.target.checked })}
+            className="h-4 w-4 accent-blue-600"
+          />
+          Patient is pregnant (applies pregnancy contraindications)
+        </label>
+      )}
+
+      {safety.error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          Dose review failed: {safety.error.message}
+        </p>
+      )}
+      {(safety.isLoading || safety.stale) && <p className="text-xs font-semibold text-slate-500">Updating dose review…</p>}
+      {unacknowledged.length > 0 && !safety.isLoading && !safety.stale && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          {unacknowledged.length} critical flag{unacknowledged.length > 1 ? "s are" : " is"} not acknowledged. Go back to the
+          Safety Check step to acknowledge {unacknowledged.length > 1 ? "them" : "it"} with a clinical reason.
+        </p>
+      )}
+
       <div className="space-y-4">
-        {prescription.map((item) => (
-          <DrugDosageRow key={item.id} item={item} gfr={gfr} adjustments={adjustments} onAdjust={onAdjust} />
+        {prescription.map((item, index) => (
+          <DrugDosageRow
+            key={item.id}
+            item={item}
+            row={result?.dosing.find((r) => r.index === index)}
+            flags={(result?.doseFlags || []).filter((f) => f.drug === item.drugName)}
+            adjustments={adjustments}
+            onAdjust={onAdjust}
+          />
         ))}
       </div>
 
-      {/* Nav */}
       <div className="flex items-center justify-between pt-2">
-        <button type="button" onClick={onBack}
-          className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+        >
           Back
         </button>
-        <button type="button" onClick={onNext}
-          className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-200 hover:bg-blue-700 active:scale-[0.98] transition-all">
+        <button
+          type="button"
+          onClick={onNext}
+          disabled={blocked}
+          className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-200 hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+        >
           Generate Prescription
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
         </button>
       </div>
     </div>

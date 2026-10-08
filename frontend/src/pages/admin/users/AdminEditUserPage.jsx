@@ -1,15 +1,17 @@
 import { AppShell } from "../../../layouts/AppShell";
 import { Alert } from "../../../components/ui/Alert";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAdminUsers } from "../../../features/adminUsers/hooks/useAdminUsers";
 import { useAdminUserUpdate } from "../../../features/adminUsers/hooks/useAdminUserMutations";
+import { MANAGED_ROLES, roleLabel } from "../../../features/adminUsers/roles";
+import { roleMeta } from "../../../features/adminUsers/roleMeta";
 
 // ── tiny shared primitives ────────────────────────────────────────────────────
 
 function SectionDivider({ label }) {
   return (
     <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
         {label}
       </span>
       <div className="h-px flex-1 bg-slate-100" />
@@ -35,7 +37,7 @@ function IconInput({
         {label} {required && <span className="text-red-500">*</span>}
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
           {icon}
         </span>
         <input
@@ -142,18 +144,6 @@ const IconSave = I(
   </>,
 );
 
-const ROLE_META = {
-  DOCTOR: {
-    grad: "from-[#1E40AF] to-[#2563EB]",
-    badge: "bg-blue-50 text-blue-700 ring-blue-100",
-    label: "Doctor",
-  },
-  RECEPTIONIST: {
-    grad: "from-[#0369a1] to-[#0EA5E9]",
-    badge: "bg-sky-50  text-sky-700  ring-sky-100",
-    label: "Receptionist",
-  },
-};
 
 // ── main page ─────────────────────────────────────────────────────────────────
 export function AdminEditUserPage() {
@@ -188,7 +178,7 @@ export function AdminEditUserPage() {
   }, [users, search]);
 
   const selectedUser = byId.get(String(selectedUserId)) || null;
-  const meta = ROLE_META[selectedUser?.role] || ROLE_META.DOCTOR;
+  const meta = roleMeta(selectedUser?.role);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -198,8 +188,10 @@ export function AdminEditUserPage() {
   const [specialization, setSpecialization] = useState("");
   const [licenceNumber, setLicenceNumber] = useState("");
 
-  useEffect(() => {
-    if (!selectedUser) return;
+  // Reset the form from the server's copy whenever that copy changes (a different user, or the list reloaded after a save).
+  const [formSource, setFormSource] = useState(null);
+  if (selectedUser && selectedUser !== formSource) {
+    setFormSource(selectedUser);
     setFullName(selectedUser.fullName || "");
     setEmail(selectedUser.email || "");
     setPhoneNumber(selectedUser.phoneNumber || "");
@@ -207,7 +199,7 @@ export function AdminEditUserPage() {
     setPassword("");
     setSpecialization(selectedUser.doctorProfile?.specialization || "");
     setLicenceNumber(selectedUser.doctorProfile?.licenceNumber || "");
-  }, [selectedUser]);
+  }
 
   const onSave = async (e) => {
     e.preventDefault();
@@ -240,7 +232,7 @@ export function AdminEditUserPage() {
                 Edit user details
               </h1>
               <p className="mt-0.5 text-xs text-slate-500">
-                Select a doctor or receptionist and update their information.
+                Select an account and update its information.
               </p>
             </div>
             <div className="flex gap-2">
@@ -290,8 +282,8 @@ export function AdminEditUserPage() {
             </p>
 
             {/* role filter pills */}
-            <div className="flex gap-2">
-              {["", "DOCTOR", "RECEPTIONIST"].map((r) => (
+            <div className="flex flex-wrap gap-2">
+              {["", ...MANAGED_ROLES.map((role) => role.value)].map((r) => (
                 <button
                   key={r}
                   onClick={() => {
@@ -305,14 +297,14 @@ export function AdminEditUserPage() {
                       : "bg-white text-slate-600 ring-slate-200 hover:ring-slate-300",
                   ].join(" ")}
                 >
-                  {r === "" ? "All" : r[0] + r.slice(1).toLowerCase()}
+                  {r === "" ? "All" : roleLabel(r)}
                 </button>
               ))}
             </div>
 
             {/* search */}
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
                 <IconSearch />
               </span>
               <input
@@ -326,12 +318,12 @@ export function AdminEditUserPage() {
             {/* user list */}
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
               {filteredUsers.length === 0 && (
-                <p className="p-4 text-center text-xs text-slate-400">
+                <p className="p-4 text-center text-xs text-slate-500">
                   No users found
                 </p>
               )}
               {filteredUsers.slice(0, 200).map((u) => {
-                const m = ROLE_META[u.role] || ROLE_META.DOCTOR;
+                const m = roleMeta(u.role);
                 const active = String(u.id) === String(selectedUserId);
                 return (
                   <button
@@ -351,7 +343,7 @@ export function AdminEditUserPage() {
                       <p className="truncate text-sm font-medium text-slate-800">
                         {u.fullName}
                       </p>
-                      <p className="truncate text-xs text-slate-400">
+                      <p className="truncate text-xs text-slate-500">
                         {u.email}
                       </p>
                     </div>
@@ -384,7 +376,7 @@ export function AdminEditUserPage() {
                     <p className="text-sm font-semibold text-slate-900">
                       {selectedUser.fullName}
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500">
                       {selectedUser.email}
                     </p>
                   </div>
@@ -395,7 +387,7 @@ export function AdminEditUserPage() {
                   </span>
                 </div>
               ) : (
-                <p className="mb-5 text-sm text-slate-400">
+                <p className="mb-5 text-sm text-slate-500">
                   Pick a user on the left to edit.
                 </p>
               )}
@@ -491,7 +483,7 @@ export function AdminEditUserPage() {
                     "mt-1 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md transition",
                     selectedUserId && !saving
                       ? `bg-linear-to-r ${meta.grad} hover:opacity-90`
-                      : "cursor-not-allowed bg-slate-200 text-slate-400 shadow-none",
+                      : "cursor-not-allowed bg-slate-200 text-slate-500 shadow-none",
                   ].join(" ")}
                 >
                   {saving ? (

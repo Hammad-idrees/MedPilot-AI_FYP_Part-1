@@ -3,6 +3,7 @@ import { DoctorSupportTicker } from "./DoctorSupportTicker";
 import { DoctorNavLinks } from "./DoctorNavLinks";
 import logoSrc from "../../../../assets/MedpilotAi_logo.jpg";
 import { ChevronDown, LogOut, Menu, Settings } from "lucide-react";
+import { AlertBell } from "../../../../features/alerts/components/AlertBell";
 
 function getInitials(fullName) {
   if (!fullName) return "DR";
@@ -66,6 +67,8 @@ export function DoctorTopNavbar({ user, onLogout }) {
             </div>
           </nav>
 
+          <AlertBell />
+
           {/* Mobile menu */}
           <details className="relative md:hidden">
             <summary
@@ -112,7 +115,7 @@ export function DoctorTopNavbar({ user, onLogout }) {
 
               <ChevronDown
                 size={16}
-                className="hidden shrink-0 text-slate-400 transition-transform duration-300 group-open:-rotate-180 sm:block"
+                className="hidden shrink-0 text-slate-500 transition-transform duration-300 group-open:-rotate-180 sm:block"
               />
             </summary>
 
@@ -138,7 +141,7 @@ export function DoctorTopNavbar({ user, onLogout }) {
                 onClick={(e) => closeDetailsFromEvent(e)}
                 className="group/acct flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-blue-600"
               >
-                <Settings size={16} className="text-slate-400 transition-transform group-hover/acct:rotate-90" />
+                <Settings size={16} className="text-slate-500 transition-transform group-hover/acct:rotate-90" />
                 Account settings
               </Link>
 

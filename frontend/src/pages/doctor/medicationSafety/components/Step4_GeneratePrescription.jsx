@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useSavePrescription } from "../../../../features/patientRecords/hooks/useSavePrescription";
+import { useAuth } from "../../../../features/auth/context/AuthContext";
+import { downloadPrescriptionPdf } from "../../../../features/medicationSafety/services/medicationSafetyService";
 
 function calcAge(dob) {
   if (!dob) return null;
@@ -72,7 +74,7 @@ function DrugTable({ prescription, adjustments }) {
           <tbody className="divide-y divide-slate-50">
             {prescription.map((item, i) => (
               <tr key={item.id} className="hover:bg-slate-50/70">
-                <td className="px-4 py-3 text-xs font-medium text-slate-400">{i + 1}</td>
+                <td className="px-4 py-3 text-xs font-medium text-slate-500">{i + 1}</td>
                 <td className="px-4 py-3 font-bold text-slate-900">{item.drugName}</td>
                 <td className="px-4 py-3 font-semibold text-blue-700">{adjustments[item.id] ?? item.dose}</td>
                 <td className="px-4 py-3 text-slate-600">{item.route}</td>
@@ -88,13 +90,39 @@ function DrugTable({ prescription, adjustments }) {
   );
 }
 
+// The drugs and checks the safety rules could not cover, with the tick that the prescriber checked them elsewhere
+function UncheckedAcknowledgement({ items, acknowledged, onChange }) {
+  const interactionDrugs = [...new Set(items.interactionUnchecked.map((entry) => entry.drug))];
+  return (
+    <div data-testid="unchecked-acknowledgement" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p className="font-bold">Not fully checked by the safety rules</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs font-semibold">
+        {items.unrecognised.length > 0 && <li>Not in the knowledge base, so no check was made: {items.unrecognised.join(", ")}</li>}
+        {items.unrecognisedExisting.length > 0 && <li>Current medicines not in the knowledge base: {items.unrecognisedExisting.join(", ")}</li>}
+        {items.doseUnchecked.length > 0 && <li>Dose not checked: {items.doseUnchecked.map((entry) => `${entry.drug} (${entry.reason})`).join("; ")}</li>}
+        {interactionDrugs.length > 0 && <li>No interaction rules for: {interactionDrugs.join(", ")}</li>}
+      </ul>
+      <label className="mt-3 flex cursor-pointer items-start gap-3">
+        <input type="checkbox" checked={acknowledged} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-600 shrink-0" />
+        <span className="font-semibold">I have checked these in another reference.</span>
+      </label>
+    </div>
+  );
+}
+
 export function Step4_GeneratePrescription({
-  prescription, patient, adjustments, doctorName,
-  onBack, onSave,
+  prescription, patient, adjustments, doctorName, overrides, renalInputs, unchecked = null,
+  onBack,
 }) {
+  const { token } = useAuth();
+  const [exportError, setExportError] = useState(null);
   const [signed, setSigned]       = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const { save, saving, saved, error: saveError } = useSavePrescription();
+  const [uncheckedAcknowledged, setUncheckedAcknowledged] = useState(false);
+  const { save, saving, saved, recordId, error: saveError, serverUnchecked } = useSavePrescription();
+  // what the safety check showed on the earlier steps, or what the server found when it re-checked the final list
+  const gaps = serverUnchecked ?? unchecked;
+  const readyToSave = signed && confirmed && !saved && !saving && (!gaps || uncheckedAcknowledged);
 
   const handleSave = async () => {
     // Build final drugs list with any dose adjustments applied
@@ -106,8 +134,30 @@ export function Step4_GeneratePrescription({
       duration:  item.duration,
       notes:     item.notes || "",
     }));
-    await save({ patientId: patient?.id, drugs });
-    onSave?.();
+    await save({
+      patientId: patient?.id,
+      drugs,
+      overrides,
+      gfr: renalInputs.gfr === "" ? undefined : Number(renalInputs.gfr),
+      hepaticStatus: renalInputs.hepaticStatus,
+      isPregnant: renalInputs.isPregnant,
+      ...(gaps && uncheckedAcknowledged ? { uncheckedAcknowledged: true } : {}),
+    });
+  };
+
+  const handleExport = async () => {
+    setExportError(null);
+    try {
+      const blob = await downloadPrescriptionPdf(token, recordId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `prescription-${recordId}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setExportError(e?.message || "Could not download the PDF");
+    }
   };
 
   return (
@@ -128,7 +178,7 @@ export function Step4_GeneratePrescription({
         </h3>
 
         <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Prescribing Doctor</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Prescribing Doctor</p>
           <p className="mt-0.5 text-sm font-bold text-slate-900">{doctorName || "—"}</p>
         </div>
 
@@ -140,6 +190,8 @@ export function Step4_GeneratePrescription({
             assessed the patient's clinical status, acknowledged all safety flags, and approve the medications listed above.
           </span>
         </label>
+
+        {gaps && <UncheckedAcknowledgement items={gaps} acknowledged={uncheckedAcknowledged} onChange={setUncheckedAcknowledged} />}
 
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 px-4 py-3">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}
@@ -162,8 +214,10 @@ export function Step4_GeneratePrescription({
 
         <div className="flex flex-wrap gap-3">
           <button type="button"
-            onClick={() => window.alert("PDF export will be available once the backend prescription service is connected.")}
-            className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100 transition-all">
+            disabled={!saved || !recordId}
+            title={saved ? "Download the saved prescription as a PDF" : "Save the prescription first"}
+            onClick={handleExport}
+            className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100 transition-all disabled:cursor-not-allowed disabled:opacity-50">
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -180,13 +234,13 @@ export function Step4_GeneratePrescription({
           </button>
 
           <button type="button"
-            disabled={!signed || !confirmed || saved || saving}
+            disabled={!readyToSave}
             onClick={handleSave}
             className={[
               "flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-md transition-all",
-              signed && confirmed && !saved
+              readyToSave
                 ? "bg-emerald-600 text-white shadow-emerald-200 hover:bg-emerald-700 active:scale-[0.98]"
-                : "cursor-not-allowed bg-slate-200 text-slate-400",
+                : "cursor-not-allowed bg-slate-200 text-slate-500",
             ].join(" ")}>
             {saving ? (
               <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -213,6 +267,11 @@ export function Step4_GeneratePrescription({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           Prescription saved to {patient?.fullName}&apos;s record successfully.
+        </div>
+      )}
+      {exportError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">
+          {exportError}
         </div>
       )}
       {saveError && (

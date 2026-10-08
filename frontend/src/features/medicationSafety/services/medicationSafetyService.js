@@ -1,11 +1,4 @@
-import { httpRequest } from "../../../services/httpClient";
-
-export async function getPatientMedications(token, patientId) {
-  return await httpRequest(`/medication-safety/patients/${patientId}/medications`, {
-    method: "GET",
-    token,
-  });
-}
+import { httpDownload, httpRequest } from "../../../services/httpClient";
 
 export async function runSafetyCheck(token, payload) {
   return await httpRequest("/medication-safety/check", {
@@ -14,3 +7,9 @@ export async function runSafetyCheck(token, payload) {
     body: payload,
   });
 }
+
+export const downloadPrescriptionPdf = (token, prescriptionId) =>
+  httpDownload(`/medication-safety/prescriptions/${prescriptionId}/pdf`, { token });
+
+export const getDrugLabel = (token, drug) =>
+  httpRequest(`/medication-safety/label?drug=${encodeURIComponent(drug)}`, { method: "GET", token });

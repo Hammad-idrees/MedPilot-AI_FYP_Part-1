@@ -57,7 +57,7 @@ export function ReceptionistEditPatientSearchPage() {
 
         {/* Search */}
         <div className="relative">
-          <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
             fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -74,7 +74,7 @@ export function ReceptionistEditPatientSearchPage() {
         {/* Patient list */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {/* Table header */}
-          <div className="grid grid-cols-12 gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="grid grid-cols-12 gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
             <span className="col-span-1">ID</span>
             <span className="col-span-4">Name</span>
             <span className="col-span-3">CNIC</span>
@@ -98,7 +98,7 @@ export function ReceptionistEditPatientSearchPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                   d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              <p className="text-sm font-semibold text-slate-400">
+              <p className="text-sm font-semibold text-slate-500">
                 {query ? "No patients match your search" : "No patients registered yet"}
               </p>
             </div>
@@ -108,11 +108,11 @@ export function ReceptionistEditPatientSearchPage() {
                 key={p.id}
                 className="grid grid-cols-12 items-center gap-2 border-b border-slate-50 px-5 py-3.5 last:border-0 hover:bg-blue-50/40 transition-colors"
               >
-                <span className="col-span-1 text-xs font-bold text-slate-400">#{p.id}</span>
+                <span className="col-span-1 text-xs font-bold text-slate-500">#{p.id}</span>
                 <div className="col-span-4 min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900">{p.fullName}</p>
                   {p.bloodGroup && (
-                    <span className="text-[10px] font-medium text-slate-400">{p.bloodGroup}</span>
+                    <span className="text-[10px] font-medium text-slate-500">{p.bloodGroup}</span>
                   )}
                 </div>
                 <span className="col-span-3 text-xs text-slate-500 font-mono">{p.cnic}</span>
@@ -137,7 +137,7 @@ export function ReceptionistEditPatientSearchPage() {
           )}
 
           {filtered.length > 100 && (
-            <div className="border-t border-slate-100 px-5 py-3 text-center text-xs text-slate-400">
+            <div className="border-t border-slate-100 px-5 py-3 text-center text-xs text-slate-500">
               Showing first 100 results — refine your search to find specific patients
             </div>
           )}

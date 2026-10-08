@@ -39,6 +39,7 @@ export function ReceptionistCreatePatientPage() {
   const [cnic, setCnic] = useState("");
   const [bloodGroup, setBloodGroup] = useState("");
   const [weight, setWeight] = useState("");
+  const [heightCm, setHeightCm] = useState("");
   const [allergies, setAllergies] = useState("");
   const [chronicDiseases, setChronicDiseases] = useState("");
   const [medications, setMedications] = useState([]);
@@ -52,6 +53,7 @@ export function ReceptionistCreatePatientPage() {
       cnic,
       bloodGroup,
       weight: weight.trim() ? Number(weight) : undefined,
+      heightCm: heightCm.trim() ? Number(heightCm) : undefined,
       allergies: allergies?.trim() ? allergies : undefined,
       chronicDiseases: chronicDiseases?.trim() ? chronicDiseases : undefined,
       currentMedications: medications.length > 0 ? medications : undefined,
@@ -64,6 +66,7 @@ export function ReceptionistCreatePatientPage() {
       cnic,
       bloodGroup,
       weight,
+      heightCm,
       allergies,
       chronicDiseases,
       medications,
@@ -79,9 +82,20 @@ export function ReceptionistCreatePatientPage() {
     bloodGroup &&
     !isLoading;
 
-  const onSubmit = async (e) => {
+  const duplicates =
+    error?.data?.code === "POSSIBLE_DUPLICATE" ? error.data.duplicates || [] : null;
+
+  const trySubmit = async (extra) => {
+    try {
+      await submit({ ...payload, ...extra });
+    } catch {
+      // surfaced through the hook's error state
+    }
+  };
+
+  const onSubmit = (e) => {
     e.preventDefault();
-    await submit(payload);
+    return trySubmit();
   };
 
   return (
@@ -141,7 +155,32 @@ export function ReceptionistCreatePatientPage() {
           </Alert>
         ) : null}
 
-        {error ? (
+        {duplicates ? (
+          <Alert tone="warning" title="This patient may already exist">
+            <ul className="mt-1 space-y-1 text-sm">
+              {duplicates.map((d) => (
+                <li key={d.id}>
+                  <span className="font-medium">{d.fullName}</span> (ID {d.id}, CNIC {d.cnic}) —{" "}
+                  {d.reason}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => trySubmit({ confirmDuplicate: true })}
+                disabled={isLoading}
+              >
+                Create anyway
+              </Button>
+              <Button variant="secondary" onClick={clearStatus}>
+                Review details
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+
+        {error && !duplicates ? (
           <Alert tone="error" title="Creation failed">
             {error.message || "Request failed"}
           </Alert>
@@ -214,6 +253,18 @@ export function ReceptionistCreatePatientPage() {
                 onChange={(e) => setWeight(e.target.value)}
                 error={fieldErrors.weight}
                 placeholder="e.g. 70.5"
+              />
+
+              <Input
+                label="Height (cm, optional)"
+                type="number"
+                min="50"
+                max="260"
+                step="0.1"
+                value={heightCm}
+                onChange={(e) => setHeightCm(e.target.value)}
+                error={fieldErrors.heightCm}
+                placeholder="e.g. 172"
               />
 
               <div className="md:col-span-2">

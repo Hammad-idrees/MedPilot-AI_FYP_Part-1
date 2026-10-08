@@ -1,7 +1,7 @@
 function MetaField({ label, value }) {
   return (
     <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
-      <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{label}</div>
+      <div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">{label}</div>
       <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{value || "—"}</div>
     </div>
   );

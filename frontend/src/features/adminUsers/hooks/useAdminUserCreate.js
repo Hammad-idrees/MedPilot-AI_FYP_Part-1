@@ -3,6 +3,7 @@ import { useAuth } from "../../auth/context/AuthContext";
 import {
   createDoctor,
   createReceptionist,
+  createStaff,
 } from "../services/adminUsersService";
 
 function mapFieldErrors(apiError) {
@@ -28,8 +29,12 @@ export function useAdminUserCreate() {
     setError(null);
     setSuccess(null);
     try {
-      const fn = role === "DOCTOR" ? createDoctor : createReceptionist;
-      const res = await fn(token, payload);
+      const res =
+        role === "DOCTOR"
+          ? await createDoctor(token, payload)
+          : role === "RECEPTIONIST"
+            ? await createReceptionist(token, payload)
+            : await createStaff(token, { ...payload, role });
       setSuccess(res);
       return res;
     } catch (e) {

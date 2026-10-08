@@ -1,6 +1,42 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ConflictError, ValidationError } = require("../utils/errors");
+const { findPotentialDuplicates } = require("../utils/duplicateDetection");
+const alertService = require("./alertService");
+const followUpService = require("./followUpService");
+
+// Patients that share a DOB or phone with the incoming one are only candidates;
+// findPotentialDuplicates decides which are close enough to warn about.
+const maskCnic = (cnic) => `*****-*******-${String(cnic).slice(-1)}`;
+
+// Only what a receptionist needs to recognise the record; no phone, DOB or full CNIC.
+const toDuplicateSummary = ({ id, fullName, cnic, reason }) => ({
+  id,
+  fullName,
+  cnic: maskCnic(cnic),
+  reason,
+});
+
+async function findDuplicateCandidates(payload, excludePatientId) {
+  const dob = new Date(payload.dateOfBirth);
+  if (Number.isNaN(dob.getTime())) throw new ValidationError("Date of birth is not a valid date");
+  // phone is stored encrypted; `phoneNumber: value` is answered from its blind-index hash (exact digits)
+  const phoneDigits = String(payload.phoneNumber || "").replace(/\D/g, "");
+  const hasUsablePhone = phoneDigits.length >= 7;
+  const nextDay = new Date(dob.getTime() + 24 * 60 * 60 * 1000);
+  const candidates = await prisma.patient.findMany({
+    where: {
+      ...(excludePatientId ? { id: { not: excludePatientId } } : {}),
+      OR: [
+        { dateOfBirth: { gte: dob, lt: nextDay } },
+        ...(hasUsablePhone ? [{ phoneNumber: payload.phoneNumber }] : []),
+      ],
+    },
+    select: { id: true, fullName: true, dateOfBirth: true, phoneNumber: true, cnic: true },
+    take: 200,
+  });
+  return findPotentialDuplicates(payload, candidates);
+}
 
 async function createPatient(receptionistUserId, payload) {
   const existing = await prisma.patient.findUnique({
@@ -9,6 +45,16 @@ async function createPatient(receptionistUserId, payload) {
 
   if (existing) {
     throw new ConflictError("A patient with this CNIC already exists");
+  }
+
+  if (!payload.confirmDuplicate) {
+    const duplicates = await findDuplicateCandidates(payload);
+    if (duplicates.length > 0) {
+      throw new ConflictError("A similar patient record already exists", {
+        code: "POSSIBLE_DUPLICATE",
+        duplicates: duplicates.map(toDuplicateSummary),
+      });
+    }
   }
 
   const patient = await prisma.patient.create({
@@ -22,6 +68,10 @@ async function createPatient(receptionistUserId, payload) {
       weight:
         payload.weight != null && payload.weight !== ""
           ? Number(payload.weight)
+          : null,
+      heightCm:
+        payload.heightCm != null && payload.heightCm !== ""
+          ? Number(payload.heightCm)
           : null,
       allergies: payload.allergies || null,
       chronicDiseases: payload.chronicDiseases || null,
@@ -52,6 +102,7 @@ async function getPatientById(patientId) {
       cnic: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       allergies: true,
       chronicDiseases: true,
       currentMedications: true,
@@ -77,7 +128,8 @@ async function updatePatient(_receptionistUserId, patientId, payload) {
     const cnicTaken = await prisma.patient.findUnique({
       where: { cnic: payload.cnic },
     });
-    if (cnicTaken) {
+    // the lookup ignores formatting, so re-formatting the patient's own CNIC finds themselves
+    if (cnicTaken && cnicTaken.id !== id) {
       throw new ConflictError("A patient with this CNIC already exists");
     }
   }
@@ -99,6 +151,10 @@ async function updatePatient(_receptionistUserId, patientId, payload) {
         payload.weight != null && payload.weight !== ""
           ? Number(payload.weight)
           : null,
+      heightCm:
+        payload.heightCm != null && payload.heightCm !== ""
+          ? Number(payload.heightCm)
+          : null,
       allergies: payload.allergies || null,
       chronicDiseases: payload.chronicDiseases || null,
       currentMedications: currentMedicationsStr,
@@ -118,6 +174,9 @@ async function removePatientAssignment(receptionistUserId, patientId) {
     where: { id: Number(patientId) },
     data: { assignedDoctorId: null },
   });
+
+  // open alerts wait, unassigned, until the patient has a doctor again
+  await alertService.reassignOpenAlerts(Number(patientId), null);
 
   logger.info("Patient assignment removed", { patientId, receptionistUserId });
   return updated;
@@ -146,6 +205,9 @@ async function assignPatientToDoctor(receptionistUserId, patientId, doctorId) {
     data: { assignedDoctorId: doctorId },
   });
 
+  await alertService.reassignOpenAlerts(patientId, doctorId);
+  await followUpService.reassignOpenFollowUps(patientId, doctorId);
+
   logger.info("Patient assigned to doctor", {
     patientId,
     doctorId,
@@ -165,6 +227,7 @@ async function listPatients() {
       gender: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       assignedDoctorId: true,
       assignedDoctor: {
         select: { id: true, fullName: true },
@@ -193,6 +256,7 @@ async function listAssignedPatientsForDoctor(doctorUserId) {
       cnic: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       allergies: true,
       chronicDiseases: true,
       currentMedications: true,

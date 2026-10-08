@@ -43,10 +43,10 @@ function Field({ icon: Icon, label, value, highlight }) {
         {Icon && (
           <Icon
             size={13}
-            className={highlight ? "text-amber-500" : "text-slate-400"}
+            className={highlight ? "text-amber-500" : "text-slate-500"}
           />
         )}
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
           {label}
         </span>
       </div>
@@ -78,7 +78,7 @@ function EmptyState() {
       </div>
       <div>
         <p className="text-sm font-bold text-slate-600">No patient selected</p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-slate-500">
           Click a patient card on the left to view their full clinical record.
         </p>
       </div>

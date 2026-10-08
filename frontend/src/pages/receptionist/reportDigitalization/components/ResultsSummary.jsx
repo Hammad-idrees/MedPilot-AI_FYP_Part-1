@@ -5,7 +5,7 @@ export function ResultsSummary({ rows }) {
     const total = rows.length;
     const high = rows.filter((r) => r.status === "high").length;
     const low = rows.filter((r) => r.status === "low").length;
-    const normal = total - high - low;
+    const normal = rows.filter((r) => r.status === "normal").length;
     return { total, high, low, normal };
   }, [rows]);
 

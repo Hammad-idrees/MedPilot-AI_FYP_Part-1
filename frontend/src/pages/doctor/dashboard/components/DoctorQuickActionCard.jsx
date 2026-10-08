@@ -126,8 +126,8 @@ export function DoctorQuickActionCard({
     : "mt-1.5 text-sm leading-relaxed text-slate-600 group-hover:text-slate-700";
 
   const arrowClass = elevateOnHover
-    ? "text-slate-400 transition-colors duration-200 group-hover:text-white"
-    : "text-slate-400 group-hover:text-blue-600";
+    ? "text-slate-500 transition-colors duration-200 group-hover:text-white"
+    : "text-slate-500 group-hover:text-blue-600";
 
   const metaClass = elevateOnHover
     ? "mt-4 inline-flex rounded-full bg-blue-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-800 ring-1 ring-blue-100/80 transition duration-200 group-hover:bg-white/15 group-hover:text-white group-hover:ring-white/20"

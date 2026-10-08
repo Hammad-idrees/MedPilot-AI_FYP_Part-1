@@ -47,6 +47,7 @@ export function ReceptionistEditPatientPage() {
   const [cnic,             setCnic]             = useState("");
   const [bloodGroup,       setBloodGroup]       = useState("");
   const [weight,           setWeight]           = useState("");
+  const [heightCm,         setHeightCm]         = useState("");
   const [allergies,        setAllergies]        = useState("");
   const [chronicDiseases,  setChronicDiseases]  = useState("");
   const [medications,      setMedications]      = useState([]);
@@ -64,6 +65,7 @@ export function ReceptionistEditPatientPage() {
       setCnic(p.cnic ?? "");
       setBloodGroup(p.bloodGroup ?? "");
       setWeight(p.weight != null ? String(p.weight) : "");
+      setHeightCm(p.heightCm != null ? String(p.heightCm) : "");
       setAllergies(p.allergies ?? "");
       setChronicDiseases(p.chronicDiseases ?? "");
       setMedications(parseMedications(p.currentMedications));
@@ -79,10 +81,11 @@ export function ReceptionistEditPatientPage() {
     cnic,
     bloodGroup,
     weight: weight.trim() ? Number(weight) : undefined,
+    heightCm: heightCm.trim() ? Number(heightCm) : undefined,
     allergies: allergies.trim() ? allergies : undefined,
     chronicDiseases: chronicDiseases.trim() ? chronicDiseases : undefined,
     currentMedications: medications.length > 0 ? medications : undefined,
-  }), [fullName, dateOfBirth, gender, phoneNumber, cnic, bloodGroup, weight, allergies, chronicDiseases, medications]);
+  }), [fullName, dateOfBirth, gender, phoneNumber, cnic, bloodGroup, weight, heightCm, allergies, chronicDiseases, medications]);
 
   const canSubmit = fullName && dateOfBirth && gender && phoneNumber && cnic && bloodGroup && !isLoading && !isFetching;
 
@@ -251,6 +254,18 @@ export function ReceptionistEditPatientPage() {
                   onChange={(e) => setWeight(e.target.value)}
                   error={fieldErrors.weight}
                   placeholder="e.g. 70.5"
+                />
+
+                <Input
+                  label="Height (cm, optional)"
+                  type="number"
+                  min="50"
+                  max="260"
+                  step="0.1"
+                  value={heightCm}
+                  onChange={(e) => setHeightCm(e.target.value)}
+                  error={fieldErrors.heightCm}
+                  placeholder="e.g. 172"
                 />
 
                 <div className="md:col-span-2">

@@ -21,6 +21,14 @@ import { ReceptionistDeletePatientPage } from "./pages/receptionist/patients/Rec
 import { ReceptionistEditPatientSearchPage } from "./pages/receptionist/patients/ReceptionistEditPatientSearchPage";
 import { ReceptionistEditPatientPage } from "./pages/receptionist/patients/ReceptionistEditPatientPage";
 import { ReceptionistOcrPage } from "./pages/receptionist/reportDigitalization/ReceptionistOcrPage";
+import { AdminAuditLogPage } from "./pages/admin/audit/AdminAuditLogPage";
+import { ResearchDatasetPage } from "./pages/research/ResearchDatasetPage";
+import { DemoPatientsPage } from "./pages/demo/DemoPatientsPage";
+import { DoctorAlertsPage } from "./pages/doctor/alerts/DoctorAlertsPage";
+import { DoctorCalculatorsPage } from "./pages/doctor/decisionSupport/DoctorCalculatorsPage";
+import { DoctorGuidelinesPage } from "./pages/doctor/decisionSupport/DoctorGuidelinesPage";
+import { DoctorLiteraturePage } from "./pages/doctor/literature/DoctorLiteraturePage";
+import { DoctorInterviewPage } from "./pages/doctor/interview/DoctorInterviewPage";
 import { RequireAuth } from "./routes/RequireAuth";
 import { RoleGate } from "./routes/RoleGate";
 
@@ -116,6 +124,46 @@ function App() {
               }
             />
             <Route
+              path="/doctor/calculators"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorCalculatorsPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/doctor/guidelines"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorGuidelinesPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/doctor/interview"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorInterviewPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/doctor/literature"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorLiteraturePage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/doctor/alerts"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorAlertsPage />
+                </RoleGate>
+              }
+            />
+            <Route
               path="/doctor/account"
               element={
                 <RoleGate allow={["DOCTOR"]}>
@@ -137,6 +185,31 @@ function App() {
               element={
                 <RoleGate allow={["RECEPTIONIST"]}>
                   <ReceptionistOcrPage />
+                </RoleGate>
+              }
+            />
+
+            <Route
+              path="/admin/audit-log"
+              element={
+                <RoleGate allow={["SYSTEM_ADMIN", "LAB_ADMIN"]}>
+                  <AdminAuditLogPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/research/dataset"
+              element={
+                <RoleGate allow={["RESEARCHER"]}>
+                  <ResearchDatasetPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/demo/patients"
+              element={
+                <RoleGate allow={["STUDENT"]}>
+                  <DemoPatientsPage />
                 </RoleGate>
               }
             />

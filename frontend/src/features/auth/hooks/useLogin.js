@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { login as loginApi } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
+import { authStorage } from "../utils/authStorage";
 
 export function useLogin() {
   const { setToken, setUser } = useAuth();
@@ -12,6 +13,7 @@ export function useLogin() {
     setError(null);
     try {
       const data = await loginApi({ email, password });
+      authStorage.setRefreshToken(data.refreshToken);
       setToken(data.token);
       setUser(data.user);
       return data;

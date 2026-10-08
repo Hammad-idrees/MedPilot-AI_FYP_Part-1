@@ -69,7 +69,7 @@ function SkeletonRows({ cols = 5 }) {
 function Empty({ message }) {
   return (
     <tr>
-      <td colSpan={99} className="py-12 text-center text-sm text-slate-400">
+      <td colSpan={99} className="py-12 text-center text-sm text-slate-500">
         {message}
       </td>
     </tr>
@@ -106,7 +106,7 @@ function UsersTable({ rows, loading }) {
                 <td className="px-4 py-3 text-slate-500">{u.phoneNumber || "—"}</td>
                 <td className="px-4 py-3 text-slate-500 truncate max-w-[140px]">{u.hospital || "—"}</td>
                 <td className="px-4 py-3 text-slate-500">{u.doctorProfile?.specialization || "—"}</td>
-                <td className="px-4 py-3 text-slate-400 whitespace-nowrap">{fmt(u.createdAt)}</td>
+                <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{fmt(u.createdAt)}</td>
               </tr>
             ))
           )}
@@ -160,7 +160,7 @@ function PatientsTable({ rows, loading }) {
                     <span className="text-amber-600 text-xs font-medium">Unassigned</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-slate-400 whitespace-nowrap">{fmt(p.createdAt)}</td>
+                <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{fmt(p.createdAt)}</td>
               </tr>
             ))
           )}
@@ -251,7 +251,7 @@ export function AdminEntityList() {
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${isActive ? colors.active : `bg-transparent ${colors.idle}`}`}
               >
                 {tab.label}
-                <span className={`rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums ${isActive ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"}`}>
+                <span className={`rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums ${isActive ? "bg-black/20 text-white" : "bg-slate-100 text-slate-600"}`}>
                   {counts[tab.id]}
                 </span>
               </button>
@@ -261,7 +261,7 @@ export function AdminEntityList() {
 
         {/* Search */}
         <div className="relative ml-auto">
-          <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+          <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
             fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="8" strokeWidth={2} />
             <path d="m21 21-4.35-4.35" strokeWidth={2} strokeLinecap="round" />
@@ -276,7 +276,7 @@ export function AdminEntityList() {
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
               aria-label="Clear search"
             >
               <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -304,7 +304,7 @@ export function AdminEntityList() {
       </div>
 
       {/* Footer */}
-      <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+      <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
         Showing {displayCount} {isPatientTab ? "patient" : "user"}{displayCount !== 1 ? "s" : ""}
         {q ? ` matching "${search}"` : ""}
       </div>

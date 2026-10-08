@@ -48,7 +48,7 @@ export function UploadQueue({ items, onRemove, onSelect, selectedIdx }) {
               <FileIcon type={item.file.type} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-slate-900">{item.file.name}</p>
-                <p className="mt-0.5 text-xs text-slate-400">{formatBytes(item.file.size)}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{formatBytes(item.file.size)}</p>
               </div>
               <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${meta.cls}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
