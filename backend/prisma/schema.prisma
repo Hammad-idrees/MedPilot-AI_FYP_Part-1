@@ -73,6 +73,9 @@ model User {
   followUpsAssigned FollowUp[]       @relation("FollowUpAssignee")
   followUpsCreated  FollowUp[]       @relation("FollowUpCreator")
 
+  guidelinesDrafted  GuidelineVersion[] @relation("GuidelineDraftedBy")
+  guidelinesReviewed GuidelineVersion[] @relation("GuidelineReviewedBy")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -497,4 +500,49 @@ model LabDocumentResult {
   createdAt DateTime @default(now())
 
   @@index([patientId, testCode])
+}
+
+// ---- guideline library: AI-drafted treatment guidelines that a doctor reviews before use ----
+
+enum GuidelineStatus {
+  DRAFT
+  PUBLISHED
+  REJECTED
+  RETIRED
+}
+
+enum GuidelineOrigin {
+  AI
+  REVISION
+}
+
+// One version of a treatment guideline. `content` has the same shape as an entry in
+// data/treatmentGuidelines.js. Only PUBLISHED versions are shown to treating doctors; the history of
+// every version is kept, so what a doctor was shown on a given day can always be reconstructed.
+model GuidelineVersion {
+  id           Int             @id @default(autoincrement())
+  slug         String
+  version      Int
+  status       GuidelineStatus @default(DRAFT)
+  origin       GuidelineOrigin
+  name         String
+  content      Json
+  // the automatic checks run on the content: { ok, errors[], warnings[] }
+  validation   Json
+  aiModel      String?
+  requestNote  String?
+  draftedById  Int
+  reviewedById Int?
+  reviewedAt   DateTime?
+  reviewNote   String?
+  reviewDueAt  DateTime?
+
+  draftedBy  User  @relation("GuidelineDraftedBy", fields: [draftedById], references: [id])
+  reviewedBy User? @relation("GuidelineReviewedBy", fields: [reviewedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([slug, version])
+  @@index([status])
 }

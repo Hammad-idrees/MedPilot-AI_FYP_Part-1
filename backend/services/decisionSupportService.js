@@ -3,14 +3,16 @@ const logger = require("../utils/logger");
 const { ValidationError, NotFoundError } = require("../utils/errors");
 const { ageInYears } = require("../utils/labFlagging");
 const { containsPhrase } = require("../utils/drugMatching");
-const { GUIDELINES, REVIEW_STATUS, getGuideline } = require("../data/treatmentGuidelines");
+const { REVIEW_STATUS } = require("../data/treatmentGuidelines");
 const { findGuidelines, regimenStatus, checkApplicability, mightBePregnant } = require("../utils/treatmentPlan");
 const { interpretLabs } = require("../utils/labInterpretation");
 const medicationSafetyService = require("./medicationSafetyService");
+const guidelineLibraryService = require("./guidelineLibraryService");
+const treatmentAiService = require("./treatmentAiService");
 const { buildInputs } = require("./riskInputService");
 
 const DISCLAIMER =
-  "Clinical decision support only. The plan comes from a curated rule table, not from a language model, and it has not been clinically reviewed. " +
+  "Clinical decision support only. The regimens come from a guideline (a curated rule table or a clinician-approved library entry), not from a language model. " +
   "Use physician judgement, local protocols and your formulary before prescribing.";
 
 const PLAN_DISCLAIMER_LAB =
@@ -18,10 +20,18 @@ const PLAN_DISCLAIMER_LAB =
 
 // ---- guideline catalogue --------------------------------------------------------------------------
 
-const summary = ({ id, name, category, summary: text }) => ({ id, name, category, summary: text });
+const summary = ({ id, name, category, summary: text, reviewStatus }) => ({
+  id,
+  name,
+  category,
+  summary: text,
+  reviewed: Boolean(reviewStatus?.reviewed),
+  reviewLabel: reviewStatus?.label ?? REVIEW_STATUS.label,
+});
 
-function listGuidelines() {
-  return { guidelines: GUIDELINES.map(summary), reviewStatus: REVIEW_STATUS };
+async function listGuidelines() {
+  const guidelines = await guidelineLibraryService.activeGuidelines();
+  return { guidelines: guidelines.map(summary).sort((a, b) => a.name.localeCompare(b.name)), reviewStatus: REVIEW_STATUS };
 }
 
 // ---- calculator prefill ----------------------------------------------------------------------------
@@ -76,13 +86,13 @@ async function calculatorInputs(doctorId, patientId) {
 
 const toFlag = ({ id, severity, message }) => ({ id, severity, message });
 
-function resolveGuideline({ conditionId, diagnosis }) {
+function resolveGuideline({ conditionId, diagnosis }, guidelines) {
   if (conditionId) {
-    const guideline = getGuideline(conditionId);
+    const guideline = guidelines.find((g) => g.id === conditionId);
     if (!guideline) throw new NotFoundError("Unknown condition");
     return { guideline, by: "conditionId", matchedAlias: null, others: [] };
   }
-  const matches = findGuidelines(diagnosis);
+  const matches = findGuidelines(diagnosis, guidelines);
   if (matches.length === 0) return null;
   const [first, ...rest] = matches;
   return { guideline: first.guideline, by: "diagnosis", matchedAlias: first.matchedAlias, others: rest.map((m) => summary(m.guideline)) };
@@ -115,12 +125,16 @@ async function treatmentPlan(doctorId, patientId, { conditionId, diagnosis, isPr
   const who = { age, sex: patient.gender, isPregnant };
   const askPregnancy = mightBePregnant(who);
 
-  const resolved = resolveGuideline({ conditionId, diagnosis });
+  const guidelines = await guidelineLibraryService.activeGuidelines();
+  const available = guidelines.map(summary).sort((a, b) => a.name.localeCompare(b.name));
+  const resolved = resolveGuideline({ conditionId, diagnosis }, guidelines);
   if (!resolved) {
     return {
       matched: false,
-      message: "No curated guideline covers this diagnosis. Use your own judgement and local protocols.",
-      available: GUIDELINES.map(summary),
+      // the doctor can ask the AI for a safety-checked suggestion instead (see suggestTreatment)
+      aiSuggestionAvailable: Boolean(String(diagnosis ?? "").trim()),
+      message: "No guideline covers this diagnosis yet. Use your own judgement and local protocols, or ask the AI for a safety-checked suggestion.",
+      available,
       reviewStatus: REVIEW_STATUS,
       disclaimer: DISCLAIMER,
     };
@@ -133,8 +147,8 @@ async function treatmentPlan(doctorId, patientId, { conditionId, diagnosis, isPr
       matched: false,
       withheld: { code: notApplicable.code, guideline: summary(guideline) },
       message: notApplicable.message,
-      available: GUIDELINES.map(summary),
-      reviewStatus: REVIEW_STATUS,
+      available,
+      reviewStatus: guideline.reviewStatus ?? REVIEW_STATUS,
       disclaimer: DISCLAIMER,
     };
   }
@@ -189,9 +203,33 @@ async function treatmentPlan(doctorId, patientId, { conditionId, diagnosis, isPr
     pregnancy: { askable: askPregnancy, status: isPregnant === true ? "yes" : isPregnant === false ? "no" : "unknown" },
     assumptions: assumptionsFor({ isPregnant, hepaticStatus, askPregnancy }),
     regimens: checked,
-    reviewStatus: REVIEW_STATUS,
+    reviewStatus: guideline.reviewStatus ?? REVIEW_STATUS,
     disclaimer: DISCLAIMER,
   };
+}
+
+// ---- AI in treatment recommendation -------------------------------------------------------------------
+
+/** Way 1: which of the guideline's regimens fit this patient best, and why. The plan is rebuilt first so the advice uses fresh safety results. */
+async function treatmentAdvice(doctorId, patientId, body) {
+  const plan = await treatmentPlan(doctorId, patientId, body);
+  if (!plan.matched) throw new ValidationError(plan.message || "No guideline applies, so there are no regimens to choose between.");
+  const advice = await treatmentAiService.adviseRegimen(doctorId, patientId, plan, body);
+  logger.info("Treatment advice generated", { patientId, doctorId, guideline: plan.guideline.id });
+  return { advice, plan };
+}
+
+/** Way 2: an AI plan, safety-checked, for a diagnosis no guideline covers. Refused when a guideline does cover it. */
+async function suggestTreatment(doctorId, patientId, body) {
+  const guidelines = await guidelineLibraryService.activeGuidelines();
+  // checked before anything is sent to the model: a covered diagnosis gets the approved guideline, not AI
+  await medicationSafetyService.loadPatientForDoctor(doctorId, patientId);
+  if (findGuidelines(body.diagnosis, guidelines).length) {
+    throw new ValidationError("A guideline covers this diagnosis: use the guideline plan instead of an AI suggestion.");
+  }
+  const plan = await treatmentAiService.suggestPlan(doctorId, patientId, body);
+  logger.info("AI treatment suggestion generated", { patientId, doctorId });
+  return { plan };
 }
 
 // ---- lab interpretation ------------------------------------------------------------------------------
@@ -222,4 +260,4 @@ async function labInterpretation(doctorId, patientId) {
   };
 }
 
-module.exports = { listGuidelines, calculatorInputs, treatmentPlan, labInterpretation };
+module.exports = { listGuidelines, calculatorInputs, treatmentPlan, treatmentAdvice, suggestTreatment, labInterpretation };

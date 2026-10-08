@@ -45,16 +45,31 @@ function Bullets({ title, items, tone = "text-slate-700" }) {
   );
 }
 
-function Regimen({ regimen }) {
+// The AI's verdict on a regimen (way 1). The safety-check status above it always stays visible.
+const VERDICT = {
+  recommended: { label: "AI: recommended for this patient", cls: "bg-violet-600 text-white", ring: "ring-2 ring-violet-300" },
+  alternative: { label: "AI: alternative", cls: "bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-200", ring: "" },
+  avoid: { label: "AI: avoid", cls: "bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200", ring: "" },
+  not_needed: { label: "AI: not needed now", cls: "bg-slate-100 text-slate-600", ring: "" },
+};
+
+function Regimen({ regimen, verdict }) {
   const status = STATUS[regimen.status] || STATUS.clear;
   const flags = regimen.safety.flags;
+  const ai = verdict ? VERDICT[verdict.verdict] : null;
   return (
-    <article className={`rounded-xl border ${status.edge} bg-white p-4`} aria-label={`${regimen.label}: ${status.label}`}>
+    <article className={`rounded-xl border ${status.edge} bg-white p-4 ${ai?.ring ?? ""}`} aria-label={`${regimen.label}: ${status.label}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-bold text-slate-900">{regimen.label}</h4>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{LINE_LABEL[regimen.line] ?? regimen.line}</span>
         <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${status.chip}`}>{status.label}</span>
       </div>
+      {ai ? (
+        <p className="mt-2 flex flex-wrap items-start gap-2 text-xs text-slate-700">
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ai.cls}`}>{ai.label}</span>
+          {verdict.reason ? <span className="pt-0.5">{verdict.reason}</span> : null}
+        </p>
+      ) : null}
       <p className="mt-1 text-xs text-slate-500">{regimen.when}</p>
 
       <ul className="mt-3 space-y-2">
@@ -135,11 +150,50 @@ function PregnancyControl({ value, onChange }) {
   );
 }
 
+// A guideline a clinician approved in the guideline library says so, in place of the "not reviewed" banner.
+function ReviewedLine({ reviewStatus }) {
+  if (!reviewStatus?.reviewed) return null;
+  return (
+    <p className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">
+      <span aria-hidden="true">✓</span>
+      {reviewStatus.label}
+      {reviewStatus.overdue ? <span className="font-semibold text-amber-700"> · re-review overdue</span> : null}
+    </p>
+  );
+}
+
+// For an AI suggestion (way 2): the referral the AI advised, and the drugs it would use that MedPilot cannot check.
+function AiSuggestionExtras({ plan }) {
+  return (
+    <>
+      {plan.referral ? (
+        <div role="alert" className={`rounded-xl border px-4 py-3 text-sm ${plan.outpatientAppropriate ? "border-blue-200 bg-blue-50 text-blue-900" : "border-rose-200 bg-rose-50 text-rose-900"}`}>
+          <p className="font-bold">{plan.outpatientAppropriate ? "When to refer" : "Refer: not for outpatient treatment alone"}</p>
+          <p className="mt-0.5">{plan.referral}</p>
+        </div>
+      ) : null}
+      {plan.notInFormulary?.length ? (
+        <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-bold">The AI would also consider (not in MedPilot&apos;s drug data, so not safety-checked)</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {plan.notInFormulary.map((d) => (
+              <li key={d.drugName}>
+                <span className="font-semibold">{d.drugName}</span>: {d.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /**
- * Presentation only: a plan returned by POST /decision-support/patients/:id/treatment-plan.
+ * Presentation only: a plan returned by POST /decision-support/patients/:id/treatment-plan, or an AI suggestion
+ * of the same shape (plan.aiGenerated). `verdicts` (regimen id -> AI verdict) marks the AI's advice on each regimen.
  * `pregnancy` and `onPregnancyChange` let the doctor answer the pregnancy question when the plan asks for it.
  */
-export function TreatmentPlanView({ plan, pregnancy = "unknown", onPregnancyChange }) {
+export function TreatmentPlanView({ plan, pregnancy = "unknown", onPregnancyChange, verdicts = null }) {
   if (!plan.matched) {
     return (
       <div className="space-y-3">
@@ -157,6 +211,8 @@ export function TreatmentPlanView({ plan, pregnancy = "unknown", onPregnancyChan
   return (
     <div className="space-y-4">
       <ReviewBanner reviewStatus={plan.reviewStatus} />
+      <ReviewedLine reviewStatus={plan.reviewStatus} />
+      {plan.aiGenerated ? <AiSuggestionExtras plan={plan} /> : null}
 
       {plan.pregnancy?.askable && onPregnancyChange ? <PregnancyControl value={pregnancy} onChange={onPregnancyChange} /> : null}
       {plan.assumptions?.length ? (
@@ -181,8 +237,11 @@ export function TreatmentPlanView({ plan, pregnancy = "unknown", onPregnancyChan
       <PatientContext context={plan.patientContext} />
 
       <div className="space-y-3">
+        {plan.regimens.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500">No regimen to show: see the referral and notes.</p>
+        ) : null}
         {plan.regimens.map((regimen) => (
-          <Regimen key={regimen.id} regimen={regimen} />
+          <Regimen key={regimen.id} regimen={regimen} verdict={verdicts?.get(regimen.id)} />
         ))}
       </div>
 

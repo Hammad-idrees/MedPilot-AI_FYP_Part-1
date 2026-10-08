@@ -1,9 +1,11 @@
 const express = require("express");
 const validateRequest = require("../middleware/validationMiddleware");
 const { requireAuth, requireRoles } = require("../middleware/authMiddleware");
+const { aiLimiter } = require("../middleware/rateLimiters");
 const controller = require("../controllers/decisionSupportController");
 const {
   treatmentPlanValidator,
+  treatmentSuggestionValidator,
   patientScopedValidator,
   runCalculatorValidator,
   interviewSummaryValidator,
@@ -12,8 +14,8 @@ const {
 
 const router = express.Router();
 
-// Rule-based tools for doctors: calculators, guideline treatment plans, lab-pattern suggestions.
-// None of these call an AI service, so they sit outside the AI rate limit.
+// Tools for doctors: calculators, guideline treatment plans, lab-pattern suggestions. These are rule-based;
+// only the two treatment-AI routes below call a model, and they carry the AI rate limit.
 router.use(requireAuth, requireRoles(["DOCTOR"]));
 
 router.get("/calculators", controller.listCalculators);
@@ -26,6 +28,9 @@ router.post("/interviews/:id/summary", interviewSummaryValidator, validateReques
 
 router.get("/guidelines", controller.listGuidelines);
 router.post("/patients/:patientId/treatment-plan", treatmentPlanValidator, validateRequest, controller.treatmentPlan);
+// AI: which approved regimen fits this patient (way 1), and a safety-checked suggestion when no guideline applies (way 2)
+router.post("/patients/:patientId/treatment-advice", aiLimiter, treatmentPlanValidator, validateRequest, controller.treatmentAdvice);
+router.post("/patients/:patientId/treatment-suggestion", aiLimiter, treatmentSuggestionValidator, validateRequest, controller.suggestTreatment);
 
 router.get("/patients/:patientId/lab-interpretation", patientScopedValidator, validateRequest, controller.labInterpretation);
 

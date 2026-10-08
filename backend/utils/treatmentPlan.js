@@ -45,12 +45,16 @@ function matchGuideline(guideline, haystack, clauses) {
   return { guideline, matchedAlias: hits.sort((a, b) => b.length - a.length)[0] };
 }
 
-/** Guidelines matching a diagnosis, best match first. Empty when nothing matches. */
-function findGuidelines(diagnosisText) {
+/**
+ * Guidelines matching a diagnosis, best match first. Empty when nothing matches.
+ * `guidelines` is the set in use (the curated file plus the published guideline library).
+ */
+function findGuidelines(diagnosisText, guidelines = GUIDELINES) {
   const haystack = normalise(diagnosisText);
   if (haystack.trim() === "") return [];
   const clauses = clausesOf(diagnosisText);
-  return GUIDELINES.map((g) => matchGuideline(g, haystack, clauses))
+  return guidelines
+    .map((g) => matchGuideline(g, haystack, clauses))
     .filter(Boolean)
     .sort((a, b) => b.matchedAlias.length - a.matchedAlias.length)
     .map(({ guideline, matchedAlias }) => ({ guideline, matchedAlias }));

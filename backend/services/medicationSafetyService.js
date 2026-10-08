@@ -132,4 +132,4 @@ async function reviewForSave(doctorUserId, { patientId, drugs, overrides, gfr, h
   };
 }
 
-module.exports = { checkPrescription, checkPrescriptions, reviewForSave, parseCurrentMedications, loadPatientForDoctor };
+module.exports = { checkPrescription, checkPrescriptions, reviewForSave, parseCurrentMedications, loadPatientForDoctor, loadCheckContext };

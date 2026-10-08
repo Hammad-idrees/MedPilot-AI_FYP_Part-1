@@ -19,6 +19,7 @@ const researchRoutes = require("./routes/researchRoutes");
 const demoRoutes = require("./routes/demoRoutes");
 const alertRoutes = require("./routes/alertRoutes");
 const decisionSupportRoutes = require("./routes/decisionSupportRoutes");
+const guidelineLibraryRoutes = require("./routes/guidelineLibraryRoutes");
 const labReportRoutes = require("./routes/labReportRoutes");
 const literatureRoutes = require("./routes/literatureRoutes");
 const errorHandler = require("./middleware/errorHandler");
@@ -75,6 +76,7 @@ app.use("/api/research", researchRoutes);
 app.use("/api/demo", demoRoutes);
 app.use("/api/doctor", alertRoutes);
 app.use("/api/decision-support", decisionSupportRoutes);
+app.use("/api/guideline-library", guidelineLibraryRoutes);
 app.use("/api/lab-reports", labReportRoutes);
 app.use("/api/literature", literatureRoutes);
 

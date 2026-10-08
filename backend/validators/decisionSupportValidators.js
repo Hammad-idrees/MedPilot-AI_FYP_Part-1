@@ -1,5 +1,4 @@
 const { body, param } = require("express-validator");
-const { GUIDELINES } = require("../data/treatmentGuidelines");
 const { CALCULATORS } = require("../utils/calculators");
 const { TREES } = require("../data/interviewTrees");
 
@@ -14,9 +13,15 @@ const calculatorIdParam = param("id").isIn(CALCULATORS.map((c) => c.id)).withMes
 // The calculator checks each value against its own range; here it only has to be a plain object.
 const calculatorBody = body("inputs").custom((value) => value !== null && typeof value === "object" && !Array.isArray(value)).withMessage("inputs must be an object");
 
+// The guideline set grows with the published library, so an unknown id is answered by the service (404).
 const treatmentPlanValidator = [
   patientIdParam,
-  body("conditionId").optional({ values: "null" }).isString().isIn(GUIDELINES.map((g) => g.id)).withMessage("Unknown conditionId"),
+  body("conditionId")
+    .optional({ values: "null" })
+    .isString()
+    .matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .isLength({ max: 60 })
+    .withMessage("Unknown conditionId"),
   body("diagnosis")
     .optional({ values: "null" })
     .isString()
@@ -29,6 +34,14 @@ const treatmentPlanValidator = [
     if (!value?.conditionId && !String(value?.diagnosis ?? "").trim()) throw new Error("Give a conditionId or a diagnosis");
     return true;
   }),
+];
+
+// Way 2 needs the diagnosis text itself: there is no guideline id to give.
+const treatmentSuggestionValidator = [
+  patientIdParam,
+  body("diagnosis").isString().trim().isLength({ min: 2, max: MAX_DIAGNOSIS_LENGTH }).withMessage(`diagnosis must be 2-${MAX_DIAGNOSIS_LENGTH} characters`),
+  body("isPregnant").optional({ values: "null" }).isBoolean({ strict: true }).withMessage("isPregnant must be true or false"),
+  body("hepaticStatus").optional({ values: "null" }).isIn(HEPATIC_STATUSES).withMessage("Unknown hepaticStatus"),
 ];
 
 const patientScopedValidator = [patientIdParam];
@@ -46,4 +59,9 @@ const interviewIdValidator = [interviewIdParam];
 
 module.exports = {
   interviewSummaryValidator,
-  interviewIdValidator, treatmentPlanValidator, patientScopedValidator, runCalculatorValidator };
+  interviewIdValidator,
+  treatmentPlanValidator,
+  treatmentSuggestionValidator,
+  patientScopedValidator,
+  runCalculatorValidator,
+};

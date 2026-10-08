@@ -247,7 +247,8 @@ describeDb("decision support: calculators, treatment plans, lab interpretation (
     test("an unmatched diagnosis says so and offers the catalogue instead of guessing", async () => {
       const { plan: p } = (await plan({ diagnosis: "Acute appendicitis" })).body;
       expect(p).toMatchObject({ matched: false });
-      expect(p.message).toMatch(/No curated guideline/);
+      expect(p.message).toMatch(/No guideline covers this diagnosis/);
+      expect(p.aiSuggestionAvailable).toBe(true);
       expect(p.available.length).toBeGreaterThanOrEqual(10);
       expect(p.regimens).toBeUndefined();
     });

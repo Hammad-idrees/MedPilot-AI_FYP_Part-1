@@ -1,10 +1,8 @@
 // Differential diagnosis from Claude (Anthropic API). The case text is built from de-identified data only:
 // the caller passes no name, CNIC, phone, date of birth, blood group or record id, and nothing here adds them.
-const Anthropic = require("@anthropic-ai/sdk");
-const logger = require("../utils/logger");
 const { AppError } = require("../utils/errors");
+const { Anthropic, apiKey, getClient, requestStructured, claudeModel } = require("./claudeClient");
 
-const DEFAULT_MODEL = "claude-sonnet-5-5";
 const URGENCY = ["routine", "urgent_review", "emergency"];
 // Likelihood bands, most likely first. A band has a written definition (see SYSTEM_PROMPT), unlike a bare
 // percentage, which a language model cannot calibrate.
@@ -13,27 +11,7 @@ const LIKELIHOOD = ["high", "moderate", "low"];
 const TEXT_LIMIT = 1500;
 const LIST_LIMIT = 12;
 
-function diagnosisModel() {
-  return (process.env.DIAGNOSIS_MODEL || DEFAULT_MODEL).trim();
-}
-
-function timeoutMs() {
-  const n = Number(process.env.DIAGNOSIS_TIMEOUT_MS);
-  return Number.isFinite(n) && n > 0 ? n : 120_000;
-}
-
-// The real API is never used under test, even if a key reaches process.env (Prisma's client, for one, reads
-// backend/.env when it is first required). Tests inject a fake client instead.
-const apiKey = () => (process.env.NODE_ENV === "test" ? "" : process.env.ANTHROPIC_API_KEY || "");
-
-let sharedClient = null;
-function getClient() {
-  if (!apiKey()) {
-    throw new AppError("The Claude diagnosis service is not configured (ANTHROPIC_API_KEY is not set).", 503);
-  }
-  if (!sharedClient) sharedClient = new Anthropic({ apiKey: apiKey(), timeout: timeoutMs(), maxRetries: 2 });
-  return sharedClient;
-}
+const diagnosisModel = claudeModel;
 
 const stringList = { type: "array", items: { type: "string" } };
 
@@ -223,79 +201,20 @@ function normaliseAnswer(answer) {
   };
 }
 
-function toAppError(error) {
-  if (error instanceof AppError) return error;
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-    logger.error("claude: API key rejected", { status: error.status });
-    return new AppError("The Claude diagnosis service rejected the server's API key. Ask the administrator to check ANTHROPIC_API_KEY.", 502);
-  }
-  if (error instanceof Anthropic.RateLimitError) {
-    return new AppError("The Claude diagnosis service is busy. Please try again in a minute.", 503);
-  }
-  if (error instanceof Anthropic.APIConnectionTimeoutError) {
-    return new AppError("The Claude diagnosis service took too long to answer. Please try again.", 504);
-  }
-  if (error instanceof Anthropic.APIConnectionError) {
-    return new AppError("Could not reach the Claude diagnosis service. Check the server's internet connection.", 503);
-  }
-  if (error instanceof Anthropic.APIError) {
-    logger.error("claude: API error", { status: error.status, message: error.message });
-    const busy = error.status === 529 || error.status >= 500;
-    return new AppError(
-      busy ? "The Claude diagnosis service is temporarily unavailable. Please try again shortly." : "The Claude diagnosis request was rejected. The details are in the server log.",
-      busy ? 503 : 502,
-    );
-  }
-  logger.error("claude: unexpected error", { message: error?.message });
-  return new AppError("The Claude diagnosis failed unexpectedly.", 502);
-}
-
 /**
  * @param {object} caseData de-identified case (see buildCaseText)
  * @param {{client?: object}} [deps] injectable client for tests
  */
 async function requestClaudeDiagnosis(caseData, { client } = {}) {
-  const model = diagnosisModel();
-  let response;
-  try {
-    response = await (client || getClient()).beta.messages.create({
-      model,
-      max_tokens: 16000,
-      // Re-runs a declined request on Anthropic's recommended fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildCaseText(caseData) }],
-      output_config: { effort: "high", format: { type: "json_schema", schema: DIAGNOSIS_SCHEMA } },
-    });
-  } catch (error) {
-    throw toAppError(error);
-  }
-
-  logger.info("claude: diagnosis answered", {
-    model: response.model,
-    stopReason: response.stop_reason,
-    inputTokens: response.usage?.input_tokens,
-    outputTokens: response.usage?.output_tokens,
+  const { parsed, model } = await requestStructured({
+    system: SYSTEM_PROMPT,
+    user: buildCaseText(caseData),
+    schema: DIAGNOSIS_SCHEMA,
+    label: "diagnosis",
+    refusalMessage: "The AI declined to assess this case. Please rely on clinical judgement or rephrase the presentation.",
+    client,
   });
-
-  if (response.stop_reason === "refusal") {
-    logger.warn("claude: declined", { category: response.stop_details?.category });
-    throw new AppError("The AI declined to assess this case. Please rely on clinical judgement or rephrase the presentation.", 422);
-  }
-  if (response.stop_reason === "max_tokens") {
-    throw new AppError("The AI answer was cut off before it finished. Please try again.", 502);
-  }
-
-  const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    logger.error("claude: reply was not valid JSON", { length: text.length });
-    throw new AppError("The AI returned an unreadable answer. Please try again.", 502);
-  }
-  return { ...normaliseAnswer(parsed), model: response.model || model };
+  return { ...normaliseAnswer(parsed), model };
 }
 
 // Health without spending tokens: retrieving the model's metadata checks the key and that the model exists.
