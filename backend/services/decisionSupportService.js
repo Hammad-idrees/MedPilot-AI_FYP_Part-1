@@ -208,7 +208,7 @@ async function labInterpretation(doctorId, patientId) {
       where,
       orderBy: [{ labReport: { reportDate: "desc" } }, { id: "desc" }],
       distinct: ["testCode"],
-      select: { id: true, testCode: true, testName: true, value: true, unit: true, flag: true, refHigh: true, labReport: { select: { reportDate: true } } },
+      select: { id: true, testCode: true, testName: true, value: true, unit: true, flag: true, refLow: true, refHigh: true, labReport: { select: { reportDate: true } } },
     }),
     prisma.labResult.count({ where }),
   ]);

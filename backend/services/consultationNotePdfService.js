@@ -46,6 +46,13 @@ function drawPresenting(doc, presenting) {
   }
 }
 
+// The likelihood band shown to doctors as High / Medium / Low, otherwise an older record's percentage ("78%").
+const BAND_TEXT = { high: "High", moderate: "Medium", low: "Low" };
+function likelihoodText(d) {
+  if (BAND_TEXT[d.likelihood]) return BAND_TEXT[d.likelihood];
+  return d.confidence === null ? "-" : `${d.confidence}%`;
+}
+
 function drawDifferentials(doc, note) {
   if (note.differentials.length === 0 && note.urgentFlags.length === 0) return;
   drawSectionHeading(doc, "Differential diagnosis (AI-assisted)");
@@ -55,7 +62,7 @@ function drawDifferentials(doc, note) {
     drawTable(
       doc,
       DIFFERENTIAL_COLUMNS,
-      note.differentials.map((d) => [d.rank, d.diagnosis, d.confidence === null ? "-" : `${d.confidence}%`, d.urgency || "-"]),
+      note.differentials.map((d) => [d.rank, d.diagnosis, likelihoodText(d), d.urgency || "-"]),
     );
   }
   if (note.urgentFlags.length > 0) {

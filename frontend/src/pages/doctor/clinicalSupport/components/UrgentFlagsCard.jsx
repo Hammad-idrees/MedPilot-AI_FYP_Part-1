@@ -1,24 +1,18 @@
+import { Siren } from "lucide-react";
+
 export function UrgentFlagsCard({ flags = [] }) {
   if (!flags?.length) return null;
   return (
-    <div className="overflow-hidden rounded-xl border border-red-200 bg-red-50">
-      <div className="flex items-center gap-2 border-b border-red-100 bg-red-100/60 px-4 py-2.5">
-        <svg className="h-4 w-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-          />
-        </svg>
-        <span className="text-xs font-bold uppercase tracking-widest text-red-700">
-          Urgent flags · review immediately
-        </span>
+    <div role="alert" className="overflow-hidden rounded-2xl border border-rose-200 bg-rose-50 shadow-sm">
+      <div className="flex items-center gap-3 bg-rose-600 px-5 py-3 text-white">
+        <Siren size={20} aria-hidden="true" />
+        <h3 className="text-base font-semibold">Red flags: act on these first</h3>
+        <span className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{flags.length}</span>
       </div>
-      <ul className="space-y-1 px-4 py-3">
+      <ul className="grid gap-x-8 gap-y-2 px-5 py-4 md:grid-cols-2">
         {flags.map((f, i) => (
-          <li key={i} className="flex items-start gap-2 text-xs text-red-800">
-            <span className="mt-0.5 font-bold">▸</span>
+          <li key={i} className="flex items-start gap-2.5 text-sm leading-snug text-rose-900">
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />
             <span>{f}</span>
           </li>
         ))}

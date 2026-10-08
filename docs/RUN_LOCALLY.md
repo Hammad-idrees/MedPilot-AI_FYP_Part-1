@@ -13,7 +13,8 @@ live outside this repository are the two AI notebooks (diagnosis model and MedGe
 | Risk-model service (`ai-engine/`, FastAPI) | 8000 | for risk scores | diabetes, heart and kidney scores with explanations. Without it the page shows guideline results only |
 | OCR service (`ocr-service/`, PaddleOCR) | 8002 | for scanned lab reports | about 4 GB of memory while a scan runs |
 | X-ray heat-map service (`xray-service/`, PyTorch) | 8003 | optional | scores and heat map for a chest X-ray (CPU) |
-| **Diagnosis model (Colab notebook)** | ngrok URL | optional, **not in this repo** | the AI differential diagnosis |
+| **Diagnosis: Claude API** (default when `ANTHROPIC_API_KEY` is set) | internet | optional, paid per request | the AI differential diagnosis (section 4) |
+| **Diagnosis model (Colab notebook)** | ngrok URL | optional, **not in this repo** | the older AI differential diagnosis, used only when `DIAGNOSIS_PROVIDER=external` (never as an automatic fallback) |
 | **MedGemma X-ray reader (Colab notebook)** | ngrok URL | optional, **not in this repo** | the written X-ray findings |
 
 The app works without the last four rows; the pages for those features say what is unavailable.
@@ -61,7 +62,26 @@ cd backend && npm run db:seed-demo                                             #
 Each service has a shared secret with the backend: set the same value on both sides (`ENGINE_API_KEY` ↔ `RISK_ENGINE_API_KEY`, `OCR_API_KEY` ↔ `OCR_SERVICE_API_KEY`,
 `XRAY_API_KEY` ↔ `XRAY_HEATMAP_API_KEY`). A service with no key is open and logs a warning: fine on your own machine only.
 
-## 4. The two AI notebooks (diagnosis model and MedGemma)
+## 4. AI diagnosis and the AI notebooks
+
+### Differential diagnosis with Claude (recommended)
+
+1. Create an API key at console.anthropic.com (Billing: add prepaid credit first) and put it in `backend/.env`
+   (`ANTHROPIC_API_KEY=sk-ant-...`), or in the root `.env` for Docker. Never commit it.
+2. Restart the backend. The diagnosis page uses Claude (`claude-sonnet-5-5` unless `DIAGNOSIS_MODEL` says otherwise). Without a key it
+   reports the AI as offline: there is no automatic fallback. Set `DIAGNOSIS_PROVIDER=external` to use the notebook below instead.
+3. Check: as a doctor, `GET /api/ai-engine/health` answers `{"status":"ok","provider":"anthropic"}`. The check reads the model's metadata,
+   which costs nothing; only running a diagnosis is billed (about $0.02-0.03 each with Sonnet 5.5).
+
+What Claude receives is built in `backend/services/claudeDiagnosisService.js` (`buildCaseText`): age, sex, weight, height, chronic conditions,
+allergies, current medicines, what the doctor typed, the latest recorded vitals (last 30 days) and the results of **the lab reports the doctor
+attaches** on the diagnosis form (none by default; one, several or all: the latest value of each test, abnormal ones first, at most 50), with dates
+given as "N days ago". A report id that is not the patient's rejects the request before anything is sent. **Never** a name, CNIC, phone, date of birth, blood group, record id, saved notes or
+the laboratory's name. The answer is constrained to a JSON schema and bounded field by field before it is shown; a declined or cut-off answer is
+reported as an error, never shown as a diagnosis. The page's "How this result was produced" panel lists exactly what was sent.
+Tests never call the API: `tests/setupEnv.js` removes the key and the tests inject a fake client.
+
+### The two AI notebooks (diagnosis model and MedGemma)
 
 These two models were run from Google Colab notebooks through free ngrok tunnels. **The notebooks are not in this repository**: keep your copies with the project.
 The backend only needs their public address.
@@ -106,7 +126,8 @@ Two files: **`.env`** next to `docker-compose.yml` (read by Compose) and **`back
 | `ENGINE_API_KEY` / `RISK_ENGINE_API_KEY`, `RISK_ENGINE_URL` | risk-model service | for risk scores |
 | `OCR_API_KEY` / `OCR_SERVICE_API_KEY`, `OCR_SERVICE_URL`, `OCR_DET_LIMIT_SIDE`, `OCR_MEM_LIMIT` | OCR service and its image size and memory cap | for scanned reports |
 | `XRAY_API_KEY` / `XRAY_HEATMAP_API_KEY`, `XRAY_HEATMAP_URL` | X-ray heat-map service | optional |
-| `AI_ENGINE_URL`, `AI_ENGINE_DIAGNOSIS_PATH`, `AI_ENGINE_TIMEOUT_MS` | **diagnosis notebook** | optional |
+| `ANTHROPIC_API_KEY`, `DIAGNOSIS_PROVIDER`, `DIAGNOSIS_MODEL`, `DIAGNOSIS_TIMEOUT_MS` | **AI diagnosis with Claude** (paid API) | optional |
+| `AI_ENGINE_URL`, `AI_ENGINE_DIAGNOSIS_PATH`, `AI_ENGINE_TIMEOUT_MS` | **diagnosis notebook** (when Claude is not used) | optional |
 | `XRAY_AI_URL` | **MedGemma notebook** | optional |
 | `OPENFDA_API_KEY` | raises the FDA drug-label lookup limit (1,000 a day without a key). **Leave empty locally**; set it in a real deployment | optional |
 | `NCBI_EMAIL`, `NCBI_API_KEY` | raises the PubMed search limit | optional |

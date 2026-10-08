@@ -69,6 +69,8 @@ function interpretLabs(results, { now = new Date() } = {}) {
         testName: r.testName,
         value: r.value,
         unit: r.unit,
+        refLow: r.refLow ?? null,
+        refHigh: r.refHigh ?? null,
         flag: r.flag,
         reportDate: r.reportDate,
         stale: now - new Date(r.reportDate) > STALE_AFTER_DAYS * DAY_MS,

@@ -6,6 +6,7 @@ const { parseJson, isPlainObject, asDrugList, asReview, truncate } = require("./
 const MAX_DIFFERENTIALS = 5;
 const MAX_ABNORMAL_RESULTS = 10;
 const MAX_URGENT_FLAGS = 8;
+const LIKELIHOOD_BANDS = ["high", "moderate", "low"];
 const LIMITS = { complaint: 500, symptoms: 2000, notes: 1000, visitText: 3000 };
 
 const DIFFERENTIALS_NOTE =
@@ -51,6 +52,8 @@ function differentialRows(stored) {
       rank: finite(d.rank) ?? index + 1,
       diagnosis: truncate(d.diagnosis.trim(), 120),
       confidence: finite(d.confidence) === null ? null : Math.min(100, Math.max(0, Math.round(d.confidence))),
+      // Claude diagnoses carry a likelihood band instead of a percentage; older records carry only the percentage.
+      likelihood: LIKELIHOOD_BANDS.includes(d.likelihood) ? d.likelihood : null,
       urgency: typeof d.urgency === "string" ? truncate(d.urgency, 20) : "",
     }))
     .sort((a, b) => a.rank - b.rank)

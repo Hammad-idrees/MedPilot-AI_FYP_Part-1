@@ -48,6 +48,10 @@ services:
       SYSTEM_ADMIN_PHONE: "0000000000"
       SYSTEM_ADMIN_HOSPITAL: MedPilot
       AI_ENGINE_URL: ${AI_ENGINE_URL:-}
+      # AI differential diagnosis with Claude (paid API); see docs/RUN_LOCALLY.md section 4
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DIAGNOSIS_PROVIDER: ${DIAGNOSIS_PROVIDER:-}
+      DIAGNOSIS_MODEL: ${DIAGNOSIS_MODEL:-}
       RISK_ENGINE_URL: http://ai-engine:8000
       RISK_ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
       # lab report OCR: start it with `docker compose --profile ocr up` (needs OCR_API_KEY)

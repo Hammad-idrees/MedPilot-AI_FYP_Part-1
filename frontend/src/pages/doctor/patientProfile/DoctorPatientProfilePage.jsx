@@ -105,8 +105,18 @@ function PatientInfoCard({ patient }) {
   );
 }
 
-function ConfBadge({ value }) {
-  const pct = Math.round((value || 0) * 100);
+const LIKELIHOOD_BADGE = {
+  high: { label: "High", cls: "bg-emerald-100 text-emerald-700" },
+  moderate: { label: "Medium", cls: "bg-amber-100 text-amber-700" },
+  low: { label: "Low", cls: "bg-slate-100 text-slate-500" },
+};
+
+// Claude diagnoses carry a confidence level. Older records carry a percentage (0-100), or a fraction (0-1).
+function ConfBadge({ value, likelihood }) {
+  const band = LIKELIHOOD_BADGE[likelihood];
+  if (band) return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${band.cls}`}>{band.label} confidence</span>;
+  const n = Number(value) || 0;
+  const pct = Math.min(100, Math.round(n > 1 ? n : n * 100));
   const color = pct >= 70 ? "bg-emerald-100 text-emerald-700" : pct >= 40 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500";
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${color}`}>{pct}%</span>;
 }
@@ -168,7 +178,7 @@ function DiagnosisReportCard({ report }) {
                     {d.reasoning && <p className="text-xs text-slate-500 mt-0.5 max-w-md">{d.reasoning}</p>}
                   </div>
                 </div>
-                <ConfBadge value={d.confidence} />
+                <ConfBadge value={d.confidence} likelihood={d.likelihood} />
               </div>
             ))}
           </div>

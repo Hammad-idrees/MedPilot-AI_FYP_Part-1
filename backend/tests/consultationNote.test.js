@@ -109,6 +109,21 @@ describe("buildConsultationNote", () => {
     expect(note.prescription.review).toBeNull();
   });
 
+  test("keeps a known likelihood band and drops an unknown one", () => {
+    const note = build({
+      diagnosis: diagnosis({
+        differentials: JSON.stringify([
+          { rank: 1, diagnosis: "Dengue", likelihood: "moderate" },
+          { rank: 2, diagnosis: "Malaria", likelihood: "certain" },
+        ]),
+      }),
+    });
+    expect(note.differentials.map((d) => [d.diagnosis, d.likelihood, d.confidence])).toEqual([
+      ["Dengue", "moderate", null],
+      ["Malaria", null, null],
+    ]);
+  });
+
   test("ignores malformed differential entries and clamps confidence", () => {
     const note = build({
       diagnosis: diagnosis({
@@ -132,6 +147,17 @@ describe("renderConsultationNotePdf", () => {
     for (const expected of ["Consultation note", "Muhammad Ali Khan", "Cough and fever", "Pneumonia", "Azithromycin", "Haemoglobin", "crackles left base"]) {
       expect(text).toContain(expected);
     }
+  });
+
+  test("prints the likelihood band, or an older record's percentage", async () => {
+    const differentials = JSON.stringify([
+      { rank: 1, diagnosis: "Dengue", likelihood: "moderate" },
+      { rank: 2, diagnosis: "Malaria", confidence: 12 },
+    ]);
+    const text = pdfText(await render(build({ diagnosis: diagnosis({ differentials }) })));
+    expect(text).toContain("CONFIDENCE"); // table headers are printed in capitals
+    expect(text).toContain("Medium");
+    expect(text).toContain("12%");
   });
 
   test("labels the differentials as AI suggestions and carries the disclaimer", async () => {

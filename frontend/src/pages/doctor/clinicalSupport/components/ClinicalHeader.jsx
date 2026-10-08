@@ -12,7 +12,7 @@ export function ClinicalHeader({ onRefresh, loadingPatients, patientId }) {
       initial={{ opacity: 0, y: -14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: "easeOut" }}
-      className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 px-7 py-6 shadow-lg shadow-blue-500/20"
+      className="relative overflow-hidden rounded-2xl bg-linear-to-r from-blue-700 via-blue-600 to-indigo-600 px-7 py-6 shadow-lg shadow-blue-500/20"
     >
       {/* Decorative blobs */}
       <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-white/5 blur-3xl" />
@@ -32,8 +32,8 @@ export function ClinicalHeader({ onRefresh, loadingPatients, patientId }) {
               Differential Diagnosis Assistant
             </h1>
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-blue-100/80">
-              Select a patient, describe the presentation, and let the AI rank
-              likely diagnoses with reasoning, KB-aligned tests, and urgency.
+              Describe the presentation, attach lab reports if you wish, and get a
+              ranked differential with reasoning, red flags, tests and a management plan.
             </p>
           </div>
         </div>

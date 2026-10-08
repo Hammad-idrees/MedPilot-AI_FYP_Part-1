@@ -10,8 +10,9 @@ function gradFor(i) {
   return SEGMENT_GRADIENTS[i] || FALLBACK_GRADIENT;
 }
 
+// Only for results that carry percentages (the older external engine); likelihood bands have no shares to split.
 export function DifferentialConfidenceBar({ differentials = [] }) {
-  if (!differentials.length) return null;
+  if (!differentials.some((d) => typeof d.confidence === "number")) return null;
 
   const total =
     differentials.reduce((s, d) => s + (Number(d.confidence) || 0), 0) || 1;

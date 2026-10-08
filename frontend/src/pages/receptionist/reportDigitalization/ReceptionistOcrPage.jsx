@@ -6,6 +6,7 @@ import {
   extractLabReport,
   verifyLabReport,
 } from "../../../features/labReports/services/labReportsService";
+import { exportLabReportPdf } from "../../../features/labReports/utils/exportLabReportPdf";
 import { ReceptionistTopNavbar } from "../dashboard/components/ReceptionistTopNavbar";
 import { UploadZone } from "./components/UploadZone";
 import { UploadQueue } from "./components/UploadQueue";
@@ -34,6 +35,7 @@ export function ReceptionistOcrPage() {
   const [editMode, setEditMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [savedSet, setSavedSet] = useState(new Set());
   const processingRef = useRef(false);
 
@@ -159,8 +161,22 @@ export function ReceptionistOcrPage() {
     }
   };
 
-  const handleExport = () => {
-    window.alert("PDF export will be implemented when the backend endpoint is available.");
+  const handleExport = async () => {
+    if (!selectedItem || !selectedResult) return;
+    setIsExporting(true);
+    setSaveError(null);
+    try {
+      await exportLabReportPdf({
+        result: selectedResult,
+        patient: linkedPatient,
+        sourceFileName: selectedItem.file.name,
+        verified: savedSet.has(selectedItem.id),
+      });
+    } catch (e) {
+      setSaveError(`PDF export failed: ${e?.message || "unknown error"}`);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const selectedItem = selectedIdx !== null ? queueItems[selectedIdx] : null;
@@ -282,10 +298,11 @@ export function ReceptionistOcrPage() {
                     onSave={handleSave}
                     disabled={!linkedPatient || isSaved}
                     isSaving={isSaving}
+                    isExporting={isExporting}
                   />
                 )}
 
-                {saveError && !isSaved && (
+                {saveError && (
                   <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
                     {saveError}
                   </div>

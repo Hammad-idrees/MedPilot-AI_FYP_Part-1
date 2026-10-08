@@ -1,8 +1,16 @@
+const { diagnosisProvider } = require("../services/clinicalDecisionSupportService");
+const { claudeHealth } = require("../services/claudeDiagnosisService");
+
 const HEALTH_TIMEOUT_MS = 5000;
 
-// Reports whether the external AI engine answers /health. "ok" is what the
+// Reports whether the diagnosis engine is usable. "ok" is what the
 // frontend status badge treats as online; anything else renders as degraded/offline.
 const health = async (_req, res) => {
+  if (diagnosisProvider() === "anthropic") {
+    const result = await claudeHealth();
+    return res.status(result.status).json(result.body);
+  }
+
   const baseUrl = (process.env.AI_ENGINE_URL || "").replace(/\/$/, "");
   if (!baseUrl) {
     return res.status(503).json({ status: "offline", detail: "AI_ENGINE_URL is not configured" });

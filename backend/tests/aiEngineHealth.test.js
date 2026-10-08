@@ -22,11 +22,17 @@ const realFetch = global.fetch;
 afterEach(() => {
   global.fetch = realFetch;
   delete process.env.AI_ENGINE_URL;
+  delete process.env.DIAGNOSIS_PROVIDER;
 });
 
 describe("GET /api/ai-engine/health", () => {
   test("requires authentication", async () => {
     expect((await request(app).get("/api/ai-engine/health")).status).toBe(401);
+  });
+
+  // The external-engine tests opt in with DIAGNOSIS_PROVIDER=external: Claude is the default and there is no fallback.
+  beforeEach(() => {
+    process.env.DIAGNOSIS_PROVIDER = "external";
   });
 
   test("reports offline when AI_ENGINE_URL is not configured", async () => {
@@ -63,5 +69,37 @@ describe("GET /api/ai-engine/health", () => {
     const res = await request(app).get("/api/ai-engine/health").set(auth);
     expect(res.status).toBe(503);
     expect(res.body).toMatchObject({ status: "offline", detail: "Unreachable" });
+  });
+
+  test("by default (Claude) without a key it reports offline, never falls back to the external engine, and calls nothing", async () => {
+    delete process.env.DIAGNOSIS_PROVIDER;
+    process.env.AI_ENGINE_URL = "http://engine.test";
+    global.fetch = jest.fn();
+    const res = await request(app).get("/api/ai-engine/health").set(auth);
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ status: "offline", provider: "anthropic", detail: "ANTHROPIC_API_KEY is not set" });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("diagnosis provider selection", () => {
+  const { diagnosisProvider } = require("../services/clinicalDecisionSupportService");
+  afterEach(() => {
+    delete process.env.DIAGNOSIS_PROVIDER;
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+
+  test("Claude is the provider with or without a key: no automatic fallback to the external engine", () => {
+    process.env.AI_ENGINE_URL = "http://engine.test";
+    expect(diagnosisProvider()).toBe("anthropic");
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test";
+    expect(diagnosisProvider()).toBe("anthropic");
+  });
+
+  test("only an explicit DIAGNOSIS_PROVIDER=external selects the external engine", () => {
+    process.env.DIAGNOSIS_PROVIDER = " External ";
+    expect(diagnosisProvider()).toBe("external");
+    process.env.DIAGNOSIS_PROVIDER = "something-else";
+    expect(diagnosisProvider()).toBe("anthropic");
   });
 });

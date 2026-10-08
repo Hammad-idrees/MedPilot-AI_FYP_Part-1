@@ -1,7 +1,75 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ValidationError } = require("../utils/errors");
-const { describeModelInputs, COLAB_PATH } = require("../utils/diagnosisExplainability");
+const { describeModelInputs, describeClaudeInputs, COLAB_PATH } = require("../utils/diagnosisExplainability");
+const { requestClaudeDiagnosis } = require("./claudeDiagnosisService");
+
+// Claude is the diagnosis engine. There is deliberately no automatic fallback to the older external model
+// (AI_ENGINE_URL, e.g. the Colab notebook): without a key the page says Claude is not configured. The external
+// path runs only when DIAGNOSIS_PROVIDER=external is set on purpose.
+function diagnosisProvider() {
+  return String(process.env.DIAGNOSIS_PROVIDER || "").trim().toLowerCase() === "external" ? "external" : "anthropic";
+}
+
+const VITALS_WINDOW_DAYS = 30;
+const MAX_LABS_SENT = 50;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (date) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / DAY_MS));
+const ABNORMAL_FIRST = { CRITICAL_LOW: 0, CRITICAL_HIGH: 0, LOW: 1, HIGH: 1, NORMAL: 2, NO_REFERENCE: 2 };
+
+// The lab reports the doctor attached, checked against the patient. Any id that is not this patient's report
+// rejects the whole request rather than being silently dropped.
+async function attachedLabResults(patientId, labReportIds) {
+  const ids = [...new Set((labReportIds || []).map(Number))];
+  if (!ids.length) return { ids, results: [] };
+  const owned = await prisma.labReport.count({ where: { id: { in: ids }, patientId } });
+  if (owned !== ids.length) throw new ValidationError("One or more selected lab reports do not belong to this patient.");
+  const results = await prisma.labResult.findMany({
+    where: { labReportId: { in: ids } },
+    select: { testCode: true, testName: true, value: true, unit: true, refLow: true, refHigh: true, flag: true, labReport: { select: { reportDate: true } } },
+    orderBy: [{ labReport: { reportDate: "desc" } }, { id: "asc" }],
+  });
+  return { ids, results };
+}
+
+// De-identified clinical record for the model: from the lab reports the doctor attached (none, one or several), the
+// latest value of each test (abnormal ones first when there are too many), and the latest vitals. Exact dates,
+// notes and lab names are left out.
+async function gatherClinicalContext(patientId, { labReportIds = [] } = {}) {
+  const now = Date.now();
+  const [{ ids, results }, vitals] = await Promise.all([
+    attachedLabResults(patientId, labReportIds),
+    prisma.vitals.findFirst({
+      where: { patientId, recordedAt: { gte: new Date(now - VITALS_WINDOW_DAYS * DAY_MS) } },
+      orderBy: { recordedAt: "desc" },
+      select: { systolicBp: true, diastolicBp: true, heartRate: true, respiratoryRate: true, temperatureC: true, spo2: true, glucoseMgDl: true, weightKg: true, recordedAt: true },
+    }),
+  ]);
+
+  const latest = new Map();
+  for (const r of results) if (!latest.has(r.testCode)) latest.set(r.testCode, r);
+  const labs = [...latest.values()]
+    .sort((a, b) => (ABNORMAL_FIRST[a.flag] ?? 2) - (ABNORMAL_FIRST[b.flag] ?? 2))
+    .slice(0, MAX_LABS_SENT)
+    .map((r) => ({
+      testName: r.testName,
+      value: r.value,
+      unit: r.unit,
+      refLow: r.refLow,
+      refHigh: r.refHigh,
+      flag: r.flag,
+      daysAgo: daysAgo(r.labReport.reportDate),
+    }));
+
+  const totalOnRecord = await prisma.labResult.count({ where: { labReport: { patientId } } });
+  const { recordedAt, ...vitalSigns } = vitals || {};
+  return {
+    labs,
+    labReportsAttached: ids.length,
+    labsNotSent: Math.max(0, totalOnRecord - labs.length),
+    vitals: vitals ? { ...vitalSigns, daysAgo: daysAgo(recordedAt) } : null,
+  };
+}
 
 // The reduced Colab service gets short fields; text beyond these lengths is cut (see toColabDiagnosisPayload).
 const COLAB_LIMITS = { symptoms: 260, vitals: 200, history: 260, notes: 320 };
@@ -246,8 +314,10 @@ async function getAssignedPatient(doctorUserId, patientId) {
       gender: true,
       bloodGroup: true,
       weight: true,
+      heightCm: true,
       allergies: true,
       chronicDiseases: true,
+      currentMedications: true,
       assignedDoctorId: true,
       createdAt: true,
       updatedAt: true,
@@ -263,6 +333,10 @@ async function getAssignedPatient(doctorUserId, patientId) {
 
 async function getDifferentialForAssignedPatient(doctorUserId, patientId) {
   const patient = await getAssignedPatient(doctorUserId, patientId);
+  if (diagnosisProvider() === "anthropic") {
+    // A differential without a presenting complaint is not meaningful, and every call is billed.
+    throw new ValidationError("Use the diagnosis form: the AI needs the presenting complaint and symptoms.");
+  }
 
   // Only what the model needs to reason about the patient: no name, date of birth, id or contact details.
   const payload = { patient: minimalPatientForModel(patient, calculateAge(patient.dateOfBirth), patient.gender) };
@@ -298,6 +372,19 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
   if (!symptoms.length) throw new ValidationError("At least one symptom is required");
 
   const vitals = String(payload.vitals || "").trim();
+
+  if (diagnosisProvider() === "anthropic") {
+    return runClaudeDiagnosis({
+      patient,
+      age,
+      gender,
+      chiefComplaint,
+      symptoms,
+      vitals,
+      additionalNotes: String(payload.additionalNotes || "").trim(),
+      labReportIds: Array.isArray(payload.labReportIds) ? payload.labReportIds : [],
+    });
+  }
 
   const aiPayload = {
     patient: minimalPatientForModel(patient, age, gender),
@@ -361,7 +448,73 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
   };
 }
 
+const DISCLAIMER = "Clinical decision support only. Use physician judgment and local protocols before diagnosis or treatment.";
+
+async function runClaudeDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds }) {
+  // gathered before the model call: a database failure or a wrong report id here costs nothing
+  const context = await gatherClinicalContext(patient.id, { labReportIds });
+  const caseData = {
+    age,
+    gender,
+    weightKg: patient.weight ?? null,
+    heightCm: patient.heightCm ?? null,
+    chronicDiseases: patient.chronicDiseases,
+    allergies: patient.allergies,
+    currentMedications: patient.currentMedications,
+    chiefComplaint,
+    symptoms,
+    vitals,
+    additionalNotes,
+    recordedVitals: context.vitals,
+    recordedLabs: context.labs,
+    labReportsAttached: context.labReportsAttached,
+  };
+  const answer = await requestClaudeDiagnosis(caseData);
+
+  return {
+    source: "anthropic",
+    model: answer.model,
+    generatedAt: new Date().toISOString(),
+    patientId: patient.id,
+    explainability: describeClaudeInputs({
+      model: answer.model,
+      age,
+      gender,
+      weight: caseData.weightKg ?? undefined,
+      heightCm: caseData.heightCm ?? undefined,
+      chiefComplaint,
+      symptoms,
+      vitals,
+      additionalNotes,
+      chronicDiseases: patient.chronicDiseases,
+      allergies: patient.allergies,
+      currentMedications: patient.currentMedications,
+      recordedVitals: context.vitals,
+      recordedLabs: context.labs,
+      labReportsAttached: context.labReportsAttached,
+      labsNotSent: context.labsNotSent,
+    }),
+    patientSnapshot: {
+      fullName: patient.fullName,
+      age,
+      gender,
+      bloodGroup: patient.bloodGroup,
+      weight: patient.weight ?? null,
+    },
+    inputs: { chiefComplaint, symptoms, vitals, additionalNotes, labReportIds: [...new Set(labReportIds.map(Number))] },
+    differentials: answer.differentials,
+    investigations: answer.investigations,
+    urgentFlags: cleanUrgentFlags(answer.urgentFlags),
+    treatmentGuidance: answer.treatmentGuidance,
+    followUp: answer.followUp,
+    explanation: answer.explanation,
+    disclaimer: DISCLAIMER,
+  };
+}
+
 module.exports = {
+  diagnosisProvider,
+  gatherClinicalContext,
   cleanUrgentFlags,
   getDifferentialForAssignedPatient,
   runDiagnosisForAssignedPatient,

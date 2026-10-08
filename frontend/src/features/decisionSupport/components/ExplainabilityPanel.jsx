@@ -50,7 +50,7 @@ export function ExplainabilityPanel({ explainability }) {
           </ul>
           {recordedButNotSent.length ? (
             <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              This patient has {recordedButNotSent.join(" and ")} that the model did not see. Add anything relevant to the additional notes and run it again.
+              This patient has {recordedButNotSent.join(" and ")} that the model did not see. Attach the relevant lab reports or add what matters to the additional notes, and run it again.
             </p>
           ) : null}
         </section>

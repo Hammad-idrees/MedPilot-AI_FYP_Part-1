@@ -282,10 +282,12 @@ describe("LabInterpretationPanel", () => {
   test("shows each pattern with its results, suggested tests and urgency", async () => {
     api.getLabInterpretation.mockResolvedValue({ patientId: 5, resultCount: 2, patterns: [pattern], reviewStatus, disclaimer: "Prompts for the clinician." });
     render(<LabInterpretationPanel patientId="5" />);
-    const card = await screen.findByRole("article", { name: /Soon: Low haemoglobin/ });
-    expect(within(card).getByText(/Haemoglobin:/)).toHaveTextContent("9.2 g/dL (low");
+    const card = await screen.findByRole("article", { name: /Review within days: Low haemoglobin/ });
+    const hb = within(card).getByRole("listitem", { name: /Haemoglobin/ });
+    expect(hb).toHaveAccessibleName("Haemoglobin: 9.2 g/dL, Low");
+    expect(within(card).getByText("Iron deficiency is the commonest cause.")).toBeInTheDocument();
     expect(within(card).getByText("Ferritin, serum iron, transferrin saturation and TIBC")).toBeInTheDocument();
-    expect(within(card).getByText("older than 3 months")).toBeInTheDocument();
+    expect(within(card).getByText(/over 3 months old/)).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("Prompts for the clinician.");
   });
 
@@ -296,7 +298,7 @@ describe("LabInterpretationPanel", () => {
     unmount();
     api.getLabInterpretation.mockResolvedValue({ patientId: 5, resultCount: 8, patterns: [], reviewStatus, disclaimer: "" });
     render(<LabInterpretationPanel patientId="5" />);
-    expect(await screen.findByText(/No pattern in the recorded results/)).toBeInTheDocument();
+    expect(await screen.findByText(/The latest results show no pattern/)).toBeInTheDocument();
   });
 
   test("renders nothing without a patient and reports errors", async () => {

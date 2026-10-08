@@ -18,5 +18,12 @@ const SETTINGS_THAT_CHANGE_BEHAVIOUR = [
   "SYSTEM_ADMIN_PASSWORD",
   "AI_ENGINE_URL",
   "XRAY_AI_URL",
+  // never let a test reach the paid Claude API: tests inject a fake client instead
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "DIAGNOSIS_PROVIDER",
+  "DIAGNOSIS_MODEL",
+  "DIAGNOSIS_TIMEOUT_MS",
 ];
 for (const name of SETTINGS_THAT_CHANGE_BEHAVIOUR) delete process.env[name];

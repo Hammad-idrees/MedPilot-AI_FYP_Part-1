@@ -44,6 +44,8 @@ describeDb("diagnosis: what the external model receives, and how it is explained
       .send({ patientId, chiefComplaint: "Chest pain", symptoms: ["chest pain", "sweating"], vitals: "BP 150/95", ...body });
 
   beforeAll(async () => {
+    // these cases cover the external engine, which runs only when chosen explicitly (Claude is the default)
+    process.env.DIAGNOSIS_PROVIDER = "external";
     process.env.AI_ENGINE_URL = "http://model.test";
     request = require("supertest")(require("../app"));
     prisma = require("../utils/prisma");
@@ -81,6 +83,7 @@ describeDb("diagnosis: what the external model receives, and how it is explained
   afterAll(async () => {
     global.fetch = realFetch;
     delete process.env.AI_ENGINE_URL;
+    delete process.env.DIAGNOSIS_PROVIDER;
     await prisma.$disconnect();
   });
 

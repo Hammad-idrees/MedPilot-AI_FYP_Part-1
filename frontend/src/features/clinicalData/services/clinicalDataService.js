@@ -8,7 +8,10 @@ export const fetchOverview = (token, patientId) =>
 export const fetchLabTrend = (token, patientId, testCode) =>
   httpRequest(`${base}/patient/${patientId}/labs/trend?testCode=${encodeURIComponent(testCode)}`, { token });
 
-export const fetchReferenceRanges = (token) => httpRequest(`${base}/reference-ranges`, { token });
+export const fetchLabReports = (token, patientId) =>
+  httpRequest(`${base}/patient/${patientId}/labs`, { token });
+
+export const fetchReferenceRanges =(token) => httpRequest(`${base}/reference-ranges`, { token });
 
 export const createVitals = (token, payload) =>
   httpRequest(`${base}/vitals`, { method: "POST", token, body: payload });
