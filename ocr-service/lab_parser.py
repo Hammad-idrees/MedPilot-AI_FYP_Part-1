@@ -315,7 +315,7 @@ def parse_line(line):
         unit_source = "catalogue" if unit else None
 
     number_value, qualifier = read_value(value)
-    confidences = [w["conf"] for w in line]
+    confidences = [w.get("conf") for w in line if w.get("conf") is not None]
     return {
         "rawName": name,
         "testCode": code,
@@ -459,7 +459,7 @@ def parse_report(pages_words, sex=None):
     all_lines_text, rows, all_conf = [], [], []
     seen = set()
     for words in pages_words:
-        all_conf.extend(w["conf"] for w in words)
+        all_conf.extend(w["conf"] for w in words if w.get("conf") is not None)
         for line in build_lines(words):
             text = line_text(line)
             all_lines_text.append(text)
@@ -472,16 +472,17 @@ def parse_report(pages_words, sex=None):
             seen.add(key)
             rows.append(evaluate_row(row, sex))
 
-    if rows:
-        confidence = statistics.mean(r["confidence"] for r in rows if r["confidence"] is not None)
+    row_confidences = [r["confidence"] for r in rows if r["confidence"] is not None]
+    if row_confidences:
+        confidence = round(statistics.mean(row_confidences), 1)
     elif all_conf:
         confidence = statistics.mean(all_conf) * 100
     else:
-        confidence = 0.0
+        confidence = None
 
     return {
         "metadata": extract_metadata(all_lines_text, rows),
-        "confidence": round(confidence, 1),
+        "confidence": round(confidence, 1) if confidence is not None else None,
         "rows": rows,
         "rawText": "\n".join(all_lines_text),
     }

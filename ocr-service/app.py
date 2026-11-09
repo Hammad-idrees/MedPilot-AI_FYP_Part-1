@@ -34,8 +34,11 @@ MAX_PIXELS = int(os.getenv("OCR_MAX_PIXELS", "40000000"))
 # One scan runs at a time (the engine needs gigabytes). At most this many more may wait for it; the rest are told to retry later.
 MAX_WAITING = int(os.getenv("OCR_MAX_WAITING", "2"))
 RETRY_AFTER_SECONDS = "15"
+VISION_MODEL_ID = os.getenv("OCR_VISION_MODEL", "PaddlePaddle/PaddleOCR-VL-1.6")
+VISION_MAX_NEW_TOKENS = int(os.getenv("OCR_VISION_MAX_NEW_TOKENS", "2048"))
 
 _ocr = None
+_vision_module = None
 _ocr_lock = threading.Lock()      # held for the whole of one scan
 _state_lock = threading.Lock()    # guards _waiting
 _waiting = 0                      # scans admitted but not yet running
@@ -57,10 +60,36 @@ def get_ocr():
     return _ocr
 
 
+def configured_engine():
+    engine = os.getenv("OCR_ENGINE", "paddle").strip().lower()
+    if engine not in ("paddle", "vision"):
+        raise RuntimeError("OCR_ENGINE must be either 'paddle' or 'vision'")
+    return engine
+
+
+def get_vision_ocr():
+    global _vision_module
+    if _vision_module is None:
+        import vision_model
+
+        _vision_module = vision_model
+    _vision_module.get_vision_model(VISION_MODEL_ID)
+    return _vision_module
+
+
 @asynccontextmanager
 async def lifespan(_app):
-    # Load (and on first run, download) models at startup instead of on the first upload.
-    get_ocr()
+    # Load the selected engine at startup. Do not load both large models eagerly:
+    # the fallback is loaded on demand if the selected vision model fails.
+    if configured_engine() == "vision":
+        try:
+            get_vision_ocr()
+            logger.info("OCR: PaddleOCR-VL vision model loaded")
+        except Exception as exc:
+            logger.warning("OCR: vision model unavailable; using PP-OCRv4 fallback (%s)", type(exc).__name__)
+            get_ocr()
+    else:
+        get_ocr()
     if not os.environ.get("OCR_API_KEY"):
         logger.warning("OCR_API_KEY is not set: /extract and /evaluate are open. Set it before exposing this service beyond localhost.")
     yield
@@ -111,7 +140,17 @@ def _check_image_size(data):
         )
 
 
-def _ocr_image(img):
+def _ocr_image(img, engine="paddle"):
+    if engine == "vision":
+        reader = get_vision_ocr()
+        rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        text = reader.recognize_image(
+            Image.fromarray(rgb),
+            model_id=VISION_MODEL_ID,
+            max_new_tokens=VISION_MAX_NEW_TOKENS,
+        )
+        return reader.text_to_words(text)
+
     img = _prepare_image(img)
     result = get_ocr().ocr(img, cls=True)
     words = []
@@ -120,7 +159,7 @@ def _ocr_image(img):
     return words
 
 
-def _pdf_pages_words(data):
+def _pdf_pages_words(data, engine="paddle"):
     """Digital PDFs: use the embedded text layer (exact, conf 1.0). Scanned pages: render and OCR.
 
     Returns (pages, source, total page count); only the first MAX_PDF_PAGES pages are read."""
@@ -146,14 +185,36 @@ def _pdf_pages_words(data):
                 pix = page.get_pixmap(dpi=dpi)
                 arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
                 img = cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR if pix.n == 4 else cv2.COLOR_RGB2BGR)
-                pages.append(_ocr_image(img))
-                sources.add("ocr")
+                pages.append(_ocr_image(img, engine))
+                sources.add("vision" if engine == "vision" else "ocr")
     return pages, ("mixed" if len(sources) > 1 else next(iter(sources), "ocr")), total
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "engine": "paddleocr", "engineLoaded": _ocr is not None}
+    vision_loaded = bool(_vision_module is not None and getattr(_vision_module, "_model", None) is not None)
+    configured = configured_engine()
+    return {
+        "status": "ok",
+        "engine": "paddleocr-vl" if configured == "vision" else "paddleocr",
+        "configuredEngine": configured,
+        "activeEngine": "paddleocr-vl" if vision_loaded else ("paddleocr" if _ocr is not None else None),
+        "engineLoaded": vision_loaded if configured == "vision" else _ocr is not None,
+        "visionModelLoaded": vision_loaded,
+        "fallback": "paddleocr",
+        "fallbackLoaded": _ocr is not None,
+    }
+
+
+def _scan_with_engine(data, is_pdf, sex, engine):
+    if is_pdf:
+        pages, source, total = _pdf_pages_words(data, engine)
+    else:
+        img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            raise HTTPException(status_code=400, detail="Unsupported or corrupted image. Upload a JPG, PNG, WEBP or PDF.")
+        pages, source, total = [_ocr_image(img, engine)], "vision" if engine == "vision" else "ocr", 1
+    return pages, source, total, parse_report(pages, sex)
 
 
 def _run_scan(data, is_pdf, sex):
@@ -163,16 +224,27 @@ def _run_scan(data, is_pdf, sex):
     with _state_lock:
         _waiting -= 1
     try:
-        if is_pdf:
-            pages, source, total = _pdf_pages_words(data)
-        else:
-            img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
-            if img is None:
-                raise HTTPException(status_code=400, detail="Unsupported or corrupted image. Upload a JPG, PNG, WEBP or PDF.")
-            pages, source, total = [_ocr_image(img)], "ocr", 1
+        engine = configured_engine()
+        if engine != "vision":
+            return _scan_with_engine(data, is_pdf, sex, "paddle")
+
+        try:
+            result = _scan_with_engine(data, is_pdf, sex, "vision")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.warning("OCR: vision inference failed; falling back to PP-OCRv4 (%s)", type(exc).__name__)
+            pages, source, total, report = _scan_with_engine(data, is_pdf, sex, "paddle")
+            return pages, f"{source}-fallback", total, report
+
+        pages, source, total, report = result
+        if not report["rows"]:
+            logger.warning("OCR: vision model produced no parseable result rows; falling back to PP-OCRv4")
+            pages, source, total, report = _scan_with_engine(data, is_pdf, sex, "paddle")
+            return pages, f"{source}-fallback", total, report
+        return pages, source, total, report
     finally:
         _ocr_lock.release()
-    return pages, source, total, parse_report(pages, sex)
 
 
 @app.post("/extract", dependencies=[Depends(require_service_key)])
@@ -200,7 +272,7 @@ async def extract(file: UploadFile = File(...), sex: Optional[str] = Form(None))
     pages, source, total, report = await asyncio.to_thread(_run_scan, data, is_pdf, _normalize_sex(sex))
 
     # The filename is deliberately not logged: it can carry a patient's name.
-    logger.info("extract: size=%d bytes pages=%d/%d rows=%d confidence=%.1f source=%s",
+    logger.info("extract: size=%d bytes pages=%d/%d rows=%d confidence=%s source=%s",
                 len(data), len(pages), total, len(report["rows"]), report["confidence"], source)
     return {**report, "pages": len(pages), "pagesTotal": total, "truncated": total > len(pages), "source": source}
 

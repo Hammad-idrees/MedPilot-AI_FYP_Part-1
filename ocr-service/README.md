@@ -4,7 +4,9 @@ Local service for **Module 1: Report Digitalization & OCR**. It reads lab report
 and returns structured results with abnormal flags. Everything runs locally on CPU — no Colab needed.
 
 - **Digital PDFs** are read from their embedded text layer (exact, 100% confidence).
-- **Scanned PDFs and images** go through PaddleOCR (PP-OCRv4, English).
+- **Scanned PDFs and images** use PaddleOCR (PP-OCRv4, English) by default. An optional
+  PaddleOCR-VL-1.6 document vision-language model can be enabled for comparison; PP-OCRv4
+  remains the fallback.
 - A rule-based parser groups words into rows, extracts test / value / unit / reference range, maps
   name variants to standard names (`catalog.py`), and flags values as `normal`, `low`, `high`
   or `unknown` (no range available). If the report prints no range, a sex- and unit-matched adult
@@ -43,6 +45,60 @@ services; if it is killed it restarts. A machine or Docker VM with less than abo
 
 Tests: `python -m pytest -q` (they replace the OCR engine with a stub, so no models are needed).
 
+## Optional vision model
+
+The default remains `OCR_ENGINE=paddle` until the vision model beats PP-OCRv4 on a representative,
+manually verified, de-identified holdout set. The optional model runs locally; its weights must be
+downloaded on first use. CPU inference can be slow and memory-intensive. When vision is enabled,
+the existing PP-OCRv4 model may also need to load for fallback, so verify available RAM on the
+deployment computer. The VLM does not provide calibrated token confidence; confidence is returned
+as `null` rather than estimated.
+
+Install the base OCR requirements first, then install CPU PyTorch and the optional runtime in the
+same OCR-service Python environment:
+
+```powershell
+cd ocr-service
+.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python -m pip install -r requirements-vision.txt
+$env:OCR_ENGINE = "vision"
+$env:OCR_VISION_MODEL = "PaddlePaddle/PaddleOCR-VL-1.6"
+.venv\Scripts\python -m uvicorn app:app --host 127.0.0.1 --port 8002
+```
+
+`GET /health` reports the configured and active provider, whether it loaded, and whether the PaddleOCR
+fallback has loaded. `POST /extract` keeps its existing response contract; `source` identifies
+vision or fallback when processing scanned pages. Digital PDF pages continue to use embedded text.
+The service falls back to PP-OCRv4 if the optional runtime/model is unavailable, inference fails,
+or the VLM produces no parseable result rows. A plausible but incorrect extracted number will not
+necessarily trigger fallback; receptionist review remains required.
+
+### Vision-model benchmark
+
+Use only authorized, de-identified reports and manually verified ground truth stored locally and
+excluded from Git. Keep reports and the JSONL manifest outside the repository. Each non-empty
+manifest line describes one report; its `file` path is relative to the manifest:
+
+```json
+{"file":"reports/report-001.png","sex":"FEMALE","rows":[{"testName":"Hemoglobin","value":"13.2","qualifier":"","unit":"g/dL","referenceRange":"12.0 - 16.0"}]}
+```
+
+Every expected row needs `testName`, `value`, `unit`, and `referenceRange`; `qualifier` is optional.
+Use canonical test names and the exact printed value, unit, and reference range in the labels.
+The script runs both providers directly (without automatic fallback), then prints per-field
+normalized exact-match rates for test name, value, qualifier, printed unit, and reference range,
+test-name row recall, and latency. It does not save images, labels, or predictions:
+
+```powershell
+cd ocr-service
+.venv\Scripts\python benchmark_vision.py --manifest C:\private\ocr-benchmark\manifest.jsonl
+```
+
+Split evaluation data by report template/source lab to reduce near-duplicate leakage. Numeric
+value or unit regressions block promotion. No accuracy claim or default change is justified until
+the benchmark has been run on a representative held-out set and the project has agreed on its
+acceptance threshold.
+
 ## Endpoints
 
 - `GET /health`
@@ -65,5 +121,8 @@ Tests: `python -m pytest -q` (they replace the OCR engine with a stub, so no mod
 | `OCR_MAX_PDF_PAGES` | `5` | Pages read per PDF. |
 | `OCR_MAX_PIXELS` | `40000000` | Largest image decoded, and the cap on a rendered PDF page (its render dpi is lowered to fit). |
 | `OCR_MAX_WAITING` | `2` | Scans allowed to wait behind the running one before `503`. |
+| `OCR_ENGINE` | `paddle` | `paddle` or optional `vision`; any other value is rejected. |
+| `OCR_VISION_MODEL` | `PaddlePaddle/PaddleOCR-VL-1.6` | Hugging Face model ID used by the optional vision engine. |
+| `OCR_VISION_MAX_NEW_TOKENS` | `2048` | Upper bound on generated OCR tokens per scanned page. |
 
 To support a new test or name variant, add it to `TESTS` in `catalog.py`.

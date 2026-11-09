@@ -47,6 +47,7 @@ def engine(monkeypatch):
     stub = StubEngine()
     monkeypatch.setattr(service, "get_ocr", lambda: stub)
     monkeypatch.delenv("OCR_API_KEY", raising=False)
+    monkeypatch.delenv("OCR_ENGINE", raising=False)
     return stub
 
 
@@ -290,3 +291,52 @@ def test_extract_rows_carry_the_new_fields_and_old_ones(client):
                 "numericValue", "refLow", "refHigh", "rangeSource", "status",
                 "qualifier", "unitSource", "printedUnit", "unitRecognised"):
         assert key in row, key
+
+
+def test_vision_engine_extracts_rows_without_fabricated_confidence(client, monkeypatch):
+    import vision_model
+
+    monkeypatch.setenv("OCR_ENGINE", "vision")
+    monkeypatch.setattr(service, "get_vision_ocr", lambda: vision_model)
+    monkeypatch.setattr(
+        vision_model,
+        "recognize_image",
+        lambda *_args, **_kwargs: "Hemoglobin | 13.2 | g/dL | 12.0 - 16.0",
+    )
+    body = upload(client).json()
+    assert body["source"] == "vision"
+    assert body["rows"][0]["testCode"] == "HGB"
+    assert body["rows"][0]["confidence"] is None
+    assert body["confidence"] is None
+
+
+def test_vision_empty_result_falls_back_to_paddle(client, monkeypatch):
+    import vision_model
+
+    monkeypatch.setenv("OCR_ENGINE", "vision")
+    monkeypatch.setattr(service, "get_vision_ocr", lambda: vision_model)
+    monkeypatch.setattr(vision_model, "recognize_image", lambda *_args, **_kwargs: "")
+    body = upload(client).json()
+    assert body["source"] == "ocr-fallback"
+    assert body["rows"][0]["testCode"] == "HGB"
+
+
+def test_vision_inference_error_falls_back_to_paddle(client, monkeypatch):
+    import vision_model
+
+    monkeypatch.setenv("OCR_ENGINE", "vision")
+    monkeypatch.setattr(service, "get_vision_ocr", lambda: vision_model)
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("model unavailable")
+
+    monkeypatch.setattr(vision_model, "recognize_image", fail)
+    body = upload(client).json()
+    assert body["source"] == "ocr-fallback"
+    assert body["rows"][0]["testCode"] == "HGB"
+
+
+def test_unknown_engine_configuration_fails_explicitly(monkeypatch):
+    monkeypatch.setenv("OCR_ENGINE", "unknown")
+    with pytest.raises(RuntimeError, match="OCR_ENGINE"):
+        service.configured_engine()

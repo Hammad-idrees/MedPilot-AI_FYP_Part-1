@@ -1,0 +1,92 @@
+MEDPILOT LAB OCR - HUMAN SETUP AND OPERATIONS
+=============================================
+
+WHAT IS CHANGING
+----------------
+The scanned-page OCR path can use PaddleOCR-VL-1.6, a document vision-language
+model, before falling back to the existing PP-OCRv4 text OCR pipeline.
+
+Digital PDFs still use their embedded text. The existing parser/catalog still
+normalizes test names and units and calculates reference-range flags. The model
+does not diagnose, select reference ranges, or decide whether a result is normal.
+Receptionist review is still required before saving.
+
+ACCURACY WARNING
+----------------
+Do not claim the vision model is more accurate until it has been compared with
+PP-OCRv4 on a representative set of manually checked, de-identified reports.
+Public benchmark numbers are not a guarantee for our lab forms. Runtime fallback
+handles model failures or empty extraction, but cannot detect every wrong digit.
+
+MODEL AND RESOURCE NOTES
+------------------------
+Model: PaddlePaddle/PaddleOCR-VL-1.6 (document VLM, about 0.9B parameters).
+Weights are publicly downloadable; inference is local, with no report upload to
+a model vendor. Local inference avoids that third-party transfer but does not
+by itself ensure secure storage or deployment.
+
+CPU inference is supported by the Transformers route but can be slow and
+memory-heavy. Have several GB of free RAM beyond the existing OCR service's
+requirements; test on the actual deployment computer before enabling it. Model
+download size, RAM use, and latency depend on precision, input resolution, and
+runtime. Do not run full-page VLM scans on a low-memory machine without testing.
+The existing PP-OCRv4 fallback also uses substantial CPU memory.
+
+INSTALLATION (OPTIONAL VISION RUNTIME)
+--------------------------------------
+1. Use the OCR service's supported Python environment. Keep the optional VLM
+   dependencies separate from the current PP-OCRv4 requirements.
+2. From ocr-service, install the CPU-only PyTorch wheel and optional dependencies:
+       python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+       python -m pip install -r requirements-vision.txt
+3. Set:
+       OCR_ENGINE=vision
+       OCR_VISION_MODEL=PaddlePaddle/PaddleOCR-VL-1.6
+4. Start the OCR service using the usual command in README.md. The first run
+   downloads model weights; ensure the computer can reach Hugging Face and has
+   enough disk space.
+5. Check GET /health for the configured/loaded engine and fallback status.
+   Never expose the OCR service without its shared API key.
+
+FALLBACK
+--------
+PP-OCRv4 remains installed and available. If the vision runtime is not installed,
+the model cannot load, inference fails, or no result rows can be parsed, the
+service uses PP-OCRv4 and reports the engine path in the extraction response.
+Check the OCR service logs for the fallback reason. Do not log report contents,
+patient names, filenames, or access keys.
+
+BENCHMARK BEFORE PROMOTION
+--------------------------
+1. Create a local JSONL manifest using the schema documented in README.md's
+   Vision-model benchmark section. Keep images and labels out of Git.
+2. Use de-identified reports with manual ground truth. Split by report template
+   or source lab so near-duplicate pages do not leak across train/test sets.
+3. Run:
+       python benchmark_vision.py --manifest PATH_TO_MANIFEST
+4. Review exact-match accuracy separately for test names, values, units, and
+   printed reference ranges; also compare row recall, reviewer correction rate,
+   latency, and RAM. Treat numeric-value and unit regressions as release blockers.
+5. Keep PaddleOCR as the default until the vision model beats it on the agreed
+   held-out acceptance metrics. Never fine-tune or benchmark using identifiable
+   patient reports without explicit authorization and approved handling.
+
+IMPORTANT FUNCTIONS
+-------------------
+app.py:
+  get_ocr()          Loads the existing PP-OCRv4 fallback.
+  _ocr_image()       Selects the configured reader and applies fallback.
+  _run_scan()        Orchestrates image/PDF pages and returns source metadata.
+  health()           Reports configured and loaded OCR providers.
+vision_model.py:
+  get_vision_model() Loads PaddleOCR-VL lazily.
+  recognize_image()  Runs document vision recognition and returns text.
+  text_to_words()    Adapts recognized text lines for the existing parser.
+lab_parser.py:
+  parse_report()     Parses OCR words into report rows.
+  evaluate_row()     Applies verified catalog/range/status rules.
+benchmark_vision.py:
+  Compares predicted rows to manually verified labels and prints field metrics.
+
+See README.md and AI_OCR_VISION_CONTEXT.md for the detailed contract and
+implementation constraints.
